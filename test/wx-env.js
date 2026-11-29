@@ -39,6 +39,7 @@ function boot(opts) {
     setClipboardData: (x) => { env.clip = x.data; x.success && x.success(); }, showModal: (x) => x.success && x.success(env.modal),
     getStorageSync: (k) => (k in store ? store[k] : ''), setStorageSync: (k, v) => { if (o.storageLimit && String(v).length > o.storageLimit) throw new Error('exceed storage limit'); store[k] = v; },
   };
+  if (o.wx) Object.assign(global.wx, o.wx); // 上传线：测试自己加的假接口（实时日志、上报、网络……）
   if (o.capsule !== null) { // 右上角的胶囊按钮（「···」和关闭）：iPhone 上大约 87×32，离右边 7，在状态栏下面 4
     const top = o.capsule && o.capsule.top !== undefined ? o.capsule.top : o.h > 760 ? 51 : 24;
     global.wx.getMenuButtonBoundingClientRect = () => ({ width: 87, height: 32, left: o.w - 7 - 87, right: o.w - 7, top, bottom: top + 32 });

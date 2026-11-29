@@ -17,6 +17,10 @@ let ev = P.load(KEY);
 if (!Array.isArray(ev)) ev = []; // 存的东西读不懂（不是一串记录）就从空的开始，不能让开机就出错
 let last = Date.now(), lastInput = Date.now(), hiddenAt = 0, dirty = false, timer = null;
 let packed = null; // 预先压缩好的导出（复制必须在手指点下去那一刻同步做，压缩是异步的，所以先备好）
+// 上传线（2026-11-29）：记录最前面已经丢掉了多少条（满了丢最早的）。上传模块按「一共第几条」切段，丢了以后靠这个数对上位置
+const KEY_N = 'jgx_ev1n';
+let dropped = Number(P.load(KEY_N)) || 0, droppedSaved = dropped;
+const subs = []; // 每记一条就告诉它们（上传模块听这个，不用往 main.js 里加调用）
 
 // 存不进去时：真到了微信一个键 1 MB 的上限（记了几万条），就丢掉最早的四分之一再存，最多 4 回。原来满了以后每次都存不进、也不报，
 // 关掉游戏再开，后来记的全没了。别的原因存不进就不丢：留在内存里，这一次打开照样复制得出来
@@ -24,12 +28,14 @@ function flush() {
   timer = null;
   if (!dirty) return;
   dirty = false;
+  saveDropped();
   if (P.save(KEY, ev) !== false) return;
   for (let n = 0; n < 4 && ev.length > 100; n++) {
     let big = false;
     try { big = JSON.stringify(ev).length > 700000; } catch (e) { big = false; }
     if (!big) return;
-    ev.splice(0, Math.ceil(ev.length / 4));
+    const cut = Math.ceil(ev.length / 4);
+    ev.splice(0, cut); dropped += cut; saveDropped();
     if (P.save(KEY, ev) !== false) return;
   }
 }
@@ -37,8 +43,9 @@ function rec(code, ...data) {
   const now = Date.now();
   ev.push([Math.round((now - last) / 100), code, ...data]);
   last = now;
-  if (ev.length > MAX) ev.splice(0, ev.length - MAX);
+  if (ev.length > MAX) { dropped += ev.length - MAX; ev.splice(0, ev.length - MAX); }
   dirty = true;
+  for (let i = 0; i < subs.length; i++) { try { subs[i](code, data); } catch (e) { /* 上传那边出错不能连累记录 */ } }
   if (!timer) timer = setTimeout(flush, 4000); // 攒 4 秒写一次（整份写进手机存储，太勤会卡）；切后台时马上写
 }
 // 每次碰屏幕先叫这个：离上次碰超过 10 秒，记一条「停手」
@@ -110,4 +117,25 @@ function exportBytesInner(extra, maxBytes) {
     return best ? { bytes: best, kept: lo, total } : null;
   } catch (e) { return null; }
 }
-module.exports = { rec, input, prepare, exportText, exportBytes, count: () => ev.length, flush, _all: () => ev };
+// —— 给上传模块用的几个口子（上传线，2026-11-29）。上面记录、导出的做法一行没改 ——
+// 「丢了多少」先存（存早了顶多少传几条，存晚了会把同一段传两遍）
+function saveDropped() { if (dropped !== droppedSaved && P.save(KEY_N, dropped) !== false) droppedSaved = dropped; }
+function onRec(fn) { subs.push(fn); }
+function total() { return dropped + ev.length; } // 一共记过多少条（含已经丢掉的）
+function first() { return dropped; } // 现在留着的最早一条是「一共第几条」
+// 取「一共第 a 条」到「第 b 条」（不含 b）。前面有一部分已经丢了就返回 null
+function slice(a, b) { if (a < dropped || b > total() || a > b) return null; return ev.slice(a - dropped, b - dropped); }
+// 「一共第 k 条」发生在什么时候（毫秒）：往前找最近的「开游戏」（它带绝对时间），再一条条加回来；找不到返回 0
+function timeAt(k) {
+  const i = k - dropped;
+  if (i < 0 || i >= ev.length) return 0;
+  for (let j = i; j >= 0; j--) {
+    if (ev[j][1] !== 'o') continue;
+    let t = (Number(ev[j][5]) || 0) * 1000;
+    if (!t) return 0;
+    for (let m = j + 1; m <= i; m++) t += (ev[m][0] || 0) * 100;
+    return t;
+  }
+  return 0;
+}
+module.exports = { rec, input, prepare, exportText, exportBytes, count: () => ev.length, flush, _all: () => ev, onRec, total, first, slice, timeAt, lastInputAt: () => lastInput };

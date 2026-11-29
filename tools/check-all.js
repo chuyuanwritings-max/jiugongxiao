@@ -20,6 +20,8 @@ const TESTS = [
   ['rules_dan', 'node'], ['rules_dan_save', 'node'], ['econ_ledger', 'node', ['40']], ['a3_measure', 'node', ['40', '--wide']],
   // 开画面的（Playwright，测的是 preview.html）
   ['wx-play', 'pw'], ['newplayer', 'pw'], ['revive', 'pw'], ['chapter_pick', 'pw'], ['gnaw_cancel', 'pw'], ['rush_sound', 'pw'], ['rush_speed', 'pw'], ['logpages_real', 'pw'], ['logimg', 'node'], ['wx-smoke', 'pw'], ['wx-copy', 'node'], ['wx-full', 'node'], ['softlock', 'node'],
+  // 试玩数据自动上传（上传线 11-29，设计稿 2.11）
+  ['uplink', 'node'], ['uplink_wx', 'node'],
 ];
 const only = process.argv.filter((a) => !a.startsWith('--')).slice(2);
 const res = [];

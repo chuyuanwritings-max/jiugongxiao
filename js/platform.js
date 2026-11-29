@@ -349,7 +349,7 @@ function copyText(str, ok, title) {
 // 0.9.19：微信的隐私接口（剪贴板、相册）先走一遍官方的「同意隐私」弹窗；后台《用户隐私保护指引》里声明了才放行（没声明会报 no privacy api permission）
 function withPrivacy(fn, fail) {
   try {
-    if (isWx && typeof wx.requirePrivacyAuthorize === 'function') { wx.requirePrivacyAuthorize({ success: () => fn(), fail: (e) => fail && fail((e && e.errMsg) || '没同意隐私') }); return; }
+    if (isWx && typeof wx.requirePrivacyAuthorize === 'function') { diag('PRIV', 'ask'); wx.requirePrivacyAuthorize({ success: () => { diag('PRIV', 'ok'); fn(); }, fail: (e) => { diag('PRIV', 'fail', (e && e.errMsg) || ''); if (fail) fail((e && e.errMsg) || '没同意隐私'); } }); return; }
   } catch (e) { /* 老版本微信没有这个接口：直接用 */ }
   fn();
 }
@@ -423,4 +423,48 @@ function onVisibility(cb) {
     }
   } catch (e) { /* 拿不到就不记 */ }
 }
-module.exports = { soundLog, onError, askText, onVisibility, copyText, shareImage, isWx, setup, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy };
+// —— 试玩数据自动上传用的几样微信接口（上传线，2026-11-29；Cc：「把调研数据自动上传系统也都弄好」）——
+// 设计：数独/九宫捉妖_上线清单与数据上传设计_Fable_20261129.md 第二部分。写法照跳跳羊 往上跳/原型/js/platform.js 最后一段。
+// 规矩：每一样都包在出错保护里，调不了就返回 false / 空，绝不往外抛（上传坏了游戏照玩）
+let diagFn = null;
+function setDiag(fn) { diagFn = fn; }
+function diag(...a) { try { if (diagFn) diagFn(...a); } catch (e) { /* */ } }
+// 体验版还是正式版、手机系统、微信基础库版本；开发者工具里 plat = 'devtools'
+function wxInfo() {
+  const out = { env: '', plat: '', sdk: '' };
+  if (!isWx) return out;
+  try { const a = wx.getAccountInfoSync && wx.getAccountInfoSync(); out.env = (a && a.miniProgram && a.miniProgram.envVersion) || ''; } catch (e) { /* */ }
+  try { const d = (wx.getDeviceInfo && wx.getDeviceInfo()) || (wx.getSystemInfoSync && wx.getSystemInfoSync()); out.plat = String((d && d.platform) || ''); } catch (e) { /* */ }
+  try { const b = (wx.getAppBaseInfo && wx.getAppBaseInfo()) || (wx.getSystemInfoSync && wx.getSystemInfoSync()); out.sdk = String((b && b.SDKVersion) || ''); } catch (e) { /* */ }
+  return out;
+}
+// 每关摘要进 We分析（事件要先在后台建好，没建好微信会悄悄丢掉）。调出去了返回 true
+function report(eventId, data) {
+  if (!isWx || typeof wx.reportEvent !== 'function') return false;
+  try { wx.reportEvent(eventId, data); return true; } catch (e) { return false; }
+}
+// 实时日志（We分析 → 性能质量 → 实时日志）。官方：最短 5 秒内的并成一条，一条最多 5KB、200 次调用；只在手机上报；留 7 天
+let rtm = null, rtTagMsg = '';
+function rtGet() { try { if (!rtm && isWx && typeof wx.getRealtimeLogManager === 'function') rtm = wx.getRealtimeLogManager(); } catch (e) { rtm = null; } return rtm; }
+function rtTag(s) { rtTagMsg = String(s || '').replace(/\s+/g, ''); } // 搜索关键字（玩家编号），不能带空格
+function rtLog(level, ...a) {
+  const m = rtGet();
+  if (!m) return false;
+  try {
+    if (rtTagMsg && typeof m.setFilterMsg === 'function') m.setFilterMsg(rtTagMsg); // 每条都重设一遍（跳跳羊 0.7.5 复查：官方没说设一次管不管后面的）
+    (m[level] || m.info).apply(m, a);
+    return true;
+  } catch (e) { return false; }
+}
+// 有没有网：cb(true/false)。查不了就当有网（交给微信自己处理）
+function netState(cb) {
+  try {
+    if (isWx && typeof wx.getNetworkType === 'function') { wx.getNetworkType({ success: (r) => cb(!r || r.networkType !== 'none'), fail: () => cb(true) }); return; }
+  } catch (e) { /* */ }
+  cb(true);
+}
+function onNet(cb) { try { if (isWx && typeof wx.onNetworkStatusChange === 'function') wx.onNetworkStatusChange((r) => cb(!r || r.isConnected !== false)); } catch (e) { /* */ } }
+// 没接住的异步出错、内存告急（跳跳羊 G1 清单；原来只接了 wx.onError）
+function onRejection(cb) { try { if (isWx && typeof wx.onUnhandledRejection === 'function') wx.onUnhandledRejection((r) => cb(String((r && r.reason && (r.reason.message || r.reason)) || r || ''))); } catch (e) { /* */ } }
+function onMemory(cb) { try { if (isWx && typeof wx.onMemoryWarning === 'function') wx.onMemoryWarning((r) => cb((r && r.level) || 0)); } catch (e) { /* */ } }
+module.exports = { soundLog, onError, askText, onVisibility, copyText, shareImage, isWx, setup, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy, setDiag, wxInfo, report, rtLog, rtTag, netState, onNet, onRejection, onMemory };

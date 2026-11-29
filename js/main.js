@@ -118,8 +118,14 @@ function withCtx(c2, fn) { const keep = ctx; ctx = c2; try { fn(); } finally { c
 const L = {};
 // 微信右上角的胶囊按钮（「···」和关闭）永远盖在最上面。地图页的设置齿轮和「›」、宠物园的丹数原来正好在它底下（看不见、点了是关游戏）：
 // 这两页的顶栏整体让到胶囊下面（0.9.14 debug）。关里顶上右边本来就空着，不用动；网页里没有胶囊，也不动
-const CAP = scr.capsule || null;
-const uiTop = () => (CAP ? Math.max(L.top, Math.round(CAP.bottom) + 6) : L.top);
+// 段 5 第 1 步（细设计第二节第 2 条）：安全区三样从平台层来（真机读手机给的，网页里照同一张表；预览里也永远有胶囊）。
+// 每页都量在四条线上：胶囊行（回去的按钮）、内容顶 = 胶囊底 + 8、内容底 = 屏高 − max(底部横杠, 8)、左下角的笔
+const SAFE = scr.safe, CAP = SAFE.capsule;
+const contentTop = () => Math.round(CAP.bottom) + 8;
+const contentBottom = () => H - Math.max(SAFE.bottom || 0, 8);
+const uiTop = () => contentTop(); // 段 5：章页、宠物园的顶栏原来让到胶囊下面 6；现在每页都从内容顶起（不再读关里挪过的 L.top，顶边不串味）
+const PAGE_TOP = H > 760 ? 34 : 14; // 主菜单、设置原来用 L.top（会被上一关「盘面往下挪」带歪），先换成没挪过的值，第 2 步换成布局表
+let guidesOn = P.urlFlag('guides'); // 预览的调试层：游戏自己画胶囊虚线框和底部横杠虚线
 // 守城要在棋盘上面留一大块「战场」（车从上往下压向城墙），所以棋盘小一点、往下挪
 function setLayout(kind) {
   const siege = kind === 'siege';
@@ -134,12 +140,14 @@ function setLayout(kind) {
   L.board = L.cell * 9;
   L.bx = Math.round((W - L.board) / 2);
   L.by = L.top + head;
-  // 底下原来留 96 给墨非小人，现在只留 64（「换一组」按钮 + 手机底部横条）
-  const FOOT = 64;
+  // 底下原来留 96 给墨非小人，现在只留 64（「换一组」按钮）+ 底部横杠（段 5：390×844 上盘面、托盘整块上移 16，大小不变）
+  const FOOT = 64 + (SAFE.bottom || 0);
   L.trayH = Math.max(110, Math.min(L.cell * 4, H - (L.by + L.board + 22) - FOOT));
   // 屏幕高出来的部分：整体往下挪一点，手指够得着
   const slack = H - (L.by + L.board + 22 + L.trayH + FOOT);
   if (slack > 0) { const sh = Math.round(slack * (siege ? 0.3 : 0.45)); L.top += sh; L.by += sh; }
+  // 段 5：关里顶栏那一排（贴着盘面上沿，冲锋关再往上让出倒计时条）的上沿不许高过内容顶：胶囊特别低的手机上，盘面整块往下让到刚好不高过
+  { const u = Math.max(0.92, Math.min(1.1, W / 390)), hudTop = L.by - 9 - ((L.rush ? 53 : 6) + 36) * u, need = Math.ceil(contentTop() - hudTop); if (need > 0) { L.top += need; L.by += need; } }
   L.trayY = L.by + L.board + 22;
   L.mini = Math.max(16, Math.round(L.cell * 0.56)); // 底下三块的格子大小（0.9.17 学 Woodoku：托盘里画小，拿起来变成盘上格子那么大）
   L.footY = L.trayY + L.trayH + 8;
@@ -234,6 +242,7 @@ let chipPop = {}; // 计数收到东西时弹一下
 let introKind = null; // 正在看的说明卡
 
 function startCommon() {
+  L.rush = !!(g && g.rush); // 段 5：冲锋关的顶栏再往上让出倒计时条（setLayout 看它）
   setLayout(g && g.siege ? 'siege' : g && g.pets && g.team.length ? 'pets' : 'normal'); // 没带宠物的关不留宠物栏
   g.seedColor = save.plays % 7;
   colorAt.fill(0);
@@ -1336,7 +1345,7 @@ function drawFoot() {
 
   // 假广告：手上有块放不下时，「换一组」
   if (mode === 'play' && !g.over && g.someBlocked() && g.adsUsed < C.adMax) {
-    const w = 128, h = 46, x = W - w - 16, y = Math.min(H - h - 16, L.footY + 16);
+    const w = 120, h = 46, x = W - w - 16, y = contentBottom() - 8 - h; // 段 5：贴内容底（原来伸进底部横杠）
     const wob = Math.sin(clock * 6) * 2;
     button('reroll', x, y + wob, w, h, '换一组', { size: 19, bg: COL.copper, ad: true, fn: () => continueAfterAd(() => { g.reroll(); mode = 'play'; P.sound('coin'); }) });
   }
@@ -1465,7 +1474,7 @@ function snapNow() {
 }
 function drawSnapButton() {
   if (mode === 'cut' || mode === 'ad' || mode === 'logpages') return;
-  const x = 8, y = H - 50, w = 44, h = 44;
+  const x = 8, w = 44, h = 44, y = contentBottom() - 8 - h; // 段 5：贴内容底再上 8（原来离屏幕底 6，伸进底部横杠）
   const a = clock - snapFlash;
   ctx.fillStyle = PAL.a(PAL.TONES.shui.edge, 0.75); rr(x, y, w, h, 12); ctx.fill();
   ctx.strokeStyle = a < 0.4 ? COL.brassLight : PAL.a(PAL.brass.lit, 0.45); ctx.lineWidth = 2; rr(x + 0.5, y + 0.5, w - 1, h - 1, 12); ctx.stroke();
@@ -2097,7 +2106,7 @@ function drawIntro() {
 function drawHome() {
   CH = PAL.chapter(Math.floor(Math.min(save.petStage, PLV.length - 1) / 10)); // 段 4：主菜单、宠物园用打到的那一章的染色
   drawBg();
-  const cy = L.top + 150;
+  const cy = PAGE_TOP + 150;
   if (homeArtImg) {
     // 主视觉铺满整屏（上三成留给标题），上下各压一层渐暗，字和按钮看得清
     // 图整体往下挪一截（图里机关雀飞在上面，标题不压在它身上），顶上空出来的一条用夜空色接上、渐变盖住接缝
@@ -2107,7 +2116,7 @@ function drawHome() {
       withCtx(homeArtCache.getContext('2d'), () => {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const sc = Math.max(W / homeArtImg.width, H / homeArtImg.height), dw = homeArtImg.width * sc, dh = homeArtImg.height * sc;
-        const off = Math.round(H * 0.09) + L.top;
+        const off = Math.round(H * 0.09) + PAGE_TOP;
         ctx.fillStyle = PAL.BASE.dark; ctx.fillRect(0, 0, W, off + 2);
         ctx.drawImage(homeArtImg, (W - dw) / 2, (H - dh) / 2 + off, dw, dh);
         const gt = ctx.createLinearGradient(0, off - 4, 0, off + H * 0.16); gt.addColorStop(0, PAL.a(PAL.BASE.dark, 1)); gt.addColorStop(0.35, PAL.a(PAL.BASE.dark, 0.75)); gt.addColorStop(1, PAL.a(PAL.BASE.dark, 0));
@@ -2204,9 +2213,9 @@ let settingsAsk = 0; // 「重新开始」要点两下：第一下变成「真�
 P.setMuted(!!save.muted); if (P.bgm.setMuted) P.bgm.setMuted(!!save.muted); // 段 4：设置里的静音也管背景乐文件
 function drawSettings() {
   drawBg();
-  text('设置', W / 2, L.top + 30, 28, COL.brassLight);
+  text('设置', W / 2, PAGE_TOP + 30, 28, COL.brassLight);
   const bw = Math.min(W - 60, 320), bx = (W - bw) / 2;
-  let y = L.top + 90;
+  let y = PAGE_TOP + 90;
   button('setSound', bx, y, bw, 58, '声音：' + (save.muted ? '关' : '开'), { size: 22, bg: save.muted ? COL.woodDark : COL.copper, fn: () => { save.muted = !save.muted; P.setMuted(save.muted); if (P.bgm.setMuted) P.bgm.setMuted(save.muted); persist(); } });
   y += 76;
   button('setVibe', bx, y, bw, 58, '震动：' + (save.noVibrate ? '关' : '开'), { size: 22, bg: save.noVibrate ? COL.woodDark : COL.copper, fn: () => { save.noVibrate = !save.noVibrate; persist(); } }); // 打开的那一下，按钮自己的 light 就会震
@@ -2225,11 +2234,11 @@ function drawSettings() {
   } });
   text(asking ? '宠物、关卡、丹全部清空，回到第 1 关' : '清空所有进度，从第 1 关重新玩', W / 2, y + 80, 14, asking ? COL.text : COL.dim, 'center', 'normal');
   // 试玩记录：复制出来贴给 Kira（难度表的「真人」那一列）
-  const nLog = (save.playLog || []).length;
-  button('setSendLog', bx, H - 226, bw, 50, copyMsg && clock - copyMsg.t < (copyMsg.dur || 2.5) ? copyMsg.text : '把试玩记录发给 Cc（' + nLog + ' 局）', { size: 16, hot: true, fn: sendPlayLog });
-  button('setCopyLog', bx, H - 168, bw * 0.62 - 4, 44, '复制文字', { kind: 'sub', size: 13, fn: copyPlayLog });
-  button('setPrivacy', bx + bw * 0.62 + 4, H - 168, bw * 0.38 - 4, 44, '隐私指引', { kind: 'sub', size: 12, fn: () => P.openPrivacy() }); // 微信要求：用了隐私接口就要能打开隐私指引
-  button('setBack', bx, H - (PLAYTEST ? 114 : 100), bw, 60, settingsFrom === 'map' ? '回地图' : '回主菜单', { size: 24, fn: () => { mode = settingsFrom; } });
+  const nLog = (save.playLog || []).length, B0 = contentBottom() - 10; // 段 5 第 1 步：笔贴内容底以后，这一块跟着从内容底往上数（第 11 步整页重排）
+  button('setSendLog', bx, B0 - 226, bw, 50, copyMsg && clock - copyMsg.t < (copyMsg.dur || 2.5) ? copyMsg.text : '把试玩记录发给 Cc（' + nLog + ' 局）', { size: 16, hot: true, fn: sendPlayLog });
+  button('setCopyLog', bx, B0 - 168, bw * 0.62 - 4, 44, '复制文字', { kind: 'sub', size: 13, fn: copyPlayLog });
+  button('setPrivacy', bx + bw * 0.62 + 4, B0 - 168, bw * 0.38 - 4, 44, '隐私指引', { kind: 'sub', size: 12, fn: () => P.openPrivacy() }); // 微信要求：用了隐私接口就要能打开隐私指引
+  button('setBack', bx, B0 - (PLAYTEST ? 114 : 100), bw, 60, settingsFrom === 'map' ? '回地图' : '回主菜单', { size: 24, fn: () => { mode = settingsFrom; } });
 }
 
 // ---------- 九宫消 + 宠物（0.5）：画面和局外 ----------
@@ -3380,7 +3389,7 @@ function frameBody() {
   update(mode === 'cut' ? 0 : dt);
   D.setClock(clock); // 段 4：零件的动画（计数器被撞、画图记录的时刻）用游戏的钟
   buttons = [];
-  LY.setMetrics(W, mode === 'map' || mode === 'camp' ? uiTop() : L.top, H); LY.beginFrame();
+  LY.setMetrics(W, mode === 'map' || mode === 'camp' ? uiTop() : PAGE_TOP, H); LY.beginFrame();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (mode !== 'cut' && CUT.playing) CUT.clear(); // 过场中被别的入口切走了（只有测试会这样）
   if (mode === 'cut') {
@@ -3433,7 +3442,15 @@ function frameBody() {
   // 换页面：0.3 秒从暗处淡进来（0.9.13，Cc：「一切转场都需要你做一个简单的动画」）
   const ta = (clock - transAt) / 0.3;
   if (ta < 1 && ta >= 0) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = PAL.a(PAL.BASE.line, (0.9 * (1 - ta) * (1 - ta))); ctx.fillRect(0, 0, W, H); }
+  if (guidesOn) drawGuides();
   hapticFlush(); // 上一下没隔够 40 毫秒、留下来的震动
+}
+// 段 5（附录 A-1）：预览的调试层（?guides 或测试里 G.guides(true)）：游戏自己画胶囊的虚线框和底部横杠的虚线（截图工具不再后贴）
+function drawGuides() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.save(); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = PAL.a(PAL.BASE.cream, 0.6);
+  rr(CAP.left, CAP.top, CAP.right - CAP.left, CAP.bottom - CAP.top, (CAP.bottom - CAP.top) / 2); ctx.stroke();
+  if (SAFE.bottom > 0) { ctx.beginPath(); ctx.moveTo(0, H - SAFE.bottom); ctx.lineTo(W, H - SAFE.bottom); ctx.stroke(); }
+  ctx.restore();
 }
 
 // 第一次打开：直接进第 1 关（10 秒内爽）；以后先看旅程地图
@@ -3485,5 +3502,5 @@ P.exposeForTest('__game', {
   rects() { return { L: Object.assign({}, L), buttons: buttons.map((b) => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h })), counters: JSON.parse(JSON.stringify(D.counter.pos)), layout: JSON.parse(JSON.stringify(LY.used)), ring: hasPetSlot() ? Object.assign(ringCenter(), { r: ringR() }) : null, slot3: hasPetSlot() ? Object.assign(slotCenter(3), { w: SLOT3W() - 8, h: L.trayH - 12 }) : null }; }, // 段 4 T414：登记过位置的零件
   setFrameTimes(on) { frameTimes = on ? [] : null; }, get frameTimes() { return frameTimes; },
   setDrawLog(on, o) { drawLogArr = on ? [] : null; D.setLog(drawLogArr, o); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
-  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get drag() { return drag; },
+  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get safe() { return SAFE; }, W, H, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
 });

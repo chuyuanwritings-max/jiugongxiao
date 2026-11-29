@@ -3,8 +3,12 @@
 // 浏览器预览：一张 <canvas id="game">，用 pointer 事件（只用一种事件，免得一次点击被算两次）
 const isWx = typeof wx !== 'undefined' && wx && typeof wx.createCanvas === 'function';
 
+// 段 5（细设计第二节第 2 条、附录 A-1）：安全区三样——状态栏高、微信胶囊、底部横杠。真机读手机给的；网页里照这张表（和真机走同一条公式，预览里也永远有胶囊）
+// 375×667、412×915 是测试里一直用的数；390×844 是常见值（估）。表外的尺寸：屏高 > 760 当状态栏 47 / 横杠 34，否则 20 / 0
+const SAFE_TABLE = { '375x667': { top: 20, bottom: 0, capsule: { left: 281, top: 24, right: 368, bottom: 56 } }, '390x844': { top: 47, bottom: 34, capsule: { left: 296, top: 51, right: 383, bottom: 83 } }, '412x915': { top: 32, bottom: 0, capsule: { left: 318, top: 48, right: 405, bottom: 80 } } };
+const capOf = (w, top) => ({ left: w - 94, right: w - 7, top: top + 4, bottom: top + 36 }); // 读不到胶囊时：右边留 7、宽 87、高 32、顶 = 状态栏 + 4
 function setup(onTouch) {
-  let canvas, width, height, dpr, capsule = null;
+  let canvas, width, height, dpr, capsule = null, safe = null;
   if (isWx) {
     canvas = wx.createCanvas();
     const info = (wx.getWindowInfo && wx.getWindowInfo()) || wx.getSystemInfoSync();
@@ -22,6 +26,10 @@ function setup(onTouch) {
       }
       capsule = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
     } catch (e) { capsule = null; }
+    const sb = info.statusBarHeight > 0 && info.statusBarHeight < 80 ? info.statusBarHeight : height > 760 ? 47 : 20;
+    let bot = info.safeArea && info.safeArea.bottom > 0 ? height - info.safeArea.bottom : 0;
+    if (!(bot >= 0 && bot <= 60)) bot = 0; // 离谱的值照兜底
+    safe = { top: sb, bottom: bot, capsule: capsule || capOf(width, sb) };
     // live = 现在还按在屏幕上的手指（e.touches）。切后台、系统手势有时不给「抬起」，游戏靠它知道拖着的那根手指早就不在了
     const send = (type) => (e) => {
       const list = e.changedTouches || [];
@@ -46,7 +54,12 @@ function setup(onTouch) {
     // 游戏修改器切机型时，指定装成哪部手机
     const dev = window.__DEVICE;
     if (dev) { width = dev.w; height = dev.h; }
-    if (window.__CAPSULE) capsule = window.__CAPSULE; // 测试：在网页里装一个微信的胶囊按钮
+    // 段 5：网页里也永远有胶囊（和真机走同一条公式）。测试 / 编辑器可以指定：window.__CAPSULE（胶囊）、window.__SAFE 或 __DEVICE 的 top / bottom（状态栏、底部横杠）
+    const tb = SAFE_TABLE[width + 'x' + height], sf = window.__SAFE || {};
+    const top = sf.top !== undefined ? sf.top : dev && dev.top !== undefined ? dev.top : tb ? tb.top : height > 760 ? 47 : 20;
+    const bottom = sf.bottom !== undefined ? sf.bottom : dev && dev.bottom !== undefined ? dev.bottom : tb ? tb.bottom : height > 760 ? 34 : 0;
+    capsule = window.__CAPSULE || (tb && !dev ? Object.assign({}, tb.capsule) : capOf(width, top));
+    safe = { top, bottom, capsule };
     dpr = Math.min(2, window.devicePixelRatio || 2); // 同上：网页版 3 倍屏也按 2 倍画
     canvas.style.width = width + 'px';
     canvas.style.height = height + 'px';
@@ -76,8 +89,10 @@ function setup(onTouch) {
   }
   const ctx = canvas.getContext('2d');
   polyfillEllipse(ctx);
-  return { canvas, ctx, width, height, dpr, capsule };
+  return { canvas, ctx, width, height, dpr, capsule, safe };
 }
+// 网页链接里带没带某个开关（?guides 画胶囊和底部横杠的虚线）；微信里永远是 false
+function urlFlag(name) { try { return !isWx && typeof location !== 'undefined' && new RegExp('[?&]' + name + '\\b').test(location.search); } catch (e) { return false; } }
 // 老的微信画布没有 ctx.ellipse（馋嘴怪的嘴、甲壳怪的壳、过场都在用）：没有就用「挪、转、压扁、画圆弧」补一个，补在原型上，离屏画布也有
 function polyfillEllipse(ctx) {
   try {
@@ -497,4 +512,4 @@ function onNet(cb) { try { if (isWx && typeof wx.onNetworkStatusChange === 'func
 // 没接住的异步出错、内存告急（跳跳羊 G1 清单；原来只接了 wx.onError）
 function onRejection(cb) { try { if (isWx && typeof wx.onUnhandledRejection === 'function') wx.onUnhandledRejection((r) => cb(String((r && r.reason && (r.reason.message || r.reason)) || r || ''))); } catch (e) { /* */ } }
 function onMemory(cb) { try { if (isWx && typeof wx.onMemoryWarning === 'function') wx.onMemoryWarning((r) => cb((r && r.level) || 0)); } catch (e) { /* */ } }
-module.exports = { soundLog, onError, askText, onVisibility, copyText, shareImage, isWx, setup, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy, setDiag, wxInfo, report, rtLog, rtTag, netState, onNet, onRejection, onMemory };
+module.exports = { soundLog, onError, askText, onVisibility, copyText, shareImage, isWx, setup, urlFlag, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy, setDiag, wxInfo, report, rtLog, rtTag, netState, onNet, onRejection, onMemory };

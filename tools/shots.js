@@ -1,5 +1,5 @@
 // 三种手机尺寸各截 12 个主要画面（0.9.25 收拾第 1 步）。用法：node tools/shots.js 目录名（存到 test/baseline/shots/目录名/）
-// 小屏 375×667、常见 390×844、安卓大屏 412×915；顶上留 88 像素当微信胶囊（真机右上角那颗）
+// 小屏 375×667、常见 390×844、安卓大屏 412×915；微信胶囊、底部横杠照 js/platform.js 那张表摆（段 5：游戏自己画虚线）
 const path = require('path'), fs = require('fs');
 const { chromium } = require('/Users/chuyuannc/Downloads/Cursor/Kira/06_游戏设计/node_modules/playwright');
 const tag = process.argv[2] || 'now', root = path.join(__dirname, '..'), out = path.join(root, 'test', 'baseline', 'shots', tag);
@@ -43,12 +43,13 @@ const SCENES = [
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
     const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
     await page.goto('file://' + path.join(root, 'preview.html')); await page.waitForTimeout(400);
+    await page.evaluate(() => window.__game.guides(true));
     for (const [name, go] of SCENES) {
       await page.evaluate((s) => { const G = window.__game; G.setSave(JSON.parse(s)); }, JSON.stringify(SAVE));
       await page.evaluate('(' + go.toString() + ')(window.__game)');
       await page.waitForTimeout(1600);
-      // 段 4：截图上摆一个微信胶囊（右边留 7、宽 87、高 32）的虚框，正拖着的画面再画一个 48 像素的假手指，人眼核对挡不挡、撞不撞
-      await page.evaluate(([w, h]) => { document.querySelectorAll('.seg4ov').forEach((e) => e.remove()); const mk = (css) => { const d = document.createElement('div'); d.className = 'seg4ov'; d.style.cssText = 'position:fixed;pointer-events:none;z-index:99;' + css; document.body.appendChild(d); }; mk('left:' + (w - 94) + 'px;top:' + (h > 800 ? 48 : 24) + 'px;width:87px;height:32px;border:1.5px dashed rgba(255,255,255,0.6);border-radius:16px;'); const G = window.__game, d = G.drag; if (d && G.mode === 'play') mk('left:' + (d.x - 24) + 'px;top:' + (d.y - 24) + 'px;width:48px;height:48px;border-radius:24px;background:rgba(242,238,228,0.35);border:2px solid rgba(242,238,228,0.8);'); }, [w, h]);
+      // 段 5：胶囊虚框、底部横杠虚线由游戏自己画（G.guides，和真机同一条公式，不再后贴）；正拖着的画面再画一个 48 像素的假手指，人眼核对挡不挡、撞不撞
+      await page.evaluate(() => { document.querySelectorAll('.seg4ov').forEach((e) => e.remove()); const mk = (css) => { const d = document.createElement('div'); d.className = 'seg4ov'; d.style.cssText = 'position:fixed;pointer-events:none;z-index:99;' + css; document.body.appendChild(d); }; const G = window.__game, d = G.drag; if (d && G.mode === 'play') mk('left:' + (d.x - 24) + 'px;top:' + (d.y - 24) + 'px;width:48px;height:48px;border-radius:24px;background:rgba(242,238,228,0.35);border:2px solid rgba(242,238,228,0.8);'); });
       await page.screenshot({ path: path.join(dir, name + '.png') }); n++;
       await page.evaluate(() => document.querySelectorAll('.seg4ov').forEach((e) => e.remove()));
     }

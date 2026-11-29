@@ -11,7 +11,7 @@ const CAP_VARIANTS = [['表里', (c) => c], ['上移12', (c) => ({ left: c.left,
 const INTRO = { catch: true, pet: true, crawl: true, metal: true, rush: true, moss: true, boss: true, baozhu: true, dirt: true, sticky: true, boss2: true };
 const P5 = { tongque: { lv: 4, exp: 0 }, baozhu: { lv: 3, exp: 0 }, modou: { lv: 3, exp: 0 }, huli: { lv: 2, exp: 0 }, lvgui: { lv: 2, exp: 0 } };
 const slots = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { s: 1 + (i % 3), got: 1 + (i % 3) }]));
-const SAVE = (o) => Object.assign({ petTutDone: true, tutorialDone: true, gardenTaught: true, feedTaught: true, petStage: 20, introSeen: INTRO, cutSeen: { chapter0: true, chapter1: true }, petSeen: {}, pets: { tongque: { lv: 4, exp: 0 }, baozhu: { lv: 3, exp: 0 } }, petOrder: ['tongque', 'baozhu'], activePet: 'tongque', dan: 5, slots: slots(20), tester: false, loss: {} }, o || {});
+const SAVE = (o) => Object.assign({ petTutDone: true, tutorialDone: true, gardenTaught: true, feedTaught: true, petStage: 20, introSeen: INTRO, cutSeen: { chapter0: true, chapter1: true }, petSeen: { tongque: true, baozhu: true, modou: true, huli: true, lvgui: true }, pets: { tongque: { lv: 4, exp: 0 }, baozhu: { lv: 3, exp: 0 } }, petOrder: ['tongque', 'baozhu'], activePet: 'tongque', dan: 5, slots: slots(20), tester: false, loss: {} }, o || {});
 // 34 个画面状态：[名字, 存档, 怎么摆（在网页里跑的函数字符串）]
 const card = (i) => '(G) => { G.newPetLevel(' + i + '); G.CUT.clear(); G.cardSettle && G.cardSettle(); }';
 const play = (i) => '(G) => { G.newPetLevel(' + i + '); G.skipCuts(); G.mode = "play"; }';
@@ -53,7 +53,7 @@ async function open(browser, w, h, capFn) {
   return page;
 }
 async function setState(page, st, wait) {
-  await page.evaluate(([s, fn]) => { const G = window.__game; G.CUT.clear(); G.setPlaytest && G.setPlaytest(true); G.setSave(JSON.parse(s)); G.fixSave(); (0, eval)('(' + fn + ')')(G); }, [JSON.stringify(st[1]), st[2]]);
+  await page.evaluate(([s, fn]) => { const G = window.__game; G.CUT.clear(); G.setPlaytest && G.setPlaytest(true); G.setSave(JSON.parse(s)); G.fixSave(); Object.keys(G.save.pets).forEach((id) => { G.save.petSeen[id] = true; }); (0, eval)('(' + fn + ')')(G); }, [JSON.stringify(st[1]), st[2]]); // 老存档补发的宠物也当看过出场（不然章页先补演出场）
   await page.waitForTimeout(wait === undefined ? 900 : wait);
 }
 const snap = (page) => page.evaluate(() => { const G = window.__game; return { mode: G.mode, used: JSON.parse(JSON.stringify(G.LY.used)), body: G.LY.body(), cap: G.LY.capsule(), safe: G.safe, buttons: G.buttons(), W: G.W, H: G.H }; });

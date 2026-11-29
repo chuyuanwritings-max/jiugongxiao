@@ -143,4 +143,17 @@ t('T364b', () => {
   E3.restore();
 });
 
+t('R-181', () => {
+  // 段 5（R-181）：打开别的关的关牌不删打到一半的那盘，关掉也不删，点 ▶ 开打才删
+  const E = boot({ seed: 23, store: { luoshu_save_v1: SAVE() } }); enterPlay(E, 11);
+  for (let k = 0; k < 2; k++) playStep(E, 1);
+  E.tap(E.btn('map')); E.run(10);
+  const has = () => !!(E.store[RUN] && E.store[RUN] !== 'null' && JSON.parse(E.store[RUN]).idx === 11);
+  const a = has(); E.G.newPetLevel(4); E.run(40); const b = E.G.mode === 'start' && has();
+  E.G.closeCard(); E.run(40); const c = has() && E.G.mode !== 'start';
+  E.G.newPetLevel(4); E.run(40); E.tap(E.btn('startGo')); E.run(5); const d = !has();
+  ok(a && b && c && d, 'R-181 第 12 关打到一半：开第 5 关的关牌（' + b + '）、关掉（' + c + '）那一盘都还在；点 ▶ 开打才删（' + d + '）');
+  E.restore();
+});
+
 done();

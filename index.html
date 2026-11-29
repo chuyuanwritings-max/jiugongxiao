@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = 'ae14afe73cb9';</script>
+<script>window.__BUILD = '09b90c2a72bb';</script>
 <script>
 // 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
 window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
@@ -2657,7 +2657,8 @@ function clearRun() { if (P.load(RUN_KEY)) P.save(RUN_KEY, null); }
 function readRun(i) {
   const r = P.load(RUN_KEY);
   if (!r || typeof r !== 'object') return null;
-  if (r.ver !== VERSION || r.table !== TABLE_SIG || r.idx !== i || !r.stage || !Array.isArray(r.team) || !r.snap) { clearRun(); return null; }
+  if (r.ver !== VERSION || r.table !== TABLE_SIG || !r.stage || !Array.isArray(r.team) || !r.snap) { clearRun(); return null; }
+  if (r.idx !== i) return null; // 段 5（R-181）：存的是别的关：留着（开别的关的关牌不删它，点 ▶ 才删）
   return r;
 }
 // 有 idx === i 的存盘就接着打：不弹关牌、不弹说明卡、不演「开局先演」。成功返回 true
@@ -3204,6 +3205,7 @@ function onTouchBody(type, id, x, y, live) {
     if (downTouch === id) { downBtn = null; downTouch = null; } // 同一根手指又按下：上一次的按钮早松了
     const b = crumbAt(x, y) && mode === 'play' && !g.over ? null : hitButton(x, y); // 段 4：小土块的 44×44 和宠物格重叠的地方归小土块
     if (b) { downBtn = b.id; downTouch = id; return; }
+    if (mode === 'start' && startCard && startCard.closing === undefined && clock - startCard.t > (TIMING.press + TIMING.cardFly) / 1000) { const Pn = LY.used['card.panel'] || LY.peek('card.panel'); if (!(x >= Pn.x && x <= Pn.x + Pn.w && y >= Pn.y && y <= Pn.y + Pn.h)) closeCard(); return; } // 段 5：点牌外面暗的地方 = 关掉，牌飞回它来的地方
     if (mode === 'play' && g.pets && !g.over && x >= L.bx && x < L.bx + L.board && y >= L.by && y < L.by + L.board) { // 点棋盘上的墨怪 / 铁石 / 机关匣 / 头目：冒气泡说明
       const k = Math.floor((y - L.by) / L.cell) * 9 + Math.floor((x - L.bx) / L.cell);
       if (g.board[k] >= 2) { showInfo({ k }); return; }
@@ -4303,7 +4305,7 @@ function chapterCell(i, x, y, w, h, ctxInfo) {
   }
   if (isSel && !isCur) { ctx.strokeStyle = TH.hot; ctx.lineWidth = 2; rr(x - 2, y - 2, w + 4, h + 4, TH.rCell + 2); ctx.stroke(); }
   // 点一下看这关的预览（下面的头目卡换成这关的卡）；再点一下收起
-  if (!locked) buttons.push({ id: 'cell' + i, x, y, w, h, fn: () => { chapSel = chapSel === i ? (i === cur ? cur : Math.floor(i / 10) * 10 + 9) : i; P.sound('tap', 0.4); } });
+  if (!locked) buttons.push({ id: 'cell' + i, x, y, w, h, fn: () => { if (i < save.petStage || i === cur || save.tester) openCard(i, { x, y, w, h }, 'map'); else { chapSel = chapSel === i ? (i === cur ? cur : Math.floor(i / 10) * 10 + 9) : i; P.sound('tap', 0.4); } } }); // 段 5 第 7 步：点能打的格子，它自己飞到中间变成关牌
 }
 // 关卡预览卡（点了上面某一格时，顶替头目卡的位置）：这关要干什么、有什么墨怪、带谁、打没打过。只看，不能从这里开打
 function drawLevelPreview(i, x, y, w, h) {
@@ -4520,32 +4522,54 @@ function briefItem(it, glow, pop) {
 // 带对的那只发亮的那一拍（1.2 秒一轮，第 17 行「可以点」的一明一暗同一个钟）
 const breathe = (ph) => 0.5 + 0.5 * Math.sin(((clock + (ph || 0)) / (TIMING.breathe / 1000)) * Math.PI * 2);
 let cardSel = null; // 黄铜框滑过去：{ id, fromX, t }
+// 段 5 第 7 步（细设计三-4 动画一）：点预告条 / 章页的关卡格，它自己飞到中间变成关牌——0–60 按下去缩一下，60–420 框一边挪一边变大（先快后慢、到位略过头再回来），
+// 后面的页面暗下来，条上的任务计数器、那几张脸各自从条上的位置飞到牌上的位置一路变大（是同一样东西在变，不是换了一张）；250–420 第三行宠物淡出来；420–560 ▶ 从牌下面弹出来。
+// 点牌外面：照原路飞回去变回预告条 / 格子（260 毫秒），回到原来那一页，什么都不扣。没有出发点的（再试一次、请帮手、第 1 关打完直接出第 2 关）从下面升上来
+const easeOutBack = (k) => { const c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
+const lerp = (a, b, e) => a + (b - a) * e;
+function cardAnim(c) {
+  const age = clock - c.t;
+  if (c.closing !== undefined) { const k = Math.min(1, (clock - c.closing) / (TIMING.cardBack / 1000)), e = 1 - k * k * (3 - 2 * k); return { k: 1 - k, e, dim: e, row3: Math.max(0, e * 2 - 1), go: 0, done: k >= 1 }; }
+  if (!c.from) { const k = Math.min(1, age / (TIMING.cardRise / 1000)), e = 1 - Math.pow(1 - k, 3); return { k, e: 1, rise: (1 - e) * 30, alpha: e, dim: e, row3: e, go: Math.max(0, Math.min(1, (age - TIMING.cardRise / 1000) / (TIMING.cardSettle / 1000) + 1)) }; }
+  const press = TIMING.press / 1000, fly = TIMING.cardFly / 1000, k = Math.max(0, Math.min(1, (age - press) / fly));
+  return { k, e: k <= 0 ? 0 : easeOutBack(k), dim: k, press: age < press ? 1 - 0.04 * Math.sin((age / press) * Math.PI) : 1, row3: Math.max(0, Math.min(1, (age - press - 0.19) / 0.17)), go: Math.max(0, Math.min(1, (age - press - fly) / (TIMING.cardSettle / 1000))) };
+}
 function drawStartCard() {
-  const c = startCard, st = PLV[c.i], info = LVI.levelInfo(st), u = LY.u();
+  const c = startCard, st = PLV[c.i], info = LVI.levelInfo(st), u = LY.u(), A = cardAnim(c);
+  if (A.done) { const back = c.back || 'map'; startCard = null; mode = back; cardFlewBack = true; T.rec('b', 'cardClose'); return; }
   const tall = briefTall(info, LY.peek('card.mons').w, 10 * u), nopet = !save.petOrder.length && !(g.team[0]);
   const P0 = LY.rect('card.panel', tall ? 'tall' : nopet ? 'nopet' : null);
-  const age = clock - c.t, ease = Math.min(1, age / (TIMING.cardRise / 1000)), e3 = 1 - Math.pow(1 - ease, 3);
+  const F0 = c.from || P0, e = A.e, R = { x: lerp(F0.x, P0.x, e), y: lerp(F0.y, P0.y, e) + (A.rise || 0), w: lerp(F0.w, P0.w, e), h: lerp(F0.h, P0.h, e) };
+  if (A.press && A.press < 1) { const cx = R.x + R.w / 2, cy = R.y + R.h / 2; R.x = cx - (R.w * A.press) / 2; R.y = cy - (R.h * A.press) / 2; R.w *= A.press; R.h *= A.press; }
+  D.rec('cardFly', R.x, R.y, R.w, R.h, { k: Math.round(A.k * 1000) / 1000, fly: true });
   const scr0 = LY.frame('screen');
-  ctx.fillStyle = PAL.a(PAL.BASE.line, 0.78 * e3); ctx.fillRect(scr0.x, scr0.y, scr0.w, scr0.h);
+  ctx.fillStyle = PAL.a(PAL.BASE.line, 0.78 * A.dim); ctx.fillRect(scr0.x, scr0.y, scr0.w, scr0.h);
   D.rec('layer', P0.x, P0.y, P0.w, P0.h, { name: 'card' }); // 画图记录：从这里起是关牌（底下的关里画面不算）
-  ctx.save(); ctx.globalAlpha = e3; ctx.translate(0, (1 - e3) * 30);
-  panel(P0.x, P0.y, P0.w, P0.h);
-  // 一、任务
-  const rT = LY.rect('card.task'), th = Math.min(rT.h, 44 * u), tw = th * 2.25;
-  D.counter.reset('card_task', info.task.n); D.counter.draw(ctx, 'card_task', rT.x + rT.w / 2 - tw / 2, rT.y + rT.h / 2 - th / 2, th, counterIcon(info.task.key, info.boss));
-  // 二、会出现的怪和障碍：一拨一组，每张脸从左到右一个个冒出来（各隔 40 毫秒）
+  ctx.save(); ctx.globalAlpha = A.alpha === undefined ? 1 : A.alpha;
+  panel(R.x, R.y, R.w, R.h);
+  // 一、任务：从条上 / 格子里的位置飞过来一路变大
+  const rT = LY.rect('card.task'), th = Math.min(rT.h, 44 * u), tw = th * 2.25, dT = { x: rT.x + rT.w / 2 - tw / 2, y: rT.y + rT.h / 2 - th / 2, h: th };
+  const sT = c.fromLay ? c.fromLay.task : { x: F0.x + F0.w / 2 - th * 0.6, y: F0.y + F0.h / 2 - th * 0.27, h: th * 0.55 };
+  D.counter.reset('card_task', info.task.n); D.counter.draw(ctx, 'card_task', lerp(sT.x, dT.x, e), lerp(sT.y, dT.y, e) + (A.rise || 0), lerp(sT.h, dT.h, e), counterIcon(info.task.key, info.boss));
+  // 二、会出现的怪和障碍：一拨一组；飞的时候每张脸从条上的位置飞过去，飞完以后（没有出发点的）从左到右一个个冒出来（各隔 40 毫秒）
   const rM = LY.rect('card.mons', tall ? 'tall' : null), lay = briefLayout(info, rM, 10 * u);
   const best = bestOwnedFor(st), opens = best ? OPENS[baseOf(best)] : null, gl = breathe();
-  lay.items.forEach((it, n) => briefItem(it, opens && it.kind === opens && save.petOrder.length > 1 ? gl : 0, (age - 0.2 - n * TIMING.monPop / 1000) / 0.18));
-  // 三、宠物几选一
+  const sItems = c.fromLay ? c.fromLay.items : null, age = clock - c.t;
+  lay.items.forEach((it, n) => {
+    const src = sItems && sItems[n] ? sItems[n] : { x: F0.x + F0.w / 2, y: F0.y + F0.h / 2 }, sc = sItems && sItems[n] ? 0.8 : 0.3;
+    const k = c.from ? lerp(sc, 1, e) : 1, it2 = Object.assign({}, it, { x: lerp(src.x, it.x, e), y: lerp(src.y, it.y, e) + (A.rise || 0), r: it.r ? it.r * k : it.r, s: it.s ? it.s * k : it.s, w: it.w * k });
+    briefItem(it2, opens && it.kind === opens && save.petOrder.length > 1 ? gl : 0, c.from ? 1 : (age - 0.2 - n * TIMING.monPop / 1000) / 0.18);
+  });
+  // 三、宠物几选一（飞的后半段才淡出来）
   const rP = LY.rect('card.pets'), pid = g.team[0] && g.team[0].id, ids = save.petOrder.length ? save.petOrder : pid ? [pid] : [];
-  if (ids.length) {
+  if (ids.length && A.row3 > 0) {
+    ctx.save(); ctx.globalAlpha *= A.row3; ctx.translate(0, (A.rise || 0) + (1 - A.row3) * 10);
     const cw = Math.min(70 * u, rP.w / ids.length), x0 = rP.x + rP.w / 2 - (cw * (ids.length - 1)) / 2, cy = rP.y + rP.h * 0.42, multi = ids.length > 1;
     const xs = {}; ids.forEach((id, n) => { xs[id] = x0 + n * cw; });
     const showSel = save.pets[pid] ? pid : ownedOf(pid);
     if (multi && showSel && xs[showSel] !== undefined) { // 黄铜框（滑过去 160 毫秒）
       if (!cardSel || cardSel.id !== showSel) cardSel = { id: showSel, fromX: cardSel && xs[cardSel.id] !== undefined ? xs[cardSel.id] : xs[showSel], t: clock };
-      const k = Math.min(1, (clock - cardSel.t) / (TIMING.petSlide / 1000)), e = 1 - Math.pow(1 - k, 3), fx = cardSel.fromX + (xs[showSel] - cardSel.fromX) * e;
+      const k = Math.min(1, (clock - cardSel.t) / (TIMING.petSlide / 1000)), ee = 1 - Math.pow(1 - k, 3), fx = cardSel.fromX + (xs[showSel] - cardSel.fromX) * ee;
       ctx.fillStyle = PAL.a(PAL.brass.lit, 0.2); rr(fx - cw / 2 + 3, rP.y + 4, cw - 6, rP.h - 8, 12); ctx.fill(); ctx.strokeStyle = COL.brassLight; ctx.lineWidth = 2; rr(fx - cw / 2 + 3, rP.y + 4, cw - 6, rP.h - 8, 12); ctx.stroke();
     }
     ids.forEach((id) => {
@@ -4557,12 +4581,25 @@ function drawStartCard() {
       const tch = save.switchTeach; if (tch && !tch.step && pid === tch.id) { tch.step = 1; tch.from = ids.find((x2) => x2 !== pid); } // 新来的已经在出战：直接指回原来那只
       const tgt = tch && (tch.step ? tch.from : tch.id);
       if (tgt === id) { const a3 = 0.5 + Math.sin(clock * 6) * 0.4; ctx.strokeStyle = PAL.a(PAL.brass.lit, a3); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, cy, 30 * u + Math.sin(clock * 6) * 2, 0, Math.PI * 2); ctx.stroke(); const fy = rP.y + rP.h - 10 * u - Math.abs(Math.sin(clock * 4)) * 4; ctx.fillStyle = COL.brassLight; ctx.beginPath(); ctx.moveTo(x, fy - 10); ctx.lineTo(x - 9, fy + 6); ctx.lineTo(x + 9, fy + 6); ctx.fill(); }
-      if (multi) buttons.push({ id: 'cardPet_' + id, x: x - cw / 2 + 1, y: rP.y, w: cw - 2, h: rP.h, fn: () => { if (id === pid) return; teachSwitchTap(id, pid); save.activePet = id; persist(); petFx.pop[id] = clock; P.sound('select', 0.6); haptic('light'); const keep = startCard; keepMusicOnce = true; newPetLevel(c.i); if (startCard) { startCard.t = keep.t; startCard.next = keep.next; startCard.from = keep.from; startCard.back = keep.back; startCard.settled = true; } } });
+      if (multi && (A.k >= 1 || !c.from) && c.closing === undefined) buttons.push({ id: 'cardPet_' + id, x: x - cw / 2 + 1, y: rP.y, w: cw - 2, h: rP.h, fn: () => { if (id === pid) return; teachSwitchTap(id, pid); save.activePet = id; persist(); petFx.pop[id] = clock; P.sound('select', 0.6); haptic('light'); const keep = startCard; keepMusicOnce = true; newPetLevel(c.i); if (startCard) { startCard.t = keep.t; startCard.next = keep.next; startCard.from = keep.from; startCard.fromLay = keep.fromLay; startCard.back = keep.back; } } });
     });
+    ctx.restore();
   }
   ctx.restore();
+  // ▶：从牌下面弹出来
   const rG = LY.rect('card.go');
-  if (e3 > 0.6) button('startGo', rG.x, rG.y, rG.w, rG.h, '开打', { size: 20, fn: () => cardGo(c) });
+  if (A.go > 0 && c.closing === undefined) {
+    const gs = A.go < 1 ? 0.6 + 0.4 * easeOutBack(A.go) : 1, gx = rG.x + rG.w / 2, gy = rG.y + rG.h / 2;
+    ctx.save(); ctx.globalAlpha *= Math.min(1, A.go * 2); ctx.translate(gx, gy); ctx.scale(gs, gs); ctx.translate(-gx, -gy);
+    button('startGo', rG.x, rG.y, rG.w, rG.h, '开打', { size: 20, fn: () => cardGo(c) });
+    ctx.restore();
+  }
+}
+// 点牌外面暗的地方：牌照原路飞回去（没有出发点的退到章页）。那一关没有开打，什么都不扣，打到一半的那一盘也还在
+function closeCard() {
+  const c = startCard; if (!c || c.closing !== undefined) return;
+  c.closing = clock; P.sound(SOUND_OF.cardBack || 'tap', 0.4); haptic('light');
+  if (!c.from) c.from = LY.peek('card.panel'), c.back = c.back || 'map';
 }
 // 点 ▶：开打。段 5（R-181）：打到一半的那一盘这时才删（开关牌、关掉关牌都不删）
 function cardGo(c) {
@@ -4955,7 +4992,7 @@ function newPetLevel(i, quiet, helpLv, helpId) { // quiet：只把盘面摆好�
   const st0 = PLV[i];
   if (!st0) return;
   // 段 3 规则 11：这一关有存盘就接着打；开的是另一关、请帮手重开：存盘作废（quiet 是开机垫底，不碰存盘）
-  if (!quiet) { if (!helpId && resumeRun(i)) return; clearRun(); }
+  if (!quiet) { if (!helpId && resumeRun(i)) return; if (helpId || !save.petTutDone) clearRun(); } // 段 5（R-181）：开关牌不删别的关打到一半的那盘，点 ▶ 才删（cardGo）；请帮手重开、没有关牌的第一关照旧马上删
   petIdx = i; stageIdx = -1;
   // 0.9.24 测试员跳到后面的关：前面关送的宠物先给上（Cc：「爽关里还是没有宠物啊」——跳关玩，第 2 关送的铜雀没拿到，冲锋关里就一只宠物都没有）
   if (save.tester) { for (let k = 0; k < i; k++) { const gf = PLV[k].gift; if (gf && !ownedOf(gf)) { save.pets[gf] = { lv: 3, exp: 0 }; save.petOrder.push(gf); if (!save.activePet) save.activePet = gf; } } persist(); }
@@ -5849,6 +5886,7 @@ function stripLayout(i, r, u) {
 }
 function drawCampStrip(u) {
   const r = LY.rect('camp.strip'), done = save.petStage >= PLV.length, cur = Math.min(save.petStage, PLV.length - 1);
+  if (mode === 'start' && startCard && startCard.back === 'camp') { ctx.fillStyle = PAL.a(PAL.BASE.line, 0.35); rr(r.x, r.y, r.w, r.h, TH.rCard); ctx.fill(); return; } // 预告条飞出去变成关牌了：原地只留一个空位
   const pressed = downBtn === 'campPlay', cx = r.x + r.w / 2, cy = r.y + r.h / 2;
   ctx.save(); if (pressed) { ctx.translate(cx, cy); ctx.scale(0.96, 0.96); ctx.translate(-cx, -cy); }
   panel(r.x, r.y, r.w, r.h);
@@ -5896,9 +5934,17 @@ function drawCampGuide(sz) {
   drawHand(tx, ty, tap);
 }
 // 点预告条 / 章页的关卡格：开这一关的关牌（第 7 步：它自己飞到中间变成关牌）。有打到一半的存盘就直接接着打（段 3 规则 11）
+let zoomFill = null; // 这一关有打到一半的存盘：点预告条 / 格子，它直接放大铺满整屏，接着打 { from, t }
 function openCard(i, from, back) {
+  P.sound(SOUND_OF.cardOut || 'select', 0.5); haptic('light');
+  if (readRun(i)) { zoomFill = { from, t: clock }; newPetLevel(i); return; }
   newPetLevel(i);
-  if (startCard) { startCard.from = from; startCard.back = back; }
+  if (startCard) { startCard.from = from; startCard.back = back; startCard.t = clock; if (back === 'camp' && from) { const S = stripLayout(i, from, LY.u()); startCard.fromLay = { task: S.task, items: S.lay.items }; } }
+}
+function drawZoomFill() {
+  if (!zoomFill) return; const k = (clock - zoomFill.t) / 0.32; if (k >= 1) { zoomFill = null; return; }
+  const F0 = zoomFill.from || LY.frame('body'), S = LY.frame('screen'), e = 1 - Math.pow(1 - k, 3);
+  ctx.save(); ctx.globalAlpha = 1 - k; ctx.fillStyle = TH.card; rr(lerp(F0.x, S.x, e), lerp(F0.y, S.y, e), lerp(F0.w, S.w, e), lerp(F0.h, S.h, e), TH.rCard * (1 - e)); ctx.fill(); ctx.restore();
 }
 function feedFx(id) {
   const before = save.dan, lv0 = save.pets[id].lv;
@@ -6051,7 +6097,7 @@ function drawGallery() {
 
 // ---------- 主循环 ----------
 let lastModeRec = null;
-let frozen = false, lastUsed = null;
+let frozen = false, lastUsed = null, cardFlewBack = false;
 function frame1() { try { frameBody(); } catch (err) { logErr('frame', err); } } // 测试：马上画一帧（不排下一帧）
 let frameBad = 0; // 连着几帧画到一半出错
 let frameTimes = null; // 测试才开：每帧画图用了几毫秒、同屏几个碎片（T419）
@@ -6079,7 +6125,7 @@ function frameRescue() {
 function frameBody() {
   const now = P.now();
   if (P.bgm.playing() !== null && !['play', 'intro', 'start', 'over', 'ad', 'cut'].includes(mode)) P.bgm.stop(); // 离开关卡（地图、宠物园、主菜单）：音乐停
-  if (mode !== lastModeRec) { if (mode !== 'cut' && lastModeRec !== 'cut') transAt = clock; T.rec('m', mode); lastModeRec = mode; if (mode === 'play' && g && g.pets && !g._recL) { g._recL = true; const pt = g.team[0]; T.rec('L', g.stage && g.stage.evolve ? 'evo' : petIdx + 1, pt ? pt.id : '', pt ? pt.lv : 0, ((save.loss || {})[petIdx] || 0) + 1); } // 真进了关里才算开一关（开机时垫底摆好的盘不算）
+  if (mode !== lastModeRec) { if (mode !== 'cut' && lastModeRec !== 'cut' && !(mode === 'start' && startCard && startCard.from) && !(lastModeRec === 'start' && cardFlewBack)) transAt = clock; cardFlewBack = false; // 段 5：飞成关牌 / 飞回去本身就是换页的动画，不再整屏淡入 T.rec('m', mode); lastModeRec = mode; if (mode === 'play' && g && g.pets && !g._recL) { g._recL = true; const pt = g.team[0]; T.rec('L', g.stage && g.stage.evolve ? 'evo' : petIdx + 1, pt ? pt.id : '', pt ? pt.lv : 0, ((save.loss || {})[petIdx] || 0) + 1); } // 真进了关里才算开一关（开机时垫底摆好的盘不算）
   if (mode === 'over' || mode === 'settings') T.prepare({ ver: VERSION, log: save.playLog || [] }); } // 到结算、设置页先把记录压好，点复制时马上能用
   const dt = frozen ? 0 : Math.min(0.05, (now - last) / 1000); // 段 5：测试冻住钟（T507 挪框跟着走要两帧画得一模一样）
   last = now;
@@ -6103,6 +6149,11 @@ function frameBody() {
     drawGallery();
   } else if (mode === 'camp') {
     drawCamp();
+  } else if (mode === 'start' && startCard && (startCard.back === 'camp' || startCard.back === 'map')) {
+    // 段 5：从宠物园的预告条、章页的格子飞出来的关牌：后面照旧是原来那一页（暗下来），飞回去也回到那一页
+    if (startCard.back === 'camp') drawCamp(); else { ctx.save(); drawChapter(); ctx.restore(); }
+    buttons = buttons.filter((b) => b.id === 'snap');
+    drawStartCard();
   } else if (mode === 'map') {
     catchUpEntrance();
     ctx.save();
@@ -6142,6 +6193,7 @@ function frameBody() {
   // 换页面：0.3 秒从暗处淡进来（0.9.13，Cc：「一切转场都需要你做一个简单的动画」）
   const ta = (clock - transAt) / 0.3;
   if (ta < 1 && ta >= 0) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = PAL.a(PAL.BASE.line, (0.9 * (1 - ta) * (1 - ta))); ctx.fillRect(0, 0, W, H); }
+  if (zoomFill) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawZoomFill(); }
   if (guidesOn) drawGuides();
   hapticFlush(); // 上一下没隔够 40 毫秒、留下来的震动
 }
@@ -6202,7 +6254,8 @@ P.exposeForTest('__game', {
   rects() { return { L: Object.assign({}, L), buttons: buttons.map((b) => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h })), counters: JSON.parse(JSON.stringify(D.counter.pos)), layout: JSON.parse(JSON.stringify(LY.used)), ring: hasPetSlot() ? Object.assign(ringCenter(), { r: ringR() }) : null, slot3: hasPetSlot() ? Object.assign(slotCenter(3), { w: SLOT3W() - 8, h: L.trayH - 12 }) : null }; }, // 段 4 T414：登记过位置的零件
   setFrameTimes(on) { frameTimes = on ? [] : null; }, get frameTimes() { return frameTimes; },
   setDrawLog(on, o) { drawLogArr = on ? [] : null; D.setLog(drawLogArr, o); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
-  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, demoWin(i, full) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; g.moves = full ? 1 : Math.min(g.moves, 1); g.over = true; g.won = true; g.reason = 'win'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock; }, // 段 5：截图、测试用，摆一个刚赢的结算
+  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, openCard, closeCard, cardSettle() { if (startCard) startCard.t = clock - 2; }, readRun, writeRun,
+  demoWin(i, full) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; g.moves = full ? 1 : Math.min(g.moves, 1); g.over = true; g.won = true; g.reason = 'win'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock; }, // 段 5：截图、测试用，摆一个刚赢的结算
   demoLose(i, pre) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; if (pre) (0, eval)(pre.replace(/G\.g/g, 'window.__game.g')); g.over = true; g.won = false; g.reason = g.rush ? 'time' : 'stuck'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock - 0.4; },
   campSelect(id) { gardenSel = id; bubbleAt = clock - 1; }, get gardenSel() { return gardenSel; }, get garden() { return garden; },
   get safe() { return SAFE; }, W, H, LY, levelInfo: LVI.levelInfo, get startCard() { return startCard; }, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },

@@ -8,7 +8,7 @@ const L5 = require('./seg5_lib.js');
 const { ok, done } = L5.counter();
 const quick = process.argv.includes('--quick');
 // 已经照段 5 重排过的画面（sceneName）。每排完一页加进来；全部排完就是七页
-const DONE = ['play'];
+const DONE = ['play', 'start'];
 // T508：画页面的 11 个函数
 const PAGE_FNS = ['drawStageHud', 'drawDanSlots', 'drawRushHud', 'drawStartCard', 'drawPetOver', 'drawCamp', 'drawChapter', 'chapterCell', 'drawHome', 'drawHomeButtons', 'drawSettings'];
 const FN_DONE = { drawStageHud: 'play', drawDanSlots: 'play', drawRushHud: 'play', drawStartCard: 'start', drawPetOver: 'over', drawCamp: 'camp', drawChapter: 'map', chapterCell: 'map', drawHome: 'home', drawHomeButtons: 'home', drawSettings: 'settings' };
@@ -22,9 +22,10 @@ const COLLECT = () => {
     let F = null;
     if (d.frame === 'sys') { const c = LY.capsule(); F = { x: 0, y: c.top - 6, w: c.left, h: c.bottom - c.top + 12 }; }
     else if (d.frame && d.frame !== 'page' && !d.v1) F = used[d.frame] || LY.frame(d.frame);
-    out.push({ id, x: u.x, y: u.y, w: u.w, h: u.h, layer: u.layer, tap: u.tap, box: u.box, lock: u.lock, frame: d.frame, F, dyn: !!d.dyn });
+    out.push({ id, x: u.x, y: u.y, w: u.w, h: u.h, layer: u.layer, tap: u.tap, box: u.box, lock: u.lock, frame: d.frame, F: d.ay === 'a' ? null : F, dyn: !!d.dyn }); // 贴在框下面的（关牌的 ▶）不查在不在框里
   });
-  return { mode, els: out, cap: LY.capsule(), body: LY.body(), safe: G.safe, W: G.W, H: G.H, buttons: G.buttons() };
+  const all = Object.keys(used).map((id) => ({ id, x: used[id].x, y: used[id].y, w: used[id].w, h: used[id].h }));
+  return { mode, els: out, all, cap: LY.capsule(), body: LY.body(), safe: G.safe, W: G.W, H: G.H, buttons: G.buttons() };
 };
 function check(s, tag) {
   const bad = [], cap = s.cap, C = { x: cap.left - 6, y: cap.top - 6, w: cap.right - cap.left + 12, h: cap.bottom - cap.top + 12 };
@@ -110,22 +111,23 @@ function check(s, tag) {
         if (cname === '表里') {
           // T506：画图记录里每样东西（中心）都落在本页某个登记过的零件里
           const log = await page.evaluate(() => window.__game.drawLog.slice());
-          const boxes = s.els.concat([{ x: 0, y: 0, w: 0, h: 0 }]);
+          const boxes = s.all.concat([{ x: 0, y: 0, w: 0, h: 0 }]); // 盖在关里上面的页（关牌、结算）：底下关里的零件也算
           log.filter((e) => ['text', 'counter', 'mon', 'pet', 'dan', 'wave', 'ring', 'brief'].includes(e.what) && !e.fly).forEach((e) => { const cx = e.x + (e.w || 0) / 2, cy = e.y + (e.h || 0) / 2; if (!boxes.some((b) => cx >= b.x - 2 && cx <= b.x + b.w + 2 && cy >= b.y - 2 && cy <= b.y + b.h + 2)) drawBad.push(w + '×' + h + ' ' + st[0] + ' ' + e.what + (e.s ? '「' + e.s + '」' : e.id ? ' ' + e.id : '') + ' @' + Math.round(cx) + ',' + Math.round(cy)); });
           // T511：字只剩名单里的
           log.filter((e) => e.what === 'text').forEach((e) => { if (!TEXT_OK.test(e.s)) textBad.push(st[0] + '「' + e.s + '」'); });
           // T507：每个能拖的零件挪 (+20, +12)，框里画的东西跟着挪一样多，别的零件不动（只在 390×844 跑）
           if (w === 390) {
             const mv = await page.evaluate(() => {
-              const G = window.__game, LY = G.LY, bad = [], base = JSON.parse(JSON.stringify(LY.used)), log0 = G.drawLog.slice(), keep = LY.getData();
+              const cut = (d) => { const i = d.findIndex((e) => e.what === 'layer'); return i >= 0 ? d.slice(i) : d; }; // 盖在关里上面的页：只看这一页自己画的
+              const G = window.__game, LY = G.LY, bad = []; G.drawLog.length = 0; G.redraw(); const base = JSON.parse(JSON.stringify(LY.used)), log0 = cut(G.drawLog.slice()), keep = LY.getData();
               const mode = G.mode === 'intro' ? 'play' : G.mode;
               const ids = Object.keys(base).filter((id) => { const d = LY.DEFS[id]; return d && (d.screen === mode) && d.frame !== 'sys' && d.frame !== 'page' && !d.dyn && !d.lock && !d.box && !d.ring; });
               const inR = (e, r) => { const cx = e.x + (e.w || 0) / 2, cy = e.y + (e.h || 0) / 2; return cx >= r.x - 1 && cx <= r.x + r.w + 1 && cy >= r.y - 1 && cy <= r.y + r.h + 1; };
               const kids = (id) => Object.keys(base).filter((k) => { let f = LY.DEFS[k] && LY.DEFS[k].frame, n = 0; while (f && n++ < 6) { if (f === id) return true; f = LY.DEFS[f] && LY.DEFS[f].frame; } return false; });
               ids.forEach((id) => {
-                const r0 = base[id], dz = LY.toDesign(id, { x: r0.x + 20, y: r0.y + 12, w: r0.w, h: r0.h }, r0.variant || undefined);
+                LY.setData(keep); const r0 = base[id], dz = LY.toDesign(id, { x: r0.x + 20, y: r0.y + 12, w: r0.w, h: r0.h }, r0.variant || undefined);
                 LY.setData(Object.assign({}, keep, { [id]: dz })); G.drawLog.length = 0; G.redraw();
-                const now = JSON.parse(JSON.stringify(LY.used)), log1 = G.drawLog.slice(), sub = kids(id).concat([id]);
+                const now = JSON.parse(JSON.stringify(LY.used)), log1 = cut(G.drawLog.slice()), sub = kids(id).concat([id]);
                 Object.keys(base).forEach((k) => { if (!now[k]) return; const want = sub.includes(k) ? 1 : 0; const dx = now[k].x - base[k].x, dy = now[k].y - base[k].y; if (Math.abs(dx - 20 * want) > 0.6 || Math.abs(dy - 12 * want) > 0.6) bad.push(id + ' 挪了，' + k + ' 跟着挪了 ' + dx.toFixed(1) + ',' + dy.toFixed(1)); });
                 const before = log0.filter((e) => ['text', 'counter', 'mon', 'pet', 'dan', 'wave', 'brief'].includes(e.what) && inR(e, r0) && !sub.slice(0, -1).some((k) => base[k] && inR(e, base[k])));
                 before.forEach((e) => { if (!log1.some((f) => f.what === e.what && Math.abs(f.x - e.x - 20) <= 0.6 && Math.abs(f.y - e.y - 12) <= 0.6)) bad.push(id + ' 里的 ' + e.what + (e.s ? '「' + e.s + '」' : '') + ' 没跟着挪'); });

@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = '2e39384eae84';</script>
+<script>window.__BUILD = 'f7e09eafb9c3';</script>
 <script>
 // 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
 window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
@@ -2283,7 +2283,7 @@ const DEFS = {
   'play.crumb': { name: '小土块', screen: 'play', frame: 'play.petslot', ax: 'l', ay: 't', x: 2, y: 2, w: 44, h: 44, fixed: true, tap: 1, when: 'crumb' },
   'play.reroll': { name: '换一组', screen: 'play', frame: 'body', ax: 'r', ay: 'b', x: 16, y: 8, w: 120, h: 46, tap: 1, when: 'reroll' },
   // ---- 进关卡片（关牌）----
-  'card.panel': { name: '关牌', screen: 'start', frame: 'body', ax: 'c', ay: 'm', x: 0, y: -45, w: 330, h: 284, layer: 1, tall: { h: 312 } },
+  'card.panel': { name: '关牌', screen: 'start', frame: 'body', ax: 'c', ay: 'm', x: 0, y: -45, w: 330, h: 284, layer: 1, tall: { h: 312 }, nopet: { h: 176 } }, // tall：第二行放不下、障碍换到第二排；nopet：还没有宠物（第 1、2 关）
   'card.task': { name: '关牌一：任务', screen: 'start', frame: 'card.panel', ax: 's', ay: 't', x: 12, r: 12, y: 20, h: 56, layer: 1 },
   'card.mons': { name: '关牌二：会出现的怪和障碍', screen: 'start', frame: 'card.panel', ax: 's', ay: 't', x: 12, r: 12, y: 90, h: 64, layer: 1, tall: { h: 92 } },
   'card.pets': { name: '关牌三：宠物几选一', screen: 'start', frame: 'card.panel', ax: 's', ay: 'b', x: 12, r: 12, y: 20, h: 96, layer: 1, tap: 1 },
@@ -2448,6 +2448,33 @@ module.exports = {
 };
 
 });
+__def("js/levelinfo.js", function (module, exports, require) {
+// 段 5（细设计附录 A-7）：一关的「简报」——要干什么、一拨一拨来几只什么怪、盘上有几块金属 / 土堆、头目是谁、是不是冲锋关。
+// 关牌第一、二行，宠物园的预告条，关里「后面还有几拨」都从这里拿，不各算各的（T514、T519、T529 对得上）。
+// 只读关卡表，不依赖别的文件，Node 里也能直接 require。
+const MON_CHAR = { m: 'ink', G: 'moss', N: 'sticky' }; // 和 petgame.js 的 MON_CHAR 一样
+const ORDER = ['ink', 'moss', 'sticky'];
+function countMons(rows) {
+  const n = {};
+  (rows || []).join('').split('').forEach((ch) => { const t = MON_CHAR[ch]; if (t) n[t] = (n[t] || 0) + 1; });
+  return ORDER.filter((t) => n[t]).map((t) => ({ t, n: n[t] }));
+}
+// → { task: { key, n }, waves: [[{ t, n }, …], …], obstacles: { metal, dirt }, boss: 'spit' | 'mud' | null, rush }
+function levelInfo(st) {
+  if (!st) return null;
+  const goal = st.goal || {}, key = Object.keys(goal).filter((k) => k !== 'score')[0] || 'lines';
+  const boss = goal.boss ? st.bossKind || 'spit' : null;
+  const task = { key, n: key === 'boss' ? st.bigHp || 3 : key === 'all' ? 0 : goal[key] || 0 };
+  const all = [countMons(st.board)].concat((st.waves || []).map(countMons)), waves = all.some((w) => w.length) ? all : [];
+  const flat = (st.board || []).join('');
+  const obstacles = { metal: (flat.match(/Z/g) || []).length, dirt: (flat.match(/D/g) || []).length };
+  return { task, waves, obstacles, boss, rush: !!st.rush };
+}
+// 一共几拨（和 petgame.waveTotalOf 一样：开局那一拨 + stage.waves）
+const waveTotal = (st) => 1 + ((st && st.waves) || []).length;
+module.exports = { levelInfo, waveTotal, MON_CHAR };
+
+});
 __def("js/logimg.js", function (module, exports, require) {
 // 试玩记录 → 一张黑白小方格的图（0.9.17，Cc 11-27：「测试结果转发的按钮一定要一定要修好啊！一定要让我朋友可以把测试结果转发给我」）
 // 为什么是图：微信小游戏不能发文件；复制要后台声明「剪贴板」隐私接口才放行；分段弹窗太累。
@@ -2554,6 +2581,7 @@ const PLV = require('./petlevels.js');
 const EC = require('./economy.js'); // 段 2：丹的算术全在这里（槽、结算、升级价、老存档换算）
 const FLOW = require('./flow.js'); // 段 3 规则 2：过关以后走哪几步（结算 → 过章 → 新宠物出场 → 教换宠物 → 下一关）
 const LY = require('./layout.js');
+const LVI = require('./levelinfo.js'); // 段 5：一关的简报（关牌第一、二行，预告条，关里「后面还有几拨」都从它拿）
 const T = require('./telemetry.js'); // 全流程试玩记录（0.9.12）
 const UP = require('./uplink.js'); // 试玩数据自动上传（上传线 11-29）
 const VERSION = '0.9.25'; // 0.9.1 游戏修改器的布局表：能拖的元素在哪
@@ -4451,61 +4479,101 @@ function rushCardBeat() {
 }
 // 0.9.22 冲锋关打的时候：整个画面跟着同一个鼓点缓缓地一闪一闪（Cc 11-27：「整个屏幕也在缓缓地跟着节奏一起闪……跟外面的那个闪动节奏是一样的，跟着音乐走」）
 function rushPlayPulse() { if (mode !== 'play' || !g || !g.rush || g.over) return 0; return Math.pow(1 - rushPhase(), 2.2); }
-function drawStartCard() {
-  const c = startCard, st = PLV[c.i], age = clock - c.t, ease = Math.min(1, age * 4);
-  ctx.fillStyle = PAL.a(PAL.BASE.line, 0.78 * ease); ctx.fillRect(0, 0, W, H);
-  const pw = Math.min(W - 40, 330), ph = 340, px = (W - pw) / 2, py = (H - ph) / 2 - 20 + (1 - ease) * 30;
-  ctx.save(); ctx.globalAlpha = ease;
-  panel(px, py, pw, ph);
-  text('第 ' + (c.i + 1) + ' 关', W / 2, py + 40, 28, COL.brassLight);
-  if (wordsOff()) text(String(c.i + 1), W / 2, py + 40, 32, COL.brassLight); // 0.9.20 无字：只写关号
-  // 段 2：关牌不放奖励（全量设计 172）：原来的「丹 2 颗」「丹 2–4 颗」「今天重打：丹 1 颗」删了
-  const danTxt = '';
-  // 0.9.20 无字：难关画两只红角、头目画头目头像、冲锋关画一根香
-  { const iy = py + 72;
-    const ix = W / 2;
-    if (st.hard) { ctx.fillStyle = st.hard > 1 ? PAL.foe.lit : PAL.foe.base; for (const sx of [-1, 1]) { const hx = ix + sx * 7; ctx.beginPath(); ctx.moveTo(hx - 4, iy + 7); ctx.lineTo(hx + sx * 5, iy - 8); ctx.lineTo(hx + 4, iy + 7); ctx.fill(); } }
-    else if (st.goal.boss) { inkMonster(ix, iy, 10, true); }
-    else if (st.rush) { ctx.fillStyle = PAL.TONES.jin.shade; ctx.fillRect(ix - 16, iy - 2, 32, 4); ctx.fillStyle = PAL.brass.lit; ctx.beginPath(); ctx.arc(ix - 16, iy, 4, 0, Math.PI * 2); ctx.fill(); } }
-  if (st.hard) text((st.hard > 1 ? '超难关' : '难关') + (danTxt ? ' · ' + danTxt : ''), W / 2, py + 70, 13, st.hard > 1 ? PAL.TONES.jin.base : PAL.TONES.tu.lit);
-  else if (st.goal.boss) text(BOSS_CARD[st.bossKind || 'spit'].name + (danTxt ? ' · ' + danTxt : ''), W / 2, py + 70, 13, PAL.TONES.tu.lit);
-  else if (st.rush) text('冲锋关 · 越快丹越多' + (danTxt ? ' · ' + danTxt : ''), W / 2, py + 70, 13, COL.hot);
-  else if (danTxt) text(danTxt, W / 2, py + 70, 13, COL.dim);
-  const bst0 = (save.slots && save.slots[c.i] && save.slots[c.i].s) || 0; // 段 2：最好那次亮过几个丹槽
-  if (bst0) for (let n = 0; n < 3; n++) danSlot(W / 2 + (n - 1) * 16, py + 88, 6, 1, n < bst0);
-  // 目标
-  const keys = Object.keys(st.goal), cw = 76, gx0 = W / 2 - (cw * keys.length) / 2;
-  keys.forEach((key, n) => {
-    const cx = gx0 + cw * n + cw / 2, cy = py + 110;
-    if (key === 'score') { text(st.goal.score + ' 分', cx, cy, 20, COL.text); return; }
-    const id = 'card_' + key; D.counter.reset(id, key === 'boss' ? st.bigHp || 3 : st.goal[key]); D.counter.draw(ctx, id, cx - 36, cy - 16, 32, counterIcon(key)); // 段 4：头目几颗心、算筹换成计数器（Cc 11-29：数字只出现在计数器上）
+// ---------- 段 5 第 4 步：进关卡片 = 关牌（细设计三-2，R-079、R-080、R-084）----------
+// 一块牌三行 + 牌下面一个 ▶：一、任务（一个大计数器，和关里顶栏右边那个长得一样）；二、会出现的怪和障碍（一拨一组、组和组之间空一截，
+// 后面跟这关盘上的金属、土堆；没见过的怪画黑影；头目关一张大头目脸；冲锋关一根短倒计时条）；三、宠物几选一（带对的那只慢慢发亮，它打得开的那种障碍同一拍一起亮）。
+// 不放关号、以前拿过几颗丹、奖励、难关的角、头目小头像、香、字（第 172、179、244 条）。宠物园的预告条 = 这块牌的前两行（同一套排法，小一号）
+const OPENS = { tongque: 'metal', baozhu: 'dirt' }; // 谁打得开哪种障碍（带对的发光用；规则在 petgame.bestPetFor）
+const monSeen = (t) => t === 'ink' || !!save.introSeen[MON_INTRO[t]];
+// 第二行怎么排：给框和脸的半径，排出每张脸、每块障碍的位置（不画）。wrap：一行放不下时障碍换到第二排
+function briefLayout(info, box, rad) {
+  const items = [], gapIn = rad * 2.2, gapG = rad * 1.4, tile = rad * 2, gapT = rad * 2.4;
+  let row = [], x = 0;
+  const push = (it, w) => { it.x = x + w / 2; it.w = w; row.push(it); x += w; };
+  if (info.rush) push({ kind: 'rushbar' }, rad * 9);
+  else if (info.boss) push({ kind: 'boss', t: info.boss, r: rad * 2.2 }, rad * 4.6);
+  else info.waves.forEach((wv, gi) => {
+    if (gi) x += gapG;
+    const n = wv.reduce((a, e) => a + e.n, 0);
+    if (n > 8) { wv.forEach((e) => push({ kind: 'count', t: e.t, n: e.n, g: gi }, rad * 4.8)); return; } // 同一拨超过 8 只：改成小计数器
+    wv.forEach((e) => { for (let k = 0; k < e.n; k++) push({ kind: monSeen(e.t) ? 'mon' : 'sil', t: e.t, g: gi, r: rad }, gapIn); });
   });
-  // 一共几波（0.9.14）：一波一个圆点
-  const nW = PG.waveTotalOf(st); // 0.9.14 debug：原来数的是「后面还有几波」，比关里顶上的圆点少一个（3 波写成 2 波）
-  if (nW > 1) { const gap = 20, wx0 = W / 2 - ((nW - 1) * gap) / 2 + 14; text(nW + ' 波', wx0 - 34, py + 146, 13, COL.dim); for (let k = 0; k < nW; k++) { ctx.fillStyle = COL.brassLight; ctx.beginPath(); ctx.arc(wx0 + k * gap, py + 146, 6, 0, Math.PI * 2); ctx.fill(); } }
-  // 谁出战：不点名的关，进关前自己手选（0.9.14，Cc：「进入下一关之前，让我手选」）
-  const pid = g.team[0] && g.team[0].id;
-  if (pid && save.petOrder.length > 1) {
-    const ids = save.petOrder, cw2 = Math.min(70, (pw - 30) / ids.length), x0 = W / 2 - (cw2 * (ids.length - 1)) / 2, pyy = py + 196;
-    const rank = PG.bestPetFor(st);
-    ids.forEach((id, n) => {
-      const x = x0 + n * cw2, on = id === pid, sel = petFx.pop[id] ? Math.max(0, 0.3 - (clock - petFx.pop[id])) / 0.3 : 0;
-      if (on) { ctx.fillStyle = PAL.a(PAL.brass.lit, 0.22); rr(x - cw2 / 2 + 3, pyy - 30, cw2 - 6, 66, 12); ctx.fill(); ctx.strokeStyle = COL.brassLight; ctx.lineWidth = 2; rr(x - cw2 / 2 + 3, pyy - 30, cw2 - 6, 66, 12); ctx.stroke(); }
-      ctx.globalAlpha = ease * (on ? 1 : 0.6); petIcon(id, x, pyy - 4, on ? 44 : 38, 0, sel); ctx.globalAlpha = ease;
-      lvPips(x, pyy + 26, save.pets[id].lv, 30);
+  const obs = [];
+  ['metal', 'dirt'].forEach((kd) => { const n = info.obstacles[kd]; if (!n) return; if (n > 8) obs.push({ kind: 'obsCount', t: kd, n, w: rad * 4.8 }); else for (let k = 0; k < n; k++) obs.push({ kind: kd, w: gapT, s: tile }); });
+  const obsW = obs.reduce((a, o) => a + o.w, 0) + (obs.length && row.length ? gapG : 0);
+  const rows = [row];
+  if (x + obsW > box.w && row.length && obs.length) { rows.push([]); x = 0; } else if (obs.length && row.length) x += gapG;
+  obs.forEach((o) => { o.x = x + o.w / 2; rows[rows.length - 1].push(o); x += o.w; });
+  const lineH = box.h / rows.length;
+  rows.forEach((r, ri) => { const w0 = r.length ? r[r.length - 1].x + r[r.length - 1].w / 2 : 0, ox = box.x + (box.w - w0) / 2; r.forEach((it) => { it.x += ox; it.y = box.y + lineH * (ri + 0.5); items.push(it); }); });
+  return { items, rows: rows.length };
+}
+const briefTall = (info, w, rad) => briefLayout(info, { x: 0, y: 0, w, h: 10 }, rad).rows > 1;
+// 画第二行的一样东西；glow：这一拍带对的宠物发亮（它打得开的障碍一起亮）；pop 0–1 冒出来
+function briefItem(it, glow, pop) {
+  const p = pop === undefined ? 1 : pop; if (p <= 0) return;
+  ctx.save(); if (p < 1) { ctx.translate(it.x, it.y); const k = 0.4 + 0.6 * p + Math.sin(p * Math.PI) * 0.25; ctx.scale(k, k); ctx.translate(-it.x, -it.y); ctx.globalAlpha *= Math.min(1, p * 1.5); }
+  if (it.kind === 'mon') monFace(MON_KIND[it.t] ? it.t : 'ink', it.x, it.y + it.r * 0.1, it.r);
+  else if (it.kind === 'sil') monSil(it.x, it.y + it.r * 0.1, it.r);
+  else if (it.kind === 'boss') bossFace(it.t, it.x, it.y + it.r * 0.12, it.r);
+  else if (it.kind === 'metal' || it.kind === 'dirt') { D.tile(ctx, it.kind, it.x - it.s / 2, it.y - it.s / 2, it.s, glow ? 'lit' : ''); if (glow) { ctx.globalAlpha *= glow; ctx.strokeStyle = PAL.brass.lit; ctx.lineWidth = 2.5; rr(it.x - it.s / 2 - 3, it.y - it.s / 2 - 3, it.s + 6, it.s + 6, 5); ctx.stroke(); } D.rec('brief', it.x - it.s / 2, it.y - it.s / 2, it.s, it.s, { kind: it.kind, glow: glow ? 1 : 0 }); }
+  else if (it.kind === 'count' || it.kind === 'obsCount') { const id = 'bc_' + it.t, h = it.w / 2.25; miniCounter(id, it.x - it.w / 2, it.y - h / 2, h, it.kind === 'count' ? 'monster' : 'lines', it.n); }
+  else if (it.kind === 'rushbar') { const bw = it.w * 0.9, bh = Math.max(6, it.w * 0.07), bx = it.x - bw / 2, by = it.y - bh / 2; ctx.fillStyle = PAL.pit; rr(bx - 2, by - 2, bw + 4, bh + 4, bh); ctx.fill(); ctx.fillStyle = PAL.brass.lit; rr(bx, by, bw * 0.78, bh, bh / 2); ctx.fill(); ctx.fillStyle = PAL.BASE.cream; ctx.beginPath(); ctx.arc(bx + bw * 0.78, by + bh / 2, bh * 0.9 + Math.sin(clock * 20) * 1.2, 0, Math.PI * 2); ctx.fill(); D.rec('brief', bx, by, bw, bh, { kind: 'rushbar' }); }
+  ctx.restore();
+}
+// 带对的那只发亮的那一拍（1.2 秒一轮，第 17 行「可以点」的一明一暗同一个钟）
+const breathe = (ph) => 0.5 + 0.5 * Math.sin(((clock + (ph || 0)) / (TIMING.breathe / 1000)) * Math.PI * 2);
+let cardSel = null; // 黄铜框滑过去：{ id, fromX, t }
+function drawStartCard() {
+  const c = startCard, st = PLV[c.i], info = LVI.levelInfo(st), u = LY.u();
+  const tall = briefTall(info, LY.peek('card.mons').w, 10 * u), nopet = !save.petOrder.length && !(g.team[0]);
+  const P0 = LY.rect('card.panel', tall ? 'tall' : nopet ? 'nopet' : null);
+  const age = clock - c.t, ease = Math.min(1, age / (TIMING.cardRise / 1000)), e3 = 1 - Math.pow(1 - ease, 3);
+  const scr0 = LY.frame('screen');
+  ctx.fillStyle = PAL.a(PAL.BASE.line, 0.78 * e3); ctx.fillRect(scr0.x, scr0.y, scr0.w, scr0.h);
+  D.rec('layer', P0.x, P0.y, P0.w, P0.h, { name: 'card' }); // 画图记录：从这里起是关牌（底下的关里画面不算）
+  ctx.save(); ctx.globalAlpha = e3; ctx.translate(0, (1 - e3) * 30);
+  panel(P0.x, P0.y, P0.w, P0.h);
+  // 一、任务
+  const rT = LY.rect('card.task'), th = Math.min(rT.h, 44 * u), tw = th * 2.25;
+  D.counter.reset('card_task', info.task.n); D.counter.draw(ctx, 'card_task', rT.x + rT.w / 2 - tw / 2, rT.y + rT.h / 2 - th / 2, th, counterIcon(info.task.key, info.boss));
+  // 二、会出现的怪和障碍：一拨一组，每张脸从左到右一个个冒出来（各隔 40 毫秒）
+  const rM = LY.rect('card.mons', tall ? 'tall' : null), lay = briefLayout(info, rM, 10 * u);
+  const best = bestOwnedFor(st), opens = best ? OPENS[baseOf(best)] : null, gl = breathe();
+  lay.items.forEach((it, n) => briefItem(it, opens && it.kind === opens && save.petOrder.length > 1 ? gl : 0, (age - 0.2 - n * TIMING.monPop / 1000) / 0.18));
+  // 三、宠物几选一
+  const rP = LY.rect('card.pets'), pid = g.team[0] && g.team[0].id, ids = save.petOrder.length ? save.petOrder : pid ? [pid] : [];
+  if (ids.length) {
+    const cw = Math.min(70 * u, rP.w / ids.length), x0 = rP.x + rP.w / 2 - (cw * (ids.length - 1)) / 2, cy = rP.y + rP.h * 0.42, multi = ids.length > 1;
+    const xs = {}; ids.forEach((id, n) => { xs[id] = x0 + n * cw; });
+    const showSel = save.pets[pid] ? pid : ownedOf(pid);
+    if (multi && showSel && xs[showSel] !== undefined) { // 黄铜框（滑过去 160 毫秒）
+      if (!cardSel || cardSel.id !== showSel) cardSel = { id: showSel, fromX: cardSel && xs[cardSel.id] !== undefined ? xs[cardSel.id] : xs[showSel], t: clock };
+      const k = Math.min(1, (clock - cardSel.t) / (TIMING.petSlide / 1000)), e = 1 - Math.pow(1 - k, 3), fx = cardSel.fromX + (xs[showSel] - cardSel.fromX) * e;
+      ctx.fillStyle = PAL.a(PAL.brass.lit, 0.2); rr(fx - cw / 2 + 3, rP.y + 4, cw - 6, rP.h - 8, 12); ctx.fill(); ctx.strokeStyle = COL.brassLight; ctx.lineWidth = 2; rr(fx - cw / 2 + 3, rP.y + 4, cw - 6, rP.h - 8, 12); ctx.stroke();
+    }
+    ids.forEach((id) => {
+      const x = xs[id], on = id === showSel || !multi, sel = petFx.pop[id] ? Math.max(0, 0.3 - (clock - petFx.pop[id])) / 0.3 : 0;
+      if (multi && id === best) { ctx.save(); ctx.globalAlpha *= 0.25 + gl * 0.55; ctx.fillStyle = PAL.brass.lit; ctx.beginPath(); ctx.arc(x, cy, 26 * u + gl * 3, 0, Math.PI * 2); ctx.fill(); ctx.restore(); D.rec('glow', x - 26, cy - 26, 52, 52, { id, phase: Math.round(gl * 100) / 100 }); }
+      ctx.save(); ctx.globalAlpha *= on ? 1 : 0.6; petIcon(id, x, cy, (on ? 44 : 38) * u, 0, sel); ctx.restore();
+      lvPips(x, cy + 30 * u, (save.pets[id] || g.team[0] || { lv: 1 }).lv, 30 * u);
       // 段 3 规则 2 第 ⑤ 步（占位画法，正式的段 6）：教换宠物——一圈金光 + 一个小三角指着该点的那块圆牌：先指新来的，点了再指回原来那只
-      const tch = save.switchTeach; if (tch && !tch.step && pid === tch.id) { tch.step = 1; tch.from = ids.find((x) => x !== pid); } // 新来的已经在出战：直接指回原来那只
+      const tch = save.switchTeach; if (tch && !tch.step && pid === tch.id) { tch.step = 1; tch.from = ids.find((x2) => x2 !== pid); } // 新来的已经在出战：直接指回原来那只
       const tgt = tch && (tch.step ? tch.from : tch.id);
-      if (tgt === id) { const a3 = 0.5 + Math.sin(clock * 6) * 0.4; ctx.strokeStyle = PAL.a(PAL.brass.lit, a3); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, pyy - 4, 30 + Math.sin(clock * 6) * 2, 0, Math.PI * 2); ctx.stroke(); const fy = pyy + 44 + Math.abs(Math.sin(clock * 4)) * 6; ctx.fillStyle = COL.brassLight; ctx.beginPath(); ctx.moveTo(x, fy - 10); ctx.lineTo(x - 9, fy + 6); ctx.lineTo(x + 9, fy + 6); ctx.fill(); }
-      buttons.push({ id: 'cardPet_' + id, x: x - cw2 / 2, y: pyy - 30, w: cw2, h: 66, fn: () => { if (id === pid) return; teachSwitchTap(id, pid); save.activePet = id; persist(); petFx.pop[id] = clock; P.sound('select', 0.6); haptic('light'); const nx = startCard.next; keepMusicOnce = true; newPetLevel(c.i); if (startCard) { startCard.t = clock - 1; startCard.next = nx; } } });
+      if (tgt === id) { const a3 = 0.5 + Math.sin(clock * 6) * 0.4; ctx.strokeStyle = PAL.a(PAL.brass.lit, a3); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, cy, 30 * u + Math.sin(clock * 6) * 2, 0, Math.PI * 2); ctx.stroke(); const fy = rP.y + rP.h - 10 * u - Math.abs(Math.sin(clock * 4)) * 4; ctx.fillStyle = COL.brassLight; ctx.beginPath(); ctx.moveTo(x, fy - 10); ctx.lineTo(x - 9, fy + 6); ctx.lineTo(x + 9, fy + 6); ctx.fill(); }
+      if (multi) buttons.push({ id: 'cardPet_' + id, x: x - cw / 2 + 1, y: rP.y, w: cw - 2, h: rP.h, fn: () => { if (id === pid) return; teachSwitchTap(id, pid); save.activePet = id; persist(); petFx.pop[id] = clock; P.sound('select', 0.6); haptic('light'); const keep = startCard; keepMusicOnce = true; newPetLevel(c.i); if (startCard) { startCard.t = keep.t; startCard.next = keep.next; startCard.from = keep.from; startCard.back = keep.back; startCard.settled = true; } } });
     });
-  } else if (pid) {
-    const pyy = py + 178;
-    petIcon(pid, W / 2, pyy, 56, g.team[0].lv, 0);
-    text(PG.PETS[pid].name + ' 出战', W / 2, pyy + 46, 16, COL.text);
   }
   ctx.restore();
-  button('startGo', px + 24, py + ph - 70, pw - 48, 52, '开打', { size: 20, fn: () => { if (save.switchTeach) { delete save.switchTeach; persist(); } mode = c.next || 'play'; startCard = null; g.startMs = P.now(); P.sound('select', 0.6); if (g._fresh && save.freshPet && save.freshPet[g._fresh]) { delete save.freshPet[g._fresh]; persist(); } } });
+  const rG = LY.rect('card.go');
+  if (e3 > 0.6) button('startGo', rG.x, rG.y, rG.w, rG.h, '开打', { size: 20, fn: () => cardGo(c) });
+}
+// 点 ▶：开打。段 5（R-181）：打到一半的那一盘这时才删（开关牌、关掉关牌都不删）
+function cardGo(c) {
+  if (save.switchTeach) { delete save.switchTeach; persist(); }
+  clearRun();
+  mode = c.next || 'play'; startCard = null; g.startMs = P.now(); P.sound('select', 0.6);
+  if (g._fresh && save.freshPet && save.freshPet[g._fresh]) { delete save.freshPet[g._fresh]; persist(); }
 }
 // 教换宠物（段 3 规则 2 第 ⑤ 步）：点了新来的 → 再指回原来那只；点回原来那只 → 教完。点「开打」也算教完
 function teachSwitchTap(id, from) {
@@ -6089,7 +6157,7 @@ P.exposeForTest('__game', {
   rects() { return { L: Object.assign({}, L), buttons: buttons.map((b) => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h })), counters: JSON.parse(JSON.stringify(D.counter.pos)), layout: JSON.parse(JSON.stringify(LY.used)), ring: hasPetSlot() ? Object.assign(ringCenter(), { r: ringR() }) : null, slot3: hasPetSlot() ? Object.assign(slotCenter(3), { w: SLOT3W() - 8, h: L.trayH - 12 }) : null }; }, // 段 4 T414：登记过位置的零件
   setFrameTimes(on) { frameTimes = on ? [] : null; }, get frameTimes() { return frameTimes; },
   setDrawLog(on, o) { drawLogArr = on ? [] : null; D.setLog(drawLogArr, o); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
-  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get safe() { return SAFE; }, W, H, LY, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
+  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get safe() { return SAFE; }, W, H, LY, levelInfo: LVI.levelInfo, get startCard() { return startCard; }, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
 });
 
 });

@@ -269,7 +269,8 @@ section('几波', () => {
   const bad = PLV.map((st, i) => (PG.createPetGame({ stage: st, team: i ? [{ id: 'tongque', lv: 1 }] : [], seed: 5 }).waveTotal === PG.waveTotalOf(st) ? null : i + 1)).filter(Boolean);
   ok(PLV.length === 20 && !bad.length && PG.waveTotalOf(PLV[4]) === 3 && PG.waveTotalOf(PLV[3]) === 2 && PG.waveTotalOf(PLV[0]) === 1, '20 关：卡片上画的波数 = 关里顶上的圆点数（第 5 关 3 波、第 4 关 2 波、第 1 关 1 波）' + (bad.length ? '；对不上：' + bad.join(',') : ''));
   const src = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8');
-  ok(!/waves\.length/.test(src) && (src.match(/PG\.waveTotalOf\(/g) || []).length >= 2, 'main.js 里关卡卡片、宠物园都用 PG.waveTotalOf，不再自己数（原来少数一波）');
+  const LVI = require('../js/levelinfo.js'), badW = PLV.map((st, i) => { const w = LVI.levelInfo(st).waves; return w.length && w.length !== PG.waveTotalOf(st) ? i + 1 : null; }).filter(Boolean);
+  ok(!/waves\.length/.test(src) && /LVI\.levelInfo\(/.test(src) && !badW.length, 'main.js 里关牌、预告条都从 js/levelinfo.js 拿一拨一拨的怪，不再自己数（原来少数一波）；20 关简报的拨数 = PG.waveTotalOf' + (badW.length ? '：' + badW.join(',') : '')); // 段 5
   // 删了「第 12 关的卡片上写『3 波』」：0.9.20 起卡片不写字（wordsOff），波数只画圆点，数是上面那条 PG.waveTotalOf 管的
 });
 section('手选宠物', () => {

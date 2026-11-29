@@ -47,7 +47,7 @@ const DEFS = {
   'play.crumb': { name: '小土块', screen: 'play', frame: 'play.petslot', ax: 'l', ay: 't', x: 2, y: 2, w: 44, h: 44, fixed: true, tap: 1, when: 'crumb' },
   'play.reroll': { name: '换一组', screen: 'play', frame: 'body', ax: 'r', ay: 'b', x: 16, y: 8, w: 120, h: 46, tap: 1, when: 'reroll' },
   // ---- 进关卡片（关牌）----
-  'card.panel': { name: '关牌', screen: 'start', frame: 'body', ax: 'c', ay: 'm', x: 0, y: -45, w: 330, h: 284, layer: 1, tall: { h: 312 } },
+  'card.panel': { name: '关牌', screen: 'start', frame: 'body', ax: 'c', ay: 'm', x: 0, y: -45, w: 330, h: 284, layer: 1, tall: { h: 312 }, nopet: { h: 176 } }, // tall：第二行放不下、障碍换到第二排；nopet：还没有宠物（第 1、2 关）
   'card.task': { name: '关牌一：任务', screen: 'start', frame: 'card.panel', ax: 's', ay: 't', x: 12, r: 12, y: 20, h: 56, layer: 1 },
   'card.mons': { name: '关牌二：会出现的怪和障碍', screen: 'start', frame: 'card.panel', ax: 's', ay: 't', x: 12, r: 12, y: 90, h: 64, layer: 1, tall: { h: 92 } },
   'card.pets': { name: '关牌三：宠物几选一', screen: 'start', frame: 'card.panel', ax: 's', ay: 'b', x: 12, r: 12, y: 20, h: 96, layer: 1, tap: 1 },

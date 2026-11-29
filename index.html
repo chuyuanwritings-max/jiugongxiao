@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = '55b8abc64907';</script>
+<script>window.__BUILD = '64d766450008';</script>
 <script>
 // 游戏修改器：只有本机修改器服务打开、链接带 ?edit 时才加载（这段只在网页里，微信包里没有）
 if (/[?&]edit\b/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="/__editor/editor.js"><\/script>');
@@ -2784,331 +2784,64 @@ function gearIcon(x, y, r, a, col) {
   ctx.beginPath(); ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
-// 机关块：宝石色铜块。ci = 颜色序号；lit = 要被消掉时发亮
-function block(x, y, s, alpha, ci, lit) {
-  // 祝有好收获的黄铜画法：细深褐线 + 平涂 + 一块硬边阴影 + 一道白黄硬高光 + 两颗细线铆钉
-  const k = ci === -2 ? [PAL.panel, PAL.greyDim, PAL.pit] : ci < 0 ? blk(-1) : blk(ci || 0); // -2 墨块（大墨怪吐的）
+// ---------- 段 4：方块、障碍、砖、坑、墨怪都走画零件（js/draw.js、js/pets_art.js），这里只调用 ----------
+// 方块颜色编号：规则层还记旧 7 色的编号（它只管发牌的权重和机器人的偏好；改成新编号机器人会走出不一样的棋，留底就对不上），
+// 画面上一律照色表换成 5 色（附录 A-1 的 OLD7：黄铜→金、朱砂→土、青绿→木、青金→水、紫晶→火、赤铜→火、水银青→水）
+const tileKind = (ci) => (ci === -2 || ci === -3 ? 'ink' : ci === -1 ? 'old' : 'b' + PAL.fromOld(ci || 0));
+const toneOf = (ci) => PAL.elem(PAL.fromOld(ci || 0)); // 这个颜色编号的五行色调 { base, lit, shade, edge }
+const petTone = (id) => toneOf(PG.PETS[id] ? PG.PETS[id].color : 0);
+// 一块方块：state 'lit'（这一排马上会消）/ 'dim'（不行：变灰）；alpha 照旧盖掉调用前的 globalAlpha
+function block(x, y, s, alpha, ci, lit, dim) {
   ctx.globalAlpha = alpha === undefined ? 1 : alpha;
-  const rad = Math.max(2, s * 0.12);
-  ctx.fillStyle = COL.ink;
-  rr(x + 0.5, y + 0.5, s - 1, s - 1, rad);
-  ctx.fill();
-  const m = Math.max(1.5, s * 0.06); // 线宽
-  ctx.fillStyle = lit ? k[1] : k[0];
-  rr(x + m, y + m, s - m * 2, s - m * 2, rad * 0.8);
-  ctx.fill();
-  // 硬阴影：右下一块 L 形
-  const e = s * 0.2;
-  ctx.fillStyle = lit ? k[0] : k[2];
-  ctx.beginPath();
-  ctx.moveTo(x + s - m, y + m + rad * 0.6);
-  ctx.lineTo(x + s - m, y + s - m - rad * 0.6);
-  ctx.quadraticCurveTo(x + s - m, y + s - m, x + s - m - rad * 0.6, y + s - m);
-  ctx.lineTo(x + m + rad * 0.6, y + s - m);
-  ctx.lineTo(x + m + e * 0.6, y + s - m - e * 0.8);
-  ctx.lineTo(x + s - m - e * 0.8, y + s - m - e * 0.8);
-  ctx.lineTo(x + s - m - e * 0.8, y + m + e * 0.6);
-  ctx.closePath();
-  ctx.fill();
-  // 一道白黄硬高光（左上斜一条）
-  if (s > 12) {
-    ctx.fillStyle = lit ? PAL.BASE.cream : PAL.a(PAL.BASE.cream, 0.85);
-    ctx.beginPath();
-    ctx.moveTo(x + s * 0.2, y + s * 0.18);
-    ctx.lineTo(x + s * 0.62, y + s * 0.18);
-    ctx.lineTo(x + s * 0.56, y + s * 0.27);
-    ctx.lineTo(x + s * 0.2, y + s * 0.27);
-    ctx.closePath();
-    ctx.fill();
-  }
-  // 细线铆钉：右上、左下各一颗
-  if (s > 18) {
-    const rv = Math.max(1.2, s * 0.055);
-    for (const [px, py] of [[0.76, 0.24], [0.24, 0.72]]) {
-      ctx.fillStyle = k[2];
-      ctx.beginPath(); ctx.arc(x + s * px, y + s * py, rv + 0.8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = k[1];
-      ctx.beginPath(); ctx.arc(x + s * px - rv * 0.3, y + s * py - rv * 0.3, rv * 0.55, 0, Math.PI * 2); ctx.fill();
-    }
-  }
+  D.tile(ctx, tileKind(ci), x, y, s, dim ? 'dim' : lit ? 'lit' : '');
   ctx.globalAlpha = 1;
 }
-// 机关匣：朱红铜箱，两道黄铜箍，中间锁眼（照 Woodoku 的信箱，换成我们的机关城）
-function chest(x, y, s) {
-  const m = s * 0.08;
-  ctx.fillStyle = COL.ink; rr(x + m, y + m, s - m * 2, s - m * 2, s * 0.12); ctx.fill();
-  ctx.fillStyle = PAL.TONES.huo.base; rr(x + m + 1.5, y + m + 1.5, s - m * 2 - 3, s - m * 2 - 3, s * 0.1); ctx.fill();
-  ctx.fillStyle = PAL.TONES.tu.base; ctx.fillRect(x + m + 3, y + m + 3, s - m * 2 - 6, s * 0.18);
-  ctx.fillStyle = COL.brass;
-  ctx.fillRect(x + s * 0.28, y + m + 1.5, s * 0.1, s - m * 2 - 3);
-  ctx.fillRect(x + s * 0.62, y + m + 1.5, s * 0.1, s - m * 2 - 3);
-  ctx.fillStyle = COL.brassLight; ctx.beginPath(); ctx.arc(x + s / 2, y + s * 0.52, s * 0.12, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = COL.ink; ctx.fillRect(x + s / 2 - 1, y + s * 0.5, 2, s * 0.12);
-}
-// 泡泡：半透明的圆，压在格子上面
-function bubbleAt(x, y, s, alpha) {
-  const cx = x + s / 2, cy = y + s / 2, r = s * 0.4;
-  ctx.globalAlpha = alpha === undefined ? 1 : alpha;
-  ctx.fillStyle = PAL.a(PAL.TONES.mu.lit, 0.3);
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = PAL.a(PAL.BASE.cream, 0.85); ctx.lineWidth = Math.max(1.5, s * 0.06);
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = PAL.a(PAL.BASE.cream, 0.8);
-  ctx.beginPath(); ctx.arc(cx - r * 0.38, cy - r * 0.38, r * 0.18, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1;
-}
-// 目标图标：宝石 / 匣 / 泡泡
+// 目标图标 = 被数的东西本身：一块方块（还剩几块）、小墨怪的脸、头目的脸
 function goalIcon(key, cx, cy, s) {
-  const x = cx - s / 2, y = cy - s / 2;
-  if (key === 'lines') { const q = s / 3.4; for (let n = 0; n < 4; n++) block(x - s * 0.2 + n * q, y + s * 0.32, q, 1, n === 3 ? -1 : 2); ctx.strokeStyle = COL.brassLight; ctx.lineWidth = 2; ctx.strokeRect(x - s * 0.2 - 1, y + s * 0.32 - 1, q * 4 + 2, q + 2); return; } // 「消掉几排」：一排小方块
-  if (key === 'box') chest(x, y, s);
-  else if (key === 'bubble') bubbleAt(x - s * 0.1, y - s * 0.1, s * 1.2);
-  else if (key === 'monster' || key === 'all') inkMonster(cx, cy, s * 0.55, false);
-  else if (key === 'rock') ironRock(x, y, s);
-  else if (key === 'acts') { const id = (g && g.team && g.team[0] && g.team[0].id) || save.activePet || 'tongque'; petIcon(id, cx, cy, s * 1.1, 0, 0); }
-  else if (key === 'boss') inkMonster(cx, cy, s * 0.75, true);
-  else if (key === 'evolve') {
-    // 九格小方阵：亮了几格
-    const q = s / 3.2;
-    for (let n = 0; n < 9; n++) { ctx.fillStyle = g && g.evLit && n < g.evLit.size ? COL.brassLight : COL.woodLine; ctx.fillRect(x + (n % 3) * q * 1.08, y + Math.floor(n / 3) * q * 1.08, q * 0.9, q * 0.9); }
-  }
+  if (key === 'lines') { block(cx - s * 0.36, cy - s * 0.36, s * 0.72, 1, 0); return; }
+  if (key === 'boss') { bossFace((g && g.boss && g.boss.kind) || 'spit', cx, cy + s * 0.06, s * 0.36); return; }
+  monFace('ink', cx, cy + s * 0.08, s * 0.38);
 }
-// 小骷髅（超难关）
-function skullIcon(x, y, r) {
-  ctx.fillStyle = PAL.BASE.cream; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-  ctx.fillRect(x - r * 0.55, y + r * 0.4, r * 1.1, r * 0.7);
-  ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(x - r * 0.38, y, r * 0.28, 0, Math.PI * 2); ctx.arc(x + r * 0.38, y, r * 0.28, 0, Math.PI * 2); ctx.fill();
-  ctx.fillRect(x - 1, y + r * 0.7, 2, r * 0.4);
-}
-// ---------- 墨怪一家（0.7）：每种长得不一样，一眼看出它是谁、还剩几层甲、要干嘛 ----------
-const STEEL = [PAL.BASE.cream, PAL.TONES.jin.base, PAL.grey];
-function blob(cx, cy, r, fill, shade, hi) {
-  const wob = Math.sin(clock * 5 + cx) * r * 0.06;
-  ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(cx, cy + wob, r * 1.05, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = shade; ctx.beginPath(); ctx.arc(cx, cy + wob, r, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx - r * 0.06, cy - r * 0.06 + wob, r * 0.9, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = hi; ctx.beginPath(); ctx.arc(cx - r * 0.32, cy - r * 0.38 + wob, r * 0.25, 0, Math.PI * 2); ctx.fill();
-  for (const sx of [-1, 1]) {
-    ctx.fillStyle = PAL.BASE.cream; ctx.beginPath(); ctx.arc(cx + sx * r * 0.35, cy - r * 0.05 + wob, r * 0.22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(cx + sx * r * 0.35, cy + wob, r * 0.1, 0, Math.PI * 2); ctx.fill();
-  }
-}
+// 墨怪一家（第三节第 15 项）：小墨怪、墨苔怪、粘墨怪同一个身子，靠头顶分；头目 2×2 大号
+const MON_KIND = { ink: 'ink', moss: 'moss', sticky: 'sticky' };
+function monFace(kind, cx, cy, r, o) { ART.drawMon(ctx, kind, cx, cy, r, Object.assign({ blink: Math.sin(clock * 1.3 + cx * 0.1) > 0.97 }, o || {})); D.rec('mon', cx - r, cy - r, r * 2, r * 2, { kind }); }
+function bossFace(kind, cx, cy, r, o) { monFace(kind === 'mud' ? 'boss_mud' : 'boss_spit', cx, cy, r, o); }
 // m：墨怪状态（没有就当小墨怪）；k：它在哪格（-1 = 说明卡上的示意）
-// 墨怪外面再加两样（0.9.8 怪和宠物 PK）：瞪着宠物时头上冒紫闪电（下一手要喷墨偷能量）；被不克它的技能块打到，一圈灰光挡住、抖一下
-function drawMon(m, k, cx, cy, r) {
-  const missAge = k >= 0 && petFx.petMiss && petFx.petMiss[k] !== undefined ? clock - petFx.petMiss[k] : 9;
-  const sh = missAge < 0.35 ? Math.sin(clock * 70) * 3 : 0;
-  drawMonBody(m, k, cx + sh, cy, r);
-  if (missAge < 0.5) { ctx.strokeStyle = PAL.a(PAL.BASE.cream, (1 - missAge * 2)); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r * (1.05 + missAge * 0.6), 0, Math.PI * 2); ctx.stroke(); }
-}
-function drawMonBody(m, k, cx, cy, r) {
-  const t = m ? m.t : 'ink';
-  const since = (tab) => (petFx[tab] && petFx[tab][k] !== undefined ? clock - petFx[tab][k] : 9);
-  if (t === 'shell') {
-    // 甲壳怪：身上套几圈铁甲；刚掉一层时整只一抖
-    const hitAge = since('shellHit'), sh = hitAge < 0.25 ? Math.sin(clock * 80) * 3 : 0;
-    // 碎甲（Cc 11-25：「破甲没有碎甲的效果，我需要一个」）：被打中的 0.35 秒里，一圈白光炸开 + 几道裂纹
-    if (hitAge < 0.35) {
-      const a = hitAge / 0.35;
-      ctx.strokeStyle = PAL.a(PAL.BASE.cream, (1 - a)); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r * (0.9 + a * 0.9), 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = PAL.a(PAL.BASE.cream, (1 - a)); ctx.lineWidth = 2;
-      for (let n = 0; n < 5; n++) { const ang = n * 1.26 + 0.3; ctx.beginPath(); ctx.moveTo(cx + Math.cos(ang) * r * 0.5, cy + Math.sin(ang) * r * 0.5); ctx.lineTo(cx + Math.cos(ang + 0.2) * r * (1.1 + a * 0.5), cy + Math.sin(ang + 0.2) * r * (1.1 + a * 0.5)); ctx.stroke(); }
-    }
-    // 甲越厚身子缩得越小；每层甲是一圈粗铁箍（黑边 + 钢色 + 铆钉），从外往里一层层掉
-    const body = m.hp ? r * 0.66 : r, oy = cy + r * 0.06;
-    inkMonster(cx + sh, oy, body, false);
-    for (let i = 0; i < m.hp; i++) {
-      const rr2 = r * (0.8 + i * 0.22), w = r * 0.2, a0 = Math.PI * 0.82, a1 = Math.PI * 2.18;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = COL.ink; ctx.lineWidth = w + 3; ctx.beginPath(); ctx.arc(cx + sh, oy, rr2, a0, a1); ctx.stroke();
-      ctx.strokeStyle = STEEL[i % 3]; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(cx + sh, oy, rr2, a0, a1); ctx.stroke();
-      ctx.strokeStyle = PAL.a(PAL.BASE.cream, 0.45); ctx.lineWidth = w * 0.25; ctx.beginPath(); ctx.arc(cx + sh, oy, rr2 + w * 0.2, Math.PI * 1.15, Math.PI * 1.6); ctx.stroke();
-      ctx.lineCap = 'butt';
-      ctx.fillStyle = PAL.greyDim;
-      for (const ang of [Math.PI * 1.25, Math.PI * 1.5, Math.PI * 1.75]) ctx.fillRect(cx + sh + Math.cos(ang) * rr2 - 1.5, oy + Math.sin(ang) * rr2 - 1.5, 3, 3); // 铆钉
-    }
-    return;
+function drawMon(m, k, cx, cy, r, o) { monFace(m && MON_KIND[m.t] ? m.t : 'ink', cx, cy, r, Object.assign({ wob: Math.sin(clock * 5 + cx) * r * 0.05 }, o || {})); }
+function inkMonster(cx, cy, r, big) { if (big) bossFace('spit', cx, cy, r); else monFace('ink', cx, cy, r); } // 过场（cuts.js）借这个画法
+// 冲锋关垫满盘面的铜砖：黄铜色、两行错开的砖缝、四颗铆钉、没有高光（和金色方块靠样子分）
+function rushBrick(x, y, s) { D.tile(ctx, 'brick', x, y, s); }
+// 归它管的技能块在手上：障碍自己的颜色一明一暗（同色 = 归它管，表里第 7 行）。原来一闪一闪的金边 / 红边拿掉
+function obstaclePulse(kind, x, y, s, k) { ctx.globalAlpha = 0.5 + Math.sin(clock * 5 + (k || 0) * 0.4) * 0.5; D.tile(ctx, kind, x, y, s, 'lit', true); ctx.globalAlpha = 1; }
+// 金属：坑里坐一块金色的锭子（小铜雀的羽毛啄得开）
+function metalPlate(x, y, s, k) { D.tile(ctx, 'metal', x, y, s); const sk = g && g.hand && g.hand[3]; if (sk && sk.special === 'skill' && PG.baseId(sk.pet) === 'tongque') obstaclePulse('metal', x, y, s, k); }
+// 土堆：坑里一座土色的小土包（带爪痕的块放到旁边就塌）
+function dirtMound(x, y, s, k) { D.tile(ctx, 'dirt', x, y, s); if (g && g.hand && g.hand.some((q) => q && q.gnawed)) obstaclePulse('dirt', x, y, s, k); }
+// 啃过的块上留三道土亮色的爪痕（Cc 11-29 定：穿山甲的技能块是一对黄铜爪子；原来是点着的小爆竹）
+function clawMarks(x, y, s) {
+  const t = PAL.TONES.tu; ctx.lineCap = 'round';
+  for (let n = 0; n < 3; n++) {
+    const x0 = x + s * (0.36 + n * 0.2), y0 = y + s * 0.18, x1 = x0 - s * 0.16, y1 = y0 + s * 0.56;
+    ctx.strokeStyle = t.edge; ctx.lineWidth = Math.max(2.5, s * 0.14); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = t.lit; ctx.lineWidth = Math.max(1.2, s * 0.07); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
   }
-  if (t === 'sticky') { // 0.9.20 粘墨怪：一团土黄色的泥，身上往下滴泥
-    blob(cx, cy, r, PAL.brass.edge, PAL.TONES.jin.base, PAL.TONES.jin.shade);
-    ctx.fillStyle = PAL.TONES.jin.shade; for (let n = 0; n < 3; n++) { const dy = ((clock * 0.8 + n * 0.33) % 1) * r * 0.6; ctx.beginPath(); ctx.arc(cx - r * 0.5 + n * r * 0.5, cy + r * 0.8 + dy, r * 0.1 * (1 - dy / (r * 0.6)), 0, Math.PI * 2); ctx.fill(); }
-    return;
-  }
-  if (t === 'jump') return jumperMonster(cx, cy, r, g && g.jumpPlan && g.jumpPlan[k] !== undefined ? g.jumpPlan[k] : null, Math.max(0, k));
-  if (t === 'color') {
-    // 挑色怪：整只是那种颜色；颜色不对被打到时晃一下
-    const col = blk(m.col), sh = since('colorMiss') < 0.35 ? Math.sin(clock * 60) * 4 : 0;
-    blob(cx + sh, cy, r, col[0], col[2], col[1]);
-    return;
-  }
-  if (t === 'bomb') {
-    // 炸弹怪：圆炸弹身子、引信冒火星，肚子上写还剩几手；3 以下变红、跳
-    const warn = m.cd <= 3, pulse = warn ? 1 + Math.abs(Math.sin(clock * 8)) * 0.08 : 1;
-    ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(cx, cy + 2, r * 1.02 * pulse, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = PAL.panel; ctx.beginPath(); ctx.arc(cx, cy, r * pulse, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = PAL.greyDim; ctx.beginPath(); ctx.arc(cx - r * 0.35, cy - r * 0.35, r * 0.25, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = PAL.TONES.jin.base; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx + r * 0.5, cy - r * 0.75); ctx.quadraticCurveTo(cx + r * 0.9, cy - r * 1.2, cx + r * 0.7, cy - r * 1.35); ctx.stroke();
-    if (Math.sin(clock * 20) > -0.3) { ctx.fillStyle = PAL.brass.lit; ctx.beginPath(); ctx.arc(cx + r * 0.7, cy - r * 1.35, r * 0.16, 0, Math.PI * 2); ctx.fill(); }
-    text(String(m.cd), cx, cy + 2, Math.round(r * 1.15 * pulse), warn ? PAL.TONES.tu.lit : COL.text);
-    return;
-  }
-  inkMonster(cx, cy, r, false);
-  if (t === 'eat') {
-    // 馋嘴怪：一张带牙的大嘴；要啃的时候张大
-    const open = m.tgt !== null && m.tgt !== undefined, mh = open ? r * (0.32 + Math.abs(Math.sin(clock * 9)) * 0.12) : r * 0.16;
-    ctx.fillStyle = PAL.TONES.huo.shade; ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.42, r * 0.5, mh, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = PAL.BASE.cream;
-    for (let n = 0; n < 4; n++) { const tx = cx - r * 0.36 + n * r * 0.24; ctx.beginPath(); ctx.moveTo(tx - r * 0.09, cy + r * 0.42 - mh); ctx.lineTo(tx + r * 0.09, cy + r * 0.42 - mh); ctx.lineTo(tx, cy + r * 0.42 - mh + r * 0.16); ctx.fill(); }
-  } else if (t === 'moss') {
-    // 墨苔怪：头顶长着几簇墨绿的苔
-    ctx.fillStyle = PAL.TONES.mu.shade;
-    for (const [dx, dy, rr2] of [[-0.45, -0.75, 0.22], [0, -0.92, 0.26], [0.45, -0.75, 0.22]]) { ctx.beginPath(); ctx.arc(cx + dx * r, cy + dy * r, rr2 * r, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = PAL.TONES.mu.base; ctx.beginPath(); ctx.arc(cx - r * 0.05, cy - r * 0.98, r * 0.1, 0, Math.PI * 2); ctx.fill();
-  } else if (t === 'split') {
-    // 分身怪：身上一道歪歪扭扭的缝，像随时会裂成两半
-    ctx.strokeStyle = PAL.grey; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.95);
-    for (let n = 1; n <= 5; n++) ctx.lineTo(cx + (n % 2 ? r * 0.12 : -r * 0.12), cy - r * 0.95 + n * r * 0.38);
-    ctx.stroke();
-  }
+  ctx.lineCap = 'butt'; D.rec('claw', x, y, s, s);
 }
-// 头目的打扮：大馋嘴一张大嘴、分身王一顶歪王冠
-function bossDress(kind, cx, cy, r) {
-  if (kind === 'mud') { // 0.9.20 泥沼怪：身上糊着泥、脚下一滩泥
-    ctx.fillStyle = PAL.a(PAL.TONES.jin.shade, 0.75); ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.95, r * 1.05, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = PAL.TONES.jin.shade; [[-0.5, -0.3, 0.22], [0.45, -0.1, 0.18], [-0.1, 0.4, 0.2]].forEach(([a, b, rr2]) => { ctx.beginPath(); ctx.arc(cx + a * r, cy + b * r, rr2 * r, 0, Math.PI * 2); ctx.fill(); });
-    return;
-  }
-  if (kind === 'eat') {
-    const chew = g && g.boss && g.boss.stun, plan = g && g.boss && g.boss.eatPlan, mh = plan ? r * (0.3 + Math.abs(Math.sin(clock * 9)) * 0.1) : chew ? r * (0.08 + Math.abs(Math.sin(clock * 14)) * 0.1) : r * 0.14;
-    ctx.fillStyle = PAL.TONES.huo.shade; ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.45, r * 0.55, mh, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = PAL.BASE.cream;
-    for (let n = 0; n < 5; n++) { const tx = cx - r * 0.4 + n * r * 0.2; ctx.beginPath(); ctx.moveTo(tx - r * 0.07, cy + r * 0.45 - mh); ctx.lineTo(tx + r * 0.07, cy + r * 0.45 - mh); ctx.lineTo(tx, cy + r * 0.45 - mh + r * 0.13); ctx.fill(); }
-  } else if (kind === 'split') {
-    ctx.fillStyle = COL.brassLight; ctx.beginPath(); const y0 = cy - r * 0.95;
-    ctx.moveTo(cx - r * 0.4, y0); ctx.lineTo(cx - r * 0.45, y0 - r * 0.35); ctx.lineTo(cx - r * 0.2, y0 - r * 0.15); ctx.lineTo(cx, y0 - r * 0.42); ctx.lineTo(cx + r * 0.2, y0 - r * 0.15); ctx.lineTo(cx + r * 0.45, y0 - r * 0.35); ctx.lineTo(cx + r * 0.4, y0); ctx.fill();
-    ctx.strokeStyle = PAL.grey; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.6); ctx.lineTo(cx + r * 0.1, cy - r * 0.2); ctx.lineTo(cx - r * 0.08, cy + r * 0.2); ctx.lineTo(cx + r * 0.05, cy + r * 0.6); ctx.stroke();
-  }
-}
-// 墨怪下一手要动手的地方：牙印（馋嘴要啃的块）、黑泡（墨苔要长墨的空格）、红圈（炸弹快爆了，会溅到哪）
-// 金属（0.9.17，第一章的五行东西）：一块铆着钉子的金色铜板；铜雀的技能块在手上时一闪一闪描金边（告诉玩家「拿它啄这个」）
-// 0.9.21 冲锋关垫满盘面的「铜砖」：暗铜色、四颗铆钉，不是五行色，一看就不是玩家放的（Cc 11-27：「专门换另外一种填满了也不会消的特殊色块」）
-function rushBrick(x, y, s) {
-  const r = Math.max(3, s * 0.14);
-  ctx.fillStyle = PAL.greyDim; rr(x + 1, y + 1, s - 2, s - 2, r); ctx.fill();
-  ctx.fillStyle = PAL.TONES.jin.shade; rr(x + 3, y + 3, s - 6, (s - 6) * 0.5, r * 0.7); ctx.fill();
-  ctx.strokeStyle = PAL.BASE.dark; ctx.lineWidth = 2; rr(x + 1, y + 1, s - 2, s - 2, r); ctx.stroke();
-  ctx.fillStyle = PAL.brass.base; [[0.27, 0.27], [0.73, 0.27], [0.27, 0.73], [0.73, 0.73]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(x + s * a, y + s * b, Math.max(1.2, s * 0.05), 0, Math.PI * 2); ctx.fill(); });
-}
-function metalPlate(x, y, s, k) {
-  // 凹进去的深色底 + 一块金锭（梯形）：和放下的金色方块一眼分得开（方块是满格的方糖，金属是坐在坑里的锭子）
-  ctx.fillStyle = PAL.BASE.dark; rr(x + 1, y + 1, s - 2, s - 2, 4); ctx.fill();
-  ctx.strokeStyle = PAL.brass.shade; ctx.lineWidth = 2; rr(x + 2, y + 2, s - 4, s - 4, 4); ctx.stroke();
-  const t = y + s * 0.3, b = y + s * 0.74, l = x + s * 0.14, r = x + s * 0.86, inset = s * 0.14;
-  ctx.fillStyle = PAL.TONES.jin.shade; ctx.beginPath(); ctx.moveTo(l, b); ctx.lineTo(r, b); ctx.lineTo(r - inset, t); ctx.lineTo(l + inset, t); ctx.closePath(); ctx.fill();
-  const gr = ctx.createLinearGradient(x, t, x, b); gr.addColorStop(0, PAL.BASE.cream); gr.addColorStop(0.45, PAL.brass.lit); gr.addColorStop(1, PAL.brass.base);
-  ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(l + 2, b - 2); ctx.lineTo(r - 2, b - 2); ctx.lineTo(r - inset - 1, t + 2); ctx.lineTo(l + inset + 1, t + 2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PAL.a(PAL.BASE.cream, 0.55); ctx.fillRect(l + inset + 3, t + 4, (r - l - inset * 2) * 0.5, 2);
-  const sh = (clock * 0.5 + (k || 0) * 0.13) % 1.6; if (sh < 1) { ctx.fillStyle = PAL.a(PAL.BASE.cream, 0.7); const sx = l + (r - l) * sh; ctx.beginPath(); ctx.arc(sx, t + (b - t) * 0.35, s * 0.04 + Math.sin(sh * Math.PI) * s * 0.03, 0, Math.PI * 2); ctx.fill(); }
-  const sk = g && g.hand && g.hand[3];
-  if (sk && sk.special === 'skill' && PG.PETS[sk.pet] && PG.PETS[sk.pet].color === 0) { ctx.strokeStyle = PAL.a(PAL.brass.lit, (0.55 + Math.sin(clock * 6) * 0.4)); ctx.lineWidth = 3; rr(x + 1.5, y + 1.5, s - 3, s - 3, 6); ctx.stroke(); }
-}
-// 一堆土（0.9.20 第二章）：坑里一座土黄色的小土包，上面几粒石子；爆竹鼠的技能块在手上时一闪一闪描红边（告诉玩家「拿啃过的块炸它」）
-function dirtMound(x, y, s, k) {
-  ctx.fillStyle = PAL.BASE.dark; rr(x + 1, y + 1, s - 2, s - 2, 4); ctx.fill();
-  ctx.fillStyle = PAL.brass.shade; ctx.beginPath(); ctx.ellipse(x + s / 2, y + s * 0.72, s * 0.42, s * 0.16, 0, 0, Math.PI * 2); ctx.fill();
-  const gr = ctx.createLinearGradient(x, y + s * 0.2, x, y + s * 0.8); gr.addColorStop(0, PAL.TONES.jin.base); gr.addColorStop(1, PAL.TONES.jin.shade);
-  ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x + s * 0.1, y + s * 0.74); ctx.quadraticCurveTo(x + s * 0.28, y + s * 0.2, x + s * 0.52, y + s * 0.24); ctx.quadraticCurveTo(x + s * 0.8, y + s * 0.3, x + s * 0.9, y + s * 0.74); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PAL.TONES.jin.edge; [[0.36, 0.5], [0.6, 0.44], [0.5, 0.62]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(x + s * a, y + s * b, s * 0.045, 0, Math.PI * 2); ctx.fill(); });
-  const anyGnawed = g && g.hand && g.hand.some((q) => q && q.gnawed);
-  if (anyGnawed) { ctx.strokeStyle = PAL.a(PAL.TONES.tu.base, (0.55 + Math.sin(clock * 6) * 0.4)); ctx.lineWidth = 3; rr(x + 1.5, y + 1.5, s - 3, s - 3, 6); ctx.stroke(); }
-}
-// 啃过的块上那个点着的小爆竹（0.9.20）：画在这块的第一格右上角，引线冒火星
-function cracker(x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.5);
-  ctx.fillStyle = COL.ink; ctx.fillRect(-s * 0.13 - 1, -s * 0.3 - 1, s * 0.26 + 2, s * 0.6 + 2);
-  ctx.fillStyle = PAL.TONES.huo.lit; ctx.fillRect(-s * 0.13, -s * 0.3, s * 0.26, s * 0.6); ctx.fillStyle = PAL.brass.lit; ctx.fillRect(-s * 0.13, -s * 0.05, s * 0.26, s * 0.1);
-  ctx.strokeStyle = PAL.brass.shade; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -s * 0.3); ctx.quadraticCurveTo(s * 0.12, -s * 0.42, s * 0.05, -s * 0.5); ctx.stroke();
-  const sp = 0.6 + Math.sin(clock * 30) * 0.4; ctx.fillStyle = PAL.a(PAL.brass.lit, sp); ctx.beginPath(); ctx.arc(s * 0.05, -s * 0.52, s * (0.06 + 0.04 * sp), 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-// 一对小脚印（墨怪下一手要爬去的那格）：从它那边朝那格走过来
+// 一对小脚印（墨怪下一手要爬去的那格）：敌亮色 + 线色描边，从它那边朝那格走过来。原来脚印底下那格淡淡发红，拿掉
 function footprints(from, to) {
   const x = cellX(to % 9) + L.cell / 2, y = cellY(Math.floor(to / 9)) + L.cell / 2, dx = (to % 9) - (from % 9), dy = Math.floor(to / 9) - Math.floor(from / 9);
-  const ang = Math.atan2(dy, dx) + Math.PI / 2, a = 0.75 + Math.sin(clock * 8) * 0.25;
-  ctx.fillStyle = PAL.a(PAL.TONES.tu.base, (0.18 + Math.sin(clock * 8) * 0.1)); ctx.fillRect(cellX(to % 9) + 2, cellY(Math.floor(to / 9)) + 2, L.cell - 4, L.cell - 4); // 0.9.20：脚印那格底下淡淡发红，更显眼
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.fillStyle = PAL.a(PAL.inkShade, a);
-  [[-1, 0.12], [1, -0.12]].forEach(([side, off]) => { const fx = side * L.cell * 0.13, fy = off * L.cell; ctx.beginPath(); ctx.ellipse(fx, fy, L.cell * 0.08, L.cell * 0.14, 0, 0, Math.PI * 2); ctx.fill(); for (let t = -1; t <= 1; t++) { ctx.beginPath(); ctx.arc(fx + t * L.cell * 0.05, fy - L.cell * 0.18, L.cell * 0.03, 0, Math.PI * 2); ctx.fill(); } });
-  ctx.restore();
+  D.foot(ctx, x, y, L.cell * 0.9, Math.atan2(dy, dx) + Math.PI / 2, PAL.foe, 0.65 + Math.sin(clock * 6) * 0.35);
 }
 function drawMonHints() {
-  const bite = (k) => {
-    const x = cellX(k % 9), y = cellY(Math.floor(k / 9)), s = L.cell, a = 0.55 + Math.sin(clock * 10) * 0.35;
-    ctx.fillStyle = PAL.a(PAL.pit, a);
-    for (let n = 0; n < 3; n++) { ctx.beginPath(); ctx.arc(x + s * (0.25 + n * 0.25), y + 2, s * 0.13, 0, Math.PI); ctx.fill(); }
-    ctx.strokeStyle = PAL.a(PAL.TONES.tu.base, a); ctx.lineWidth = 2; ctx.strokeRect(x + 2, y + 2, s - 4, s - 4);
-  };
-  const bubbles = (k) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let n = 0; n < 3; n++) { const a = (clock * 1.5 + n / 3) % 1; ctx.globalAlpha = 1 - a; ctx.fillStyle = PAL.TONES.mu.shade; ctx.beginPath(); ctx.arc(x + (n - 1) * 8, y + 8 - a * 18, 4 + a * 5, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; };
   g.mon.forEach((m, k) => {
     if (!m || g.board[k] !== CELL.MON) return;
-    if (m.step !== undefined && m.step !== null && !monSlide[k]) footprints(k, m.step); // 0.9.17 会爬的墨怪：下一手要去的那格冒脚印
-    if (m.t === 'bomb' && m.cd <= 2) {
-      ctx.strokeStyle = PAL.a(PAL.TONES.tu.lit, (0.4 + Math.sin(clock * 12) * 0.3)); ctx.lineWidth = 3;
-      const r0 = Math.floor(k / 9), c0 = k % 9, x0 = cellX(Math.max(0, c0 - 1)), y0 = cellY(Math.max(0, r0 - 1));
-      ctx.strokeRect(x0 + 2, y0 + 2, cellX(Math.min(8, c0 + 1)) + L.cell - x0 - 4, cellY(Math.min(8, r0 + 1)) + L.cell - y0 - 4);
-    }
+    if (m.step !== undefined && m.step !== null && !monSlide[k]) footprints(k, m.step); // 会爬的墨怪：下一手要去的那格冒脚印
   });
-  if (g.boss && g.boss.eatPlan) g.boss.eatPlan.forEach(bite);
 }
-// 铁甲怪：小墨怪扣着一口铁锅；锅被弹一下时往上跳
-function armorMonster(cx, cy, r, bounce) {
-  inkMonster(cx, cy + r * 0.15, r * 0.9, false);
-  const by = cy - r * 0.35 - bounce * 40;
-  ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.ellipse(cx, by, r * 1.05, r * 0.6, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = PAL.grey; ctx.beginPath(); ctx.ellipse(cx, by, r * 0.95, r * 0.52, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = PAL.TONES.jin.base; ctx.fillRect(cx - r * 0.5, by - r * 0.4, r * 0.3, r * 0.1);
-  ctx.fillStyle = COL.ink; ctx.fillRect(cx - r * 1.1, by - 2, r * 2.2, 4);
-}
-// 跳跳怪：脚下一根弹簧；下一手要跳的话，朝那边探头（一根小箭头）
-function jumperMonster(cx, cy, r, to, k) {
-  const hop = Math.abs(Math.sin(clock * 6 + k)) * 4;
-  ctx.strokeStyle = PAL.TONES.jin.base; ctx.lineWidth = 2; ctx.beginPath();
-  for (let n = 0; n <= 4; n++) ctx.lineTo(cx + (n % 2 ? 5 : -5), cy + r * 0.6 + n * 2.5);
-  ctx.stroke();
-  inkMonster(cx, cy - hop, r * 0.85, false);
-  if (to !== null) {
-    const tx = cellX(to % 9) + L.cell / 2, ty = cellY(Math.floor(to / 9)) + L.cell / 2;
-    const a = Math.atan2(ty - cy, tx - cx);
-    ctx.fillStyle = PAL.a(PAL.brass.lit, (0.6 + Math.sin(clock * 10) * 0.3));
-    ctx.save(); ctx.translate(cx + Math.cos(a) * r * 1.4, cy + Math.sin(a) * r * 1.4); ctx.rotate(a);
-    ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-4, -6); ctx.lineTo(-4, 6); ctx.fill(); ctx.restore();
-  }
-}
-// 红心（大墨怪还要打几下）；碎了的画成灰的
+// 红心（大墨怪还要打几下）：段 4 第 6 步换成计数器，这里先留给说明卡的小动画
 function heart(x, y, r, full) {
   ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(x - r * 0.5, y, r * 0.62, 0, Math.PI * 2); ctx.arc(x + r * 0.5, y, r * 0.62, 0, Math.PI * 2); ctx.moveTo(x - r * 1.1, y + r * 0.1); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x + r * 1.1, y + r * 0.1); ctx.fill();
   ctx.fillStyle = full ? PAL.foe.lit : COL.woodLine; ctx.beginPath(); ctx.arc(x - r * 0.5, y, r * 0.5, 0, Math.PI * 2); ctx.arc(x + r * 0.5, y, r * 0.5, 0, Math.PI * 2); ctx.moveTo(x - r * 0.98, y + r * 0.12); ctx.lineTo(x, y + r * 1.08); ctx.lineTo(x + r * 0.98, y + r * 0.12); ctx.fill();
-}
-// 铁石：黑铁色的方石，几道裂纹，铆钉；只有宠物打得碎
-function ironRock(x, y, s) {
-  ctx.fillStyle = COL.ink; rr(x + 1, y + 1, s - 2, s - 2, s * 0.12); ctx.fill();
-  ctx.fillStyle = PAL.greyDim; rr(x + s * 0.07, y + s * 0.07, s * 0.86, s * 0.86, s * 0.1); ctx.fill();
-  ctx.fillStyle = PAL.panelOn; ctx.fillRect(x + s * 0.12, y + s * 0.62, s * 0.76, s * 0.24);
-  ctx.strokeStyle = PAL.panel; ctx.lineWidth = Math.max(1.5, s * 0.04);
-  ctx.beginPath(); ctx.moveTo(x + s * 0.3, y + s * 0.15); ctx.lineTo(x + s * 0.42, y + s * 0.42); ctx.lineTo(x + s * 0.32, y + s * 0.6); ctx.moveTo(x + s * 0.42, y + s * 0.42); ctx.lineTo(x + s * 0.7, y + s * 0.5); ctx.stroke();
-  ctx.fillStyle = PAL.grey; for (const [px, py] of [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]) { ctx.beginPath(); ctx.arc(x + s * px, y + s * py, s * 0.05, 0, Math.PI * 2); ctx.fill(); }
-}
-// 小墨怪：一团墨，两只白眼睛（大墨怪多一对角）
-function inkMonster(cx, cy, r, big) {
-  const wob = Math.sin(clock * 5 + cx) * r * 0.06;
-  ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(cx, cy + wob, r * 1.05, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = PAL.panel; ctx.beginPath(); ctx.arc(cx, cy + wob, r, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = PAL.panelOn; ctx.beginPath(); ctx.arc(cx - r * 0.3, cy - r * 0.35 + wob, r * 0.35, 0, Math.PI * 2); ctx.fill();
-  if (big) { ctx.fillStyle = PAL.foe.lit; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sx * r * 0.5, cy - r * 0.7); ctx.lineTo(cx + sx * r * 0.8, cy - r * 1.3); ctx.lineTo(cx + sx * r * 0.2, cy - r * 0.85); ctx.fill(); } }
-  const blink = Math.sin(clock * 1.3 + cx * 0.1) > 0.97;
-  for (const sx of [-1, 1]) {
-    ctx.fillStyle = PAL.BASE.cream; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(cx + sx * r * 0.35, cy - r * 0.05 + wob, r * 0.2, blink ? r * 0.04 : r * 0.24, 0, 0, Math.PI * 2) : ctx.arc(cx + sx * r * 0.35, cy + wob, r * 0.22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = COL.ink; if (!blink) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.35, cy + wob, r * 0.1, 0, Math.PI * 2); ctx.fill(); }
-  }
 }
 const cellX = (c) => L.bx + c * L.cell;
 const cellY = (r) => L.by + r * L.cell;
@@ -3491,13 +3224,16 @@ function update(dt) {
 }
 
 // ---------- 画 ----------
+// 背景：这一章的染色，上下两个色平涂过渡（画好一次存起来，不每帧建渐变）；淡淡的齿轮。背景不描边
+let bgCache = null;
 function drawBg() {
-  // 靛蓝夜：上亮下暗
-  const bgG = ctx.createLinearGradient(0, 0, 0, H);
-  bgG.addColorStop(0, COL.bg); bgG.addColorStop(1, COL.bgLow);
-  ctx.fillStyle = bgG;
-  ctx.fillRect(0, 0, W, H);
-  // 淡淡的齿轮背景
+  const key = CH.bgTop + CH.bgLow + W + 'x' + H;
+  if (!bgCache || bgCache.key !== key) {
+    const cv = P.makeCanvas(Math.max(1, Math.round(W * dpr)), Math.max(1, Math.round(H * dpr))), c2 = cv.getContext('2d');
+    const gr = c2.createLinearGradient(0, 0, 0, cv.height); gr.addColorStop(0, CH.bgTop); gr.addColorStop(1, CH.bgLow); c2.fillStyle = gr; c2.fillRect(0, 0, cv.width, cv.height);
+    bgCache = { key, cv };
+  }
+  ctx.drawImage(bgCache.cv, 0, 0, W, H);
   ctx.globalAlpha = 0.05;
   gearIcon(W * 0.1, H * 0.92, 60, clock * 0.1, COL.brass);
   gearIcon(W * 0.95, H * 0.12, 46, -clock * 0.13, COL.brass);
@@ -3618,74 +3354,33 @@ function drawHud() {
 }
 function drawBoard(showGhost) {
   const { bx, by, cell, board: B } = L;
-  // 木框
-  ctx.fillStyle = COL.ink; rr(bx - 9, by - 9 + 4, B + 18, B + 18, 10); ctx.fill();
-  ctx.fillStyle = COL.copper; rr(bx - 9, by - 9, B + 18, B + 18, 10); ctx.fill();
-  // 黄铜框：一道硬高光 + 四角铆钉
-  ctx.fillStyle = COL.brassLight; ctx.fillRect(bx - 2, by - 7, B + 4, 2);
-  ctx.fillStyle = COL.brassDark;
-  for (const [cx, cy] of [[bx - 5, by - 5], [bx + B + 5, by - 5], [bx - 5, by + B + 5], [bx + B + 5, by + B + 5]]) { ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill(); }
+  D.setSizes(L.cell, L.mini);
+  // 黄铜框（平涂 + 深边，不描高光、不打铆钉）
+  ctx.fillStyle = PAL.brass.edge; rr(bx - 9, by - 9, B + 18, B + 18, 10); ctx.fill();
+  ctx.fillStyle = PAL.brass.base; rr(bx - 7, by - 7, B + 14, B + 14, 8); ctx.fill();
+  ctx.fillStyle = PAL.brass.shade; ctx.fillRect(bx - 7, by + B + 2, B + 14, 4);
   ctx.fillStyle = COL.ink; ctx.fillRect(bx - 2, by - 2, B + 4, B + 4);
-  // 连消中：棋盘边框烧起来，连得越久越亮、越跳
+  // 连消中：棋盘边框跟着这一章的亮色烧起来，连得越久越亮、越跳（红只当火用，这里不用红）
   if (g.streak >= 2) {
     const heat = Math.min(1, (g.streak - 1) / 5);
-    for (let n = 0; n < 3; n++) {
-      ctx.strokeStyle = n === 0 ? PAL.a(PAL.BASE.cream, (0.5 + heat * 0.4)) : n === 1 ? PAL.a(PAL.TONES.tu.lit, (0.35 + heat * 0.4)) : PAL.a(PAL.TONES.tu.base, (0.25 + heat * 0.3));
+    for (let n = 0; n < 2; n++) {
+      ctx.strokeStyle = n === 0 ? PAL.a(PAL.BASE.cream, 0.5 + heat * 0.4) : PAL.a(CH.glow, 0.35 + heat * 0.4);
       ctx.lineWidth = 3 + n * 4 + Math.sin(clock * 14 + n) * (1 + heat * 2);
-      rr(bx - 11 - n * 3, by - 11 - n * 3, B + 22 + n * 6, B + 22 + n * 6, 12);
-      ctx.stroke();
-    }
-    // 边上往上飘的火星
-    if (Math.random() < 0.3 + heat * 0.5) {
-      const side = Math.random() * (B + 20);
-      fx.push({ kind: 'shard', x: bx - 10 + side, y: by + B + 8, vx: (Math.random() - 0.5) * 40, vy: -120 - Math.random() * 120, t: clock, life: 0.6, s: 2 + Math.random() * 3 });
+      rr(bx - 11 - n * 3, by - 11 - n * 3, B + 22 + n * 6, B + 22 + n * 6, 12); ctx.stroke();
     }
   }
-  const pc = paintCanvas[paintIdx];
-  const PX = paintSize[paintIdx] / 9;
-  ctx.imageSmoothingEnabled = paintSmooth[paintIdx];
-  for (let k = 0; k < 81; k++) {
-    const r = Math.floor(k / 9), c = k % 9, x = cellX(c), y = cellY(r);
-    const box = core.boxOf(r, c);
-    if (g.stage) { // 段 1：点亮九宫的旧玩法拆了（附录 D 丙），g.revealed / g.lit 没了
-      // 旅程：照 Woodoku，九宫一深一浅隔开，一眼看出宫
-      ctx.fillStyle = box % 2 ? (r + c) % 2 ? COL.cellC : COL.cellD : (r + c) % 2 ? COL.cellA : COL.cellB;
-      ctx.fillRect(x, y, cell, cell);
-    } else {
-      ctx.fillStyle = (r + c) % 2 ? COL.cellB : COL.cellC;
-      ctx.fillRect(x, y, cell, cell);
-      // 底下的画隐约透出来一点（消掉才真亮）
-      ctx.globalAlpha = 0.13;
-      ctx.drawImage(pc, c * PX, r * PX, PX, PX, x, y, cell, cell);
-      ctx.globalAlpha = 1;
-      if (box === 4) drawLuoshu(r - 3, c - 3, x, y, cell);
-    }
-  }
-  // 格线
-  ctx.strokeStyle = PAL.a(PAL.BASE.line, 0.35); ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let i = 1; i < 9; i++) {
-    if (i % 3 === 0) continue;
-    ctx.moveTo(bx + i * cell + 0.5, by); ctx.lineTo(bx + i * cell + 0.5, by + B);
-    ctx.moveTo(bx, by + i * cell + 0.5); ctx.lineTo(bx + B, by + i * cell + 0.5);
-  }
+  // 格子：这一章的两种格色（深的一宫、浅的一宫）
+  for (let k = 0; k < 81; k++) { const r = Math.floor(k / 9), c = k % 9; ctx.fillStyle = core.boxOf(r, c) % 2 ? CH.cellB : CH.cellA; ctx.fillRect(cellX(c), cellY(r), cell, cell); }
+  // 格线（这一章的格线色）、宫线（黄铜）
+  ctx.strokeStyle = CH.grid; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 1; i < 9; i++) { if (i % 3 === 0) continue; ctx.moveTo(bx + i * cell + 0.5, by); ctx.lineTo(bx + i * cell + 0.5, by + B); ctx.moveTo(bx, by + i * cell + 0.5); ctx.lineTo(bx + B, by + i * cell + 0.5); }
   ctx.stroke();
-  // 宫线（黄铜细线）
-  ctx.strokeStyle = COL.copper; ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let i = 1; i < 3; i++) {
-    ctx.moveTo(bx + i * 3 * cell, by); ctx.lineTo(bx + i * 3 * cell, by + B);
-    ctx.moveTo(bx, by + i * 3 * cell); ctx.lineTo(bx + B, by + i * 3 * cell);
-  }
+  ctx.strokeStyle = PAL.brass.base; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = 1; i < 3; i++) { ctx.moveTo(bx + i * 3 * cell, by); ctx.lineTo(bx + i * 3 * cell, by + B); ctx.moveTo(bx, by + i * 3 * cell); ctx.lineTo(bx + B, by + i * 3 * cell); }
   ctx.stroke();
-  // 中宫的红框（城心）；旅程里没有
-  if (!g.stage) {
-    ctx.strokeStyle = PAL.a(PAL.TONES.tu.base, 0.55); ctx.lineWidth = 2;
-    ctx.strokeRect(cellX(3) + 2, cellY(3) + 2, cell * 3 - 4, cell * 3 - 4);
-  }
 
   // 拖的时候：落点和会消掉的格子
-  let ghost = null, willClear = null;
+  let ghost = null, willClear = null, blocking = null;
   if (showGhost && drag && g.hand[drag.slot]) {
     const p = g.hand[drag.slot];
     const s = snap(p, drag.x, drag.y);
@@ -3695,17 +3390,15 @@ function drawBoard(showGhost) {
     } else if (core.canPlace(g.board, p, s.r, s.c)) {
       ghost = { p, s, ci: handColor(drag.slot) };
       willClear = previewClear(p, s.r, s.c);
+      blocking = blockersFor(p, s.r, s.c);
     }
   }
-  if (willClear && willClear.size) {
-    ctx.fillStyle = PAL.a(PAL.brass.lit, (0.22 + Math.sin(clock * 10) * 0.08));
-    if (ghost && ghost.p.special !== 'skill' && g.pets) { const hc = (blk(ghost.ci) || blk(0))[1]; ctx.fillStyle = hc; ctx.globalAlpha = 0.5 + Math.sin(clock * 10) * 0.12; } // 0.9.17：会消的那一排 / 一竖 / 一大格整片染成手上那块的颜色
-    if (ghost && ghost.p.special === 'skill') { const sc = blk(PG.PETS[ghost.p.pet].color)[1]; ctx.fillStyle = sc; ctx.globalAlpha = 0.4 + Math.sin(clock * 10) * 0.12; }
-    willClear.forEach((k) => ctx.fillRect(cellX(k % 9), cellY(Math.floor(k / 9)), cell, cell));
+  // 这一排马上会消：拖着块时整排亮成手上那块的颜色（表里第 10 行）；技能块对准的格子另描空心爆炸星（第 6 项）
+  if (willClear && willClear.size && ghost && ghost.p.special !== 'skill') {
+    ctx.fillStyle = toneOf(ghost.ci).lit; ctx.globalAlpha = 0.5 + Math.sin(clock * 10) * 0.12;
+    willClear.forEach((k) => { if (!g.board[k]) ctx.fillRect(cellX(k % 9), cellY(Math.floor(k / 9)), cell, cell); });
     ctx.globalAlpha = 1;
   }
-  // 0.9.17（Cc 11-26：「那石头看不出来是要让我碎的呀」）：还要碎铁石时，技能块备好了、或者只剩铁石没碎，盘上的铁石一闪一闪描金边——用图告诉玩家「技能块往这儿打」
-  const rockCall = rockCallNow();
   // 块
   for (let k = 0; k < 81; k++) {
     if (!g.board[k]) continue;
@@ -3715,8 +3408,12 @@ function drawBoard(showGhost) {
     const entS = ent < 1 ? 1 + 2.2 * Math.pow(ent - 1, 3) + 1.2 * Math.pow(ent - 1, 2) : 1; // 先冲过头一点再落定
     const sc = (pop ? 1 + 0.18 * (1 - (clock - pop.t) / 0.15) : 1) * entS;
     const s = cell * sc, x = cellX(k % 9) + (cell - s) / 2, y = cellY(Math.floor(k / 9)) + (cell - s) / 2;
-    if (g.board[k] === CELL.METAL) { metalPlate(x, y, s, k); continue; } // 0.9.17 金属
-    if (g.board[k] === CELL.DIRT) { dirtMound(x, y, s, k); continue; } // 0.9.20 一堆土
+    if (g.board[k] === CELL.METAL || g.board[k] === CELL.DIRT) { // 障碍：坑里坐着一样东西；拖着块时它挡着整排，就往上顶一下、闪一下自己的亮色
+      const bump = obstacleBump(k, blocking), yy = y - bump * 2;
+      if (g.board[k] === CELL.METAL) metalPlate(x, yy, s, k); else dirtMound(x, yy, s, k);
+      if (bump) { ctx.globalAlpha = bump * 0.8; D.tile(ctx, g.board[k] === CELL.METAL ? 'metal' : 'dirt', x, yy, s, 'lit', true); ctx.globalAlpha = 1; }
+      continue;
+    }
     if (g.board[k] === CELL.BRICK) { const ca = cellIn[k] !== undefined ? (clock - cellIn[k]) / 0.28 : 9; if (ca < 0) continue; if (ca < 1) { const e = 1 - Math.pow(1 - ca, 3), ss = cell * e; rushBrick(cellX(k % 9) + (cell - ss) / 2, cellY(Math.floor(k / 9)) + (cell - ss) / 2 - (1 - e) * cell * 0.6, ss); continue; } delete cellIn[k]; rushBrick(x, y, s); continue; } // 0.9.21 铜砖
     if (cellIn[k] !== undefined) { const ca = (clock - cellIn[k]) / 0.28; if (ca < 0) continue; if (ca < 1) { const e = 1 - Math.pow(1 - ca, 3), ss = cell * e; block(cellX(k % 9) + (cell - ss) / 2, cellY(Math.floor(k / 9)) + (cell - ss) / 2 - (1 - e) * cell * 0.6, ss, 1, colorAt[k], false); continue; } delete cellIn[k]; } // 冲锋关补进来的格子：一格格弹进来
     if (g.board[k] === CELL.MON) {
@@ -3730,38 +3427,27 @@ function drawBoard(showGhost) {
       const jx = amp ? Math.sin(clock * fq + k) * amp : 0, jy = rem === 1 ? -Math.abs(Math.sin(clock * fq * 0.5 + k)) * s * 0.06 : 0;
       drawMon(mm, k, x + s / 2 + jx, y + s / 2 + jy, s * 0.4); continue;
     }
-    if (g.board[k] === CELL.ROCK) { ironRock(x, y, s); if (rockCall) { ctx.strokeStyle = PAL.a(PAL.brass.lit, (0.55 + Math.sin(clock * 5) * 0.35)); ctx.lineWidth = 3; rr(x + 1.5, y + 1.5, s - 3, s - 3, 6); ctx.stroke(); } if (g.rockHp && g.rockHp[k] > 1) { ctx.strokeStyle = PAL.grey; ctx.lineWidth = 2; ctx.strokeRect(x + 4, y + 4, s - 8, s - 8); ctx.strokeRect(x + 8, y + 8, s - 16, s - 16); } continue; }
     if (g.board[k] === CELL.BOSS) {
       // 大墨怪：2×2 画成一只，只在左上那格画
       if (g.bigCells && g.bigCells[0] === k) {
         const hit = petFx.bossHit && clock - petFx.bossHit < 0.3 ? Math.sin(clock * 70) * 5 : 0;
         const scared = petFx.bossScared ? Math.sin(clock * 40) * 2 : 0;
-        const shiver = g.boss && g.boss.kind === 'split' && g.boss.stun ? Math.sin(clock * 50) * 3 : 0; // 分身王：小墨怪抓光了，吓得发抖
-        inkMonster(x + s + hit + scared + shiver, y + s, s * 0.85 * (petFx.bossScared ? 0.94 : 1), true);
-        bossDress(g.boss && g.boss.kind, x + s + hit + scared + shiver, y + s, s * 0.85);
-        // 头上几颗红心 = 还要打几下；打中一下碎一颗（宠物咬、或者它晕着时打中，碎两颗）
-        // 心多（超过 8 颗）就排成两排；整排夹在棋盘里面，头目跳到盘边也不画出屏幕
+        bossFace(g.boss && g.boss.kind, x + s + hit + scared, y + s, s * 0.85 * (petFx.bossScared ? 0.94 : 1), { scared: !!petFx.bossScared });
+        // 头上几颗心 = 还要打几下（段 4 第 6 步换成计数器）
         const tot = g.stage.bigHp || 3, hs = tot > 5 ? 7 : 10, gap = tot > 5 ? 17 : 26, rows = tot > 8 ? 2 : 1, per = Math.ceil(tot / rows);
         const half = ((per - 1) * gap) / 2 + hs, hcx = Math.max(L.bx + half, Math.min(L.bx + L.board - half, x + s));
         for (let n = 0; n < tot; n++) { const row = Math.floor(n / per), col = n % per, inRow = row === rows - 1 ? tot - per * (rows - 1) : per; heart(hcx - (inRow - 1) * gap / 2 + col * gap, y - 22 - (rows - 1 - row) * 16, hs, n < g.bigHp); }
-        // 刚吐完墨：头上转星星（这时候打它掉 2 颗心）
         if (g.boss && g.boss.stun) for (let n = 0; n < 3; n++) { const a = clock * 4 + (n * Math.PI * 2) / 3; starShape(x + s + Math.cos(a) * s * 0.7, y + s * 0.25 + Math.sin(a) * 6, 6, COL.brassLight); }
       }
-      continue;
-    }
-    if (g.board[k] === CELL.CHEST) {
-      // 机关匣：要被消的那一下亮一圈
-      chest(x, y, s);
-      if (willClear && willClear.has(k)) { ctx.strokeStyle = COL.brassLight; ctx.lineWidth = 3; ctx.strokeRect(x + 2, y + 2, s - 4, s - 4); }
       continue;
     }
     block(x, y, s, 1, colorAt[k], willClear && willClear.has(k));
   }
   if (ghost && ghost.plan) {
-    // 吐丝要补的空格：淡淡的宠物色；落点画一圈
+    // 吐丝要补的空格：淡淡的宠物色
     ghost.plan.fill.forEach((k) => block(cellX(k % 9), cellY(Math.floor(k / 9)), cell, 0.45, PG.PETS[ghost.p.pet].color));
-    const tx = cellX(ghost.s.c) + cell / 2, ty = cellY(ghost.s.r) + cell / 2;
-    ctx.strokeStyle = PAL.BASE.cream; ctx.lineWidth = 2; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(tx, ty, cell * 0.3, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    const tn = petTone(ghost.p.pet), tx = cellX(ghost.s.c) + cell / 2, ty = cellY(ghost.s.r) + cell / 2;
+    D.star(ctx, tx, ty, cell * 0.36, tn, true);
     ghost = null;
   }
   if (ghost) {
@@ -3770,97 +3456,58 @@ function drawBoard(showGhost) {
     });
   }
   if (g.pets) drawPetBoard();
-  // 正在碎掉的块：变白、缩小
   // 0.9.21 冲锋关宠物修之前：那个空里先多画一块铜砖，铜雀一啄就碎
   if (rushPatch && g.rush && clock < rushPatch.until && g.board[rushPatch.k] === CELL.EMPTY) rushBrick(cellX(rushPatch.k % 9), cellY(Math.floor(rushPatch.k / 9)), cell);
+  // 正在碎掉的块：变白、缩小（段 4 第 8 步换成「先闪两下、再从落点往两边碎」）
   clearing.forEach((cl) => {
     const a = (clock - cl.t) / 0.3;
     if (a < 0) return;
     const s = cell * (1 - a * 0.8);
     const x = cellX(cl.k % 9) + (cell - s) / 2, y = cellY(Math.floor(cl.k / 9)) + (cell - s) / 2;
     ctx.globalAlpha = 1 - a;
-    if (cl.mon) { ctx.fillStyle = PAL.panel; ctx.beginPath(); ctx.arc(x + s / 2, y + s / 2, (s / 2) * (1 + a * 0.6), 0, Math.PI * 2); ctx.fill(); } // 墨怪：一团墨散开
+    if (cl.mon) { ctx.fillStyle = PAL.inkBody; ctx.beginPath(); ctx.arc(x + s / 2, y + s / 2, (s / 2) * (1 + a * 0.6), 0, Math.PI * 2); ctx.fill(); }
     else { ctx.fillStyle = a < 0.4 ? PAL.BASE.cream : COL.brassLight; ctx.fillRect(x, y, s, s); }
     ctx.globalAlpha = 1;
   });
-  // 城区点亮：白闪 + 齿轮转一圈
-  litAnim.forEach((la) => {
-    const a = (clock - la.t) / 1.2;
-    const x = cellX((la.b % 3) * 3), y = cellY(Math.floor(la.b / 3) * 3), s = cell * 3;
-    ctx.fillStyle = PAL.a(PAL.BASE.cream, Math.max(0, 0.7 - a * 1.4));
-    ctx.fillRect(x, y, s, s);
-    ctx.strokeStyle = PAL.a(PAL.brass.lit, (1 - a));
-    ctx.lineWidth = 4;
-    ctx.strokeRect(x - a * 10, y - a * 10, s + a * 20, s + a * 20);
-    ctx.globalAlpha = 1 - a;
-    gearIcon(x + s / 2, y + s / 2, cell * 0.6 * (1 + a * 0.4), a * Math.PI * 2, COL.brassLight);
-    ctx.globalAlpha = 1;
-  });
-  // 洛书光阵：从城心一圈圈亮开
+  // 光阵（救命清格、狐火）：从那里一圈圈亮开
   rings.forEach((rg) => {
     const a = (clock - rg.t) / 0.9;
     const cx = rg.at ? rg.at.x : cellX(4) + cell / 2, cy = rg.at ? rg.at.y : cellY(4) + cell / 2;
     for (let n = 0; n < 3; n++) {
-      const rad = (a * 1.2 - n * 0.15) * B * (rg.at ? 0.45 : 0.8); // 火雷炸开的圈小一点
+      const rad = (a * 1.2 - n * 0.15) * B * (rg.at ? 0.45 : 0.8);
       if (rad <= 0) continue;
-      ctx.strokeStyle = PAL.a(PAL.brass.lit, Math.max(0, 0.9 - a));
-      ctx.lineWidth = 5 - n;
+      ctx.strokeStyle = PAL.a(PAL.brass.lit, Math.max(0, 0.9 - a)); ctx.lineWidth = 5 - n;
       ctx.strokeRect(cx - rad / 2, cy - rad / 2, rad, rad);
     }
   });
-  // 连弩：一道亮线扫过
-  bolts.forEach((b) => {
-    const a = (clock - b.t) / 0.5;
-    if (a < 0) return;
-    const y = by + b.row * cell;
-    const head = b.dir > 0 ? bx - 40 + a * (B + 80) : bx + B + 40 - a * (B + 80);
-    ctx.fillStyle = PAL.a(PAL.BASE.cream, (1 - a));
-    ctx.fillRect(Math.min(head, head - b.dir * 70), y - 2, 70, 4);
-    ctx.fillStyle = COL.brassLight;
-    ctx.beginPath(); ctx.moveTo(head + b.dir * 12, y); ctx.lineTo(head, y - 6); ctx.lineTo(head, y + 6); ctx.fill();
-  });
 }
-// 洛书：4 9 2 / 3 5 7 / 8 1 6，奇数白点、偶数黑点
-const LUOSHU = [4, 9, 2, 3, 5, 7, 8, 1, 6];
-function drawLuoshu(r, c, x, y, s) {
-  const n = LUOSHU[r * 3 + c];
-  // 洛书点：奇数白点淡淡发光、偶数深点
-  ctx.fillStyle = n % 2 ? PAL.a(PAL.BASE.cream, 0.4) : COL.shade + '0.6)';
-  const cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
-  const d = s / (Math.max(cols, rows) + 1.2);
-  for (let i = 0; i < n; i++) {
-    const cx = x + s / 2 + ((i % cols) - (cols - 1) / 2) * d;
-    const cy = y + s / 2 + (Math.floor(i / cols) - (rows - 1) / 2) * d;
-    ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.5, d * 0.28), 0, Math.PI * 2); ctx.fill();
-  }
+// 拖着块时：放下以后哪几排除了障碍那格以外都满了（这一排不会消、不亮）→ 挡着的障碍格（第三节第 16 项）
+function blockersFor(p, r, c) {
+  const b = g.board.slice(), out = new Set();
+  for (const [dr, dc] of p.cells) b[(r + dr) * 9 + c + dc] = 1;
+  for (let u = 0; u < 27; u++) { const cs = core.UNITS[u]; if (cs.every((k) => b[k]) && !core.unitFull(b, u)) cs.forEach((k) => { if (b[k] === CELL.METAL || b[k] === CELL.DIRT) out.add(k); }); }
+  return out;
 }
-function drawPiece(p, cx, cy, s, alpha, ci, hg) {
+// 障碍往上顶一下：0–1（拖着块挡着整排时一直轻轻跳；开局先演「摆满被堵」时跳 0.5 秒）
+function obstacleBump(k, blocking) {
+  if (blocking && blocking.has(k)) return Math.abs(Math.sin(clock * 9));
+  const ba = petFx.blockedAt; if (ba && ba.cells.includes(k) && clock - ba.t < 0.6) return Math.abs(Math.sin((clock - ba.t) * 10));
+  return 0;
+}
+function drawPiece(p, cx, cy, s, alpha, ci, dim) {
   const x0 = cx - (p.w * s) / 2, y0 = cy - (p.h * s) / 2;
-  if (p.special === 'skill') {
-    // 技能块（0.9.8）：宠物颜色的发光块，上面画那只宠物；一眼和普通块分开
-    const col = blk(PG.PETS[p.pet].color), glow = 0.5 + Math.sin(clock * 6) * 0.3;
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = col[1]; ctx.globalAlpha = alpha * glow * 0.45; ctx.beginPath(); ctx.arc(cx, cy, s * 0.95, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = alpha;
-    block(x0, y0, s, alpha, PG.PETS[p.pet].color, true);
-    petIcon(p.pet, cx, cy, s * 0.82, 0, 0);
-    ctx.globalAlpha = 1;
-    return;
-  }
-  if (p.special === 'fire') {
-    // 火麒麟送的火块：发光的红块 + 一团火苗，一眼和普通块分开
-    const glow = 0.5 + Math.sin(clock * 8) * 0.3;
-    ctx.fillStyle = PAL.a(PAL.TONES.tu.lit, glow * 0.5); ctx.beginPath(); ctx.arc(cx, cy, s * 0.9, 0, Math.PI * 2); ctx.fill();
-    block(x0, y0, s, alpha, 1, true);
-    ctx.fillStyle = PAL.brass.lit; ctx.beginPath(); ctx.moveTo(cx, cy - s * 0.38); ctx.quadraticCurveTo(cx + s * 0.3, cy, cx, cy + s * 0.3); ctx.quadraticCurveTo(cx - s * 0.3, cy, cx, cy - s * 0.38); ctx.fill();
-    ctx.fillStyle = PAL.TONES.tu.lit; ctx.beginPath(); ctx.arc(cx, cy + s * 0.08, s * 0.12, 0, Math.PI * 2); ctx.fill();
-    return;
-  }
-  p.cells.forEach(([r, c], n) => {
-    if (p.mud === n) { ctx.globalAlpha = alpha; ctx.fillStyle = PAL.brass.edge; rr(x0 + c * s + 1, y0 + r * s + 1, s - 2, s - 2, s * 0.18); ctx.fill(); ctx.fillStyle = PAL.brass.base; rr(x0 + c * s + 3, y0 + r * s + 3, s - 6, s - 6, s * 0.18); ctx.fill(); ctx.fillStyle = PAL.brass.shade; ctx.beginPath(); ctx.arc(x0 + c * s + s * 0.35, y0 + r * s + s * 0.4, s * 0.1, 0, Math.PI * 2); ctx.arc(x0 + c * s + s * 0.62, y0 + r * s + s * 0.62, s * 0.08, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; return; } // 0.9.20 粘墨怪吐上来的泥格
-    block(x0 + c * s, y0 + r * s, s, alpha, ci);
-  });
-  if (p.gnawed && !p.special) { const [r0, c0] = p.cells[0]; cracker(x0 + c0 * s + s * 0.85, y0 + r0 * s + s * 0.15, s); } // 啃过的块：小爆竹
+  if (p.special === 'skill') { drawSkillPiece(p, cx, cy, s, alpha, dim ? 'dim' : ''); return; }
+  p.cells.forEach(([r, c], n) => block(x0 + c * s, y0 + r * s, s, alpha, p.mud === n ? -3 : ci, false, dim)); // 粘墨怪吐上来的那一格 = 紫黑泥格
+  if (p.gnawed && !p.special) { const [r0, c0] = p.cells[0]; clawMarks(x0 + c0 * s, y0 + r0 * s, s); } // 啃过的块：三道爪痕
+}
+// 技能块：这只宠物的五行色块 + 它的家伙（羽毛 / 一对黄铜爪子 / 线轴 / 火团 / 水珠）。state：'lit' 对准了能用 / 'dim' 没对准（灰 = 松手不用）/ '' 在宠物格里
+function drawSkillPiece(p, cx, cy, s, alpha, state, closed) {
+  const tn = state === 'dim' ? { base: PAL.grey, lit: PAL.grey, shade: PAL.greyDim, edge: PAL.BASE.line } : petTone(p.pet);
+  ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+  D.tile(ctx, state === 'dim' ? 'b0' : tileKind(PG.PETS[p.pet].color), cx - s / 2, cy - s / 2, s, state === 'dim' ? 'dim' : state === 'lit' ? 'lit' : '');
+  ART.skillIcon(ctx, p.kind || PG.skillKind(p.pet), cx, cy, s * 0.86, p.kind === 'gnaw' && state !== 'dim' ? PAL.brass : tn, closed);
+  ctx.globalAlpha = 1;
+  D.rec('skill', cx - s / 2, cy - s / 2, s, s, { state: state || '' });
 }
 function drawTray() {
   // 托盘
@@ -3903,7 +3550,7 @@ function drawTray() {
     const hopMe = idle && i < 3 && fits && [0, 1, 2].find((j) => g.hand[j] && core.anyPlacement(g.board, g.hand[j])) === i;
     const bounce = onlySkill || hopMe ? -Math.abs(Math.sin(clock * 6)) * 10 : 0;
     if (onlySkill) { ctx.strokeStyle = PAL.a(PAL.brass.lit, (0.5 + Math.sin(clock * 6) * 0.4)); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c.x, c.y + bounce, s * 0.9, 0, Math.PI * 2); ctx.stroke(); }
-    drawPiece(pv, c.x + sx, c.y + Math.sin(clock * 3 + i) * 1.5 + bounce, s, fits ? 1 : 0.28, handColor(i));
+    drawPiece(pv, c.x + sx, c.y + Math.sin(clock * 3 + i) * 1.5 + bounce, s, 1, handColor(i), !fits); // 段 4：放不下的块变灰（「不行」只用灰）
     if (i === 3 && p.uses > 1) { ctx.fillStyle = PAL.foe.lit; ctx.beginPath(); ctx.arc(c.x + s * 0.55, c.y - s * 0.55, 10, 0, Math.PI * 2); ctx.fill(); text('×' + p.uses, c.x + s * 0.55, c.y - s * 0.55 + 1, 11, PAL.BASE.cream); } // 啃：还剩几口
     ctx.restore();
   }
@@ -4096,7 +3743,7 @@ function drawInfo() {
     if (m.t === 'sticky') { pets = []; pic = () => introPic('sticky', 70, 2, 150); } } // 0.9.20 无字：气泡里放它干什么的小动画（会爬 / 爬过留墨）；第一章宠物不抓怪，不画「克它」
   else if (k !== undefined && g.board[k] === CELL.METAL) { pic = () => introPic('metal', 70, 2, 150); }
   else if (k !== undefined && g.board[k] === CELL.DIRT) { pic = () => introPic('dirt', 70, 2, 150); }
-  else if (k !== undefined && g.board[k] === CELL.BOSS) { const bk = (g.boss && g.boss.kind) || 'spit'; name = (BOSS_CARD[bk] || {}).name || '大墨怪'; line = '它那一排每消一次，打掉一颗心'; pic = () => { inkMonster(0, 0, 18, true); bossDress(bk, 0, 0, 18); }; }
+  else if (k !== undefined && g.board[k] === CELL.BOSS) { const bk = (g.boss && g.boss.kind) || 'spit'; name = (BOSS_CARD[bk] || {}).name || '大墨怪'; line = '它那一排每消一次，打掉一颗心'; pic = () => bossFace(bk, 0, 0, 18); }
   else if (info.goal) { const key = info.goal; pic = () => goalIcon(key, 0, 0, 30); name = key === 'lines' ? '消掉几排' : key === 'monster' || key === 'all' ? '抓墨怪' : key === 'rock' ? '打碎铁石' : key === 'boss' ? '打倒头目' : key === 'box' ? '收机关匣' : '收宝石'; line = key === 'lines' ? '凑满一排、一竖或一个大格就消掉' : key === 'rock' ? '只有宠物的技能打得碎' : key === 'boss' ? '它那一排每消一次，掉一颗心' : '消掉它们那一排就收走'; }
   else { info = null; return; }
   const bw = Math.min(W - 24, 300), bh = pets.length ? 96 : 70, bx = (W - bw) / 2;
@@ -4326,6 +3973,7 @@ function drawChapter() {
   const lastCh = Math.floor((PLV.length - 1) / 10), curCh = done ? lastCh : Math.floor(cur / 10);
   if (chapView === null) chapView = curCh;
   const ch = chapView, lo = ch * 10, locked = ch > curCh && !save.tester;
+  CH = PAL.chapter(ch); // 段 4：章页跟着翻到的那一章换染色
   // 默认选中：本章是当前关；别的章选头目（下面显示头目卡）；锁住的章不选
   if (chapSel === null || (Math.floor(chapSel / 10) !== ch && chapSel >= 0)) chapSel = locked ? -1 : ch === curCh && !done ? cur : lo + 9;
   const top = uiTop(), info = { cur, done, locked, ch };
@@ -4362,7 +4010,7 @@ function drawChapter() {
     const fx = bx + 52, fy = bossY + bossH / 2 + 4;
     if (locked) { ctx.fillStyle = PAL.BASE.line; ctx.beginPath(); ctx.arc(fx, fy, 30, 0, Math.PI * 2); ctx.fill(); text('？？？', bx + 108, bossY + bossH / 2, 20, TH.faint, 'left'); }
     else {
-      inkMonster(fx, fy, 30, true); bossDress(bst.bossKind || 'spit', fx, fy, 30);
+      bossFace(bst.bossKind || 'spit', fx, fy, 30);
       const tx = bx + 100, l1 = bossY + bossH * 0.26, l2 = bossY + bossH * 0.54, l3 = bossY + bossH * 0.78;
       text(bk.name, tx, l1, 20, COL.text, 'left');
       ctx.font = 'bold 20px "PingFang SC", sans-serif';
@@ -4592,7 +4240,7 @@ function introPic(kind, cx, cy, w) {
     for (let n = 0; n < 3; n++) cellBg(x0 + n * cs, y0);
     if (T2 < 0.55) dirtMound(x0 + cs * 2, y0, cs, 0);
     const k = Math.min(1, T2 / 0.4), fy = y0 - cs * 1.8 * (1 - k * k);
-    if (T2 < 0.7) { block(x0 + cs, fy, cs, 1, 1); cracker(x0 + cs * 1.85, fy + cs * 0.15, cs); }
+    if (T2 < 0.7) { block(x0 + cs, fy, cs, 1, 1); clawMarks(x0 + cs, fy, cs); }
     else block(x0 + cs, y0, cs, 1, 1);
     if (T2 > 0.5 && T2 < 0.75) { const b2 = (T2 - 0.5) / 0.25; ctx.fillStyle = PAL.a(PAL.brass.lit, (1 - b2)); ctx.beginPath(); ctx.arc(x0 + cs * 2.5, y0 + cs / 2, cs * (0.3 + b2 * 0.8), 0, Math.PI * 2); ctx.fill(); for (let n = 0; n < 6; n++) { const an = n * 1.05; ctx.fillStyle = PAL.TONES.jin.base; ctx.fillRect(x0 + cs * 2.5 + Math.cos(an) * b2 * cs * 1.2 - 3, y0 + cs / 2 + Math.sin(an) * b2 * cs * 1.2 - 3, 6, 6); } }
     return;
@@ -4646,12 +4294,9 @@ function drawIntro() {
     // 宠物 / 头目：画一个大图，下面两行字
     const cy = py + 118;
     if (it.custom) introPic(introKind, W / 2, cy, pw - 40);
-    else if (it.bossPic) { inkMonster(W / 2, cy, 42, true); bossDress(it.bossPic, W / 2, cy, 42); }
+    else if (it.bossPic) bossFace(it.bossPic, W / 2, cy, 42);
     else if (it.monPic) drawMon(it.monPic, -1, W / 2, cy, 40);
     else if (it.actsPic) petIcon((g && g.team && g.team[0] && g.team[0].id) || save.activePet || 'tongque', W / 2, cy, 84, 0, Math.sin(clock * 3) * 0.1); // 画正带着的那只
-    else if (it.armorPic) armorMonster(W / 2, cy, 40, Math.max(0, Math.sin(clock * 3)) * 0.3);
-    else if (it.jumperPic) jumperMonster(W / 2, cy, 40, null, 0);
-    else if (it.rockPic) ironRock(W / 2 - 40, cy - 40, 80);
     else if (it.pet && SKILL_DEMO[introKind]) drawSkillDemo(it.pet, W / 2, cy + 6, pw - 40);
     else if (it.pet) {
       petIcon(it.pet, W / 2, cy, 84, 1, Math.sin(clock * 3) * 0.1);
@@ -4671,7 +4316,6 @@ function drawIntro() {
     const x = x0 + n * cs;
     ctx.fillStyle = n % 2 ? COL.cellC : COL.cellD; ctx.fillRect(x, y0, cs, cs);
     const ch = it.row[n];
-    if (ch === 'M') { chest(x, y0, cs); continue; }
     if (cleared) continue;
     if (ch === 'm') { inkMonster(x + cs / 2, y0 + cs / 2, cs * 0.4, false); continue; }
     if (ch === 'b' || ch === 'g') { block(x, y0, cs, 1, -1); }
@@ -4682,7 +4326,6 @@ function drawIntro() {
     const yy = y0 - cs * 1.6 * (1 - k * k);
     block(x0 + hole * cs, yy, cs, 1, 3);
   }
-  if (it.row[hole] === '*' && !cleared) bubbleAt(x0 + hole * cs, y0, cs);
   if (a > 0.45 && a < 0.55) { ctx.fillStyle = PAL.a(PAL.BASE.cream, 0.7); ctx.fillRect(x0, y0, cs * 5, cs); }
   // 收走的东西往上飞
   if (cleared) {
@@ -4704,6 +4347,7 @@ function drawIntro() {
 // ---------- 主菜单：标题 + 继续 + 设置 ----------
 // （正式的标题背景图等 Midjourney 主页图到了再换；现在是代码画的九宫格 + 宠物）
 function drawHome() {
+  CH = PAL.chapter(Math.floor(Math.min(save.petStage, PLV.length - 1) / 10)); // 段 4：主菜单、宠物园用打到的那一章的染色
   drawBg();
   const cy = L.top + 150;
   if (homeArtImg) {
@@ -5025,6 +4669,7 @@ function drawEvoAnim() {
   if (a > EVO_LEN + 4) evoAnim = null; // 没人点也自己收
 }
 function startPet(st) {
+  CH = PAL.chapter(Math.floor(petIdx / 10)); // 段 4：这一章的染色
   startCommon();
   enterAt = clock + 0.15; monIn = {}; handSeen = [null, null, null, null];
   timeline = []; ghosts = []; petRuns = []; rushPatch = null; rushMud = null; beams = []; colBolts = []; petInk = []; drainInk = []; // 上一关没演完的动画清掉，免得新盘面上闪一下
@@ -5196,7 +4841,7 @@ function juicePets(ev, colorsBefore) {
   if (ev.lit) { ev.lit.forEach((k, j) => setTimeout(() => P.sound('chain' + Math.min(12, g.evLit.size - ev.lit.length + j + 1), 0.6), j * 80)); }
   const burst = (k, col, n, sp) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let i = 0; i < n; i++) { const a2 = Math.random() * Math.PI * 2, v = (sp || 100) * (0.6 + Math.random() * 0.8); fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 90, t: clock, life: 0.55, s: 3 + Math.random() * 4, col }); } };
   const mark = (tab, k) => { petFx[tab] = petFx[tab] || {}; petFx[tab][k] = clock; };
-  (ev.shellCrack || []).forEach((h) => { mark('shellHit', h.k); burst(h.k, STEEL[h.left % 3], 10 * h.n + (h.left === 0 ? 12 : 0), h.left === 0 ? 220 : 160); burst(h.k, PAL.BASE.cream, 4, 120); P.sound(h.left === 0 ? 'combo2' : 'tap', 0.9); shake = Math.max(shake, h.left === 0 ? 6 : 4); haptic('medium'); }); // 甲掉一层：铁片飞出去；最后一层碎掉更响更大
+  (ev.shellCrack || []).forEach((h) => { mark('shellHit', h.k); burst(h.k, PAL.grey, 10 * h.n + (h.left === 0 ? 12 : 0), h.left === 0 ? 220 : 160); burst(h.k, PAL.BASE.cream, 4, 120); P.sound(h.left === 0 ? 'combo2' : 'tap', 0.9); shake = Math.max(shake, h.left === 0 ? 6 : 4); haptic('medium'); }); // 甲掉一层：铁片飞出去；最后一层碎掉更响更大
   (ev.colorMiss || []).forEach((k) => { mark('colorMiss', k); P.sound('tap', 0.4); });
   (ev.eats || []).concat((ev.bossEats || []).map((k) => ({ k }))).forEach((e) => { burst(e.k, (blk(colorsBefore[e.k]) || blk(-1))[0], 9, 90); P.sound('pick', 0.7); haptic('medium'); }); // 被啃掉的块碎成渣
   (ev.moss || []).forEach((e) => burst(e.k, PAL.TONES.mu.shade, 6, 60));
@@ -5388,7 +5033,6 @@ drawPetBoard = function () {
     const x = cellX(gh.k % 9), y = cellY(Math.floor(gh.k / 9));
     if (gh.appear && clock < gh.appear) return true; // 蚕还没爬到：这格还空着
     if (gh.mon) drawMon(gh.mon, -1, x + L.cell / 2, y + L.cell / 2, L.cell * 0.4); // 被宠物咬之前，墨怪还是墨怪（原来画成它那格的旧颜色：金块）
-    else if (gh.rock) ironRock(x, y, L.cell);
     else if (gh.ink) { ctx.fillStyle = PAL.BASE.cream; ctx.fillRect(x + 4, y + 4, L.cell - 8, L.cell - 8); ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.5; for (let q = 1; q < 4; q++) { ctx.beginPath(); ctx.moveTo(x + 4, y + 4 + q * (L.cell - 8) / 4); ctx.lineTo(x + L.cell - 4, y + 4 + q * (L.cell - 8) / 4); ctx.stroke(); } }
     else block(x, y, L.cell, 1, gh.ci);
     return true;
@@ -5625,6 +5269,7 @@ function danOrb(x, y, r) { // 一颗丹：金色圆珠 + 高光
   ctx.fillStyle = PAL.BASE.cream; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.32, 0, Math.PI * 2); ctx.fill();
 }
 function drawCamp() {
+  CH = PAL.chapter(Math.floor(Math.min(save.petStage, PLV.length - 1) / 10)); // 段 4：主菜单、宠物园用打到的那一章的染色
   drawBg();
   const top = uiTop();
   const rGd = LY.rect('camp.gourd'), rPt = LY.rect('camp.pets'), rNx = LY.rect('camp.next'), rGo = LY.rect('camp.go');
@@ -6364,7 +6009,8 @@ const core = require('./core.js');
 const CELL = core.CELL; // 格子名字：CELL.BLOCK、CELL.METAL……
 const { UNITS } = core;
 
-// 颜色 = C.blockColors 的序号：0 黄铜金 1 朱砂红 2 青铜绿 3 青金蓝 4 紫晶 5 赤铜 6 水银青；-1 旧铁灰（预放的块）；-2 墨块（墨苔怪留的）
+// 颜色编号（只管画面：发牌的权重、机器人的偏好看它，能量、消除不看）：照旧 7 色记 0 黄铜 1 朱砂 2 青绿 3 青金 4 紫晶 5 赤铜 6 水银青；-1 预放的块；-2 墨块（墨苔怪留的）；-3 泥巴格
+// 段 4：画面上照色表 js/palette.js 的 OLD7 换成 5 色（金、土、木、火、水）。这里不改成新编号：改了发牌颜色的权重和机器人的偏好会变，留底就对不上
 const IS_MON = (v) => v === CELL.MON;
 // 墨怪的种类。cd = 隔几手动一次手
 const MON = {

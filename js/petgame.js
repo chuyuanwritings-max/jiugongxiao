@@ -10,7 +10,8 @@ const core = require('./core.js');
 const CELL = core.CELL; // 格子名字：CELL.BLOCK、CELL.METAL……
 const { UNITS } = core;
 
-// 颜色 = C.blockColors 的序号：0 黄铜金 1 朱砂红 2 青铜绿 3 青金蓝 4 紫晶 5 赤铜 6 水银青；-1 旧铁灰（预放的块）；-2 墨块（墨苔怪留的）
+// 颜色编号（只管画面：发牌的权重、机器人的偏好看它，能量、消除不看）：照旧 7 色记 0 黄铜 1 朱砂 2 青绿 3 青金 4 紫晶 5 赤铜 6 水银青；-1 预放的块；-2 墨块（墨苔怪留的）；-3 泥巴格
+// 段 4：画面上照色表 js/palette.js 的 OLD7 换成 5 色（金、土、木、火、水）。这里不改成新编号：改了发牌颜色的权重和机器人的偏好会变，留底就对不上
 const IS_MON = (v) => v === CELL.MON;
 // 墨怪的种类。cd = 隔几手动一次手
 const MON = {

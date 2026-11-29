@@ -286,7 +286,7 @@ function drawMon(ctx, kind, cx, cy, r, o) {
     if (!blink) { ctx.fillStyle = LINE; ctx.beginPath(); ctx.arc(sx * r * 0.33 - (sc ? 0 : r * 0.04), -r * 0.04, r * (sc ? 0.07 : 0.1), 0, Math.PI * 2); ctx.fill(); }
   }
   if (sc) { ctx.fillStyle = LINE; ctx.beginPath(); ctx.ellipse(0, r * 0.45, r * 0.14, r * 0.18, 0, 0, Math.PI * 2); ctx.fill(); }
-  if (kind === 'sticky') { ctx.fillStyle = PAL.inkBody; ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, r * 0.06); ctx.beginPath(); ctx.moveTo(r * 0.35, r * 0.4); ctx.quadraticCurveTo(r * 0.55, r * 0.75, r * 0.42, r * 0.95); ctx.quadraticCurveTo(r * 0.28, r * 0.75, r * 0.35, r * 0.4); ctx.fill(); ctx.stroke(); ctx.fillStyle = F.lit; ctx.beginPath(); ctx.arc(r * 0.39, r * 0.72, r * 0.05, 0, Math.PI * 2); ctx.fill(); } // 嘴边挂一滴泥
+  if (kind === 'sticky') { ctx.fillStyle = PAL.inkBody; ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, r * 0.06); ctx.beginPath(); ctx.moveTo(r * 0.18, r * 0.42); ctx.quadraticCurveTo(r * 0.62, r * 0.7, r * 0.42, r * 1.12); ctx.quadraticCurveTo(r * 0.12, r * 0.8, r * 0.18, r * 0.42); ctx.fill(); ctx.stroke(); ctx.fillStyle = F.lit; ctx.beginPath(); ctx.arc(r * 0.34, r * 0.78, r * 0.08, 0, Math.PI * 2); ctx.fill(); } // 嘴边挂一大滴泥（靠剪影和小墨怪分开）
   ctx.restore();
 }
 

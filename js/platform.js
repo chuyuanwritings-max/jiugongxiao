@@ -235,7 +235,8 @@ const bgm = {
       if (isWx && wx.getFileSystemManager) {
         const go = () => wx.getFileSystemManager().readFile({ filePath: path, success: (r) => cb(r && r.data ? r.data : null), fail: () => cb(null) });
         if (wx.loadSubpackage && !bgm._sub) wx.loadSubpackage({ name: 'audio', success: () => { bgm._sub = true; go(); }, fail: () => cb(null) }); else go();
-      } else if (typeof fetch !== 'undefined') fetch(path).then((r) => (r.ok ? r.arrayBuffer() : null)).then((ab) => cb(ab), () => cb(null));
+      } else if (typeof location !== 'undefined' && location.protocol === 'file:') cb(null); // 双击打开的预览读不了文件：直接退回代码曲子（不让浏览器报错）
+      else if (typeof fetch !== 'undefined') fetch(path).then((r) => (r.ok ? r.arrayBuffer() : null)).then((ab) => cb(ab), () => cb(null));
       else cb(null);
     } catch (e) { cb(null); }
   },

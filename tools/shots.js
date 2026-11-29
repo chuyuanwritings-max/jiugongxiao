@@ -47,7 +47,10 @@ const SCENES = [
       await page.evaluate((s) => { const G = window.__game; G.setSave(JSON.parse(s)); }, JSON.stringify(SAVE));
       await page.evaluate('(' + go.toString() + ')(window.__game)');
       await page.waitForTimeout(1600);
+      // 段 4：截图上摆一个微信胶囊（右边留 7、宽 87、高 32）的虚框，正拖着的画面再画一个 48 像素的假手指，人眼核对挡不挡、撞不撞
+      await page.evaluate(([w, h]) => { document.querySelectorAll('.seg4ov').forEach((e) => e.remove()); const mk = (css) => { const d = document.createElement('div'); d.className = 'seg4ov'; d.style.cssText = 'position:fixed;pointer-events:none;z-index:99;' + css; document.body.appendChild(d); }; mk('left:' + (w - 94) + 'px;top:' + (h > 800 ? 48 : 24) + 'px;width:87px;height:32px;border:1.5px dashed rgba(255,255,255,0.6);border-radius:16px;'); const G = window.__game, d = G.drag; if (d && G.mode === 'play') mk('left:' + (d.x - 24) + 'px;top:' + (d.y - 24) + 'px;width:48px;height:48px;border-radius:24px;background:rgba(242,238,228,0.35);border:2px solid rgba(242,238,228,0.8);'); }, [w, h]);
       await page.screenshot({ path: path.join(dir, name + '.png') }); n++;
+      await page.evaluate(() => document.querySelectorAll('.seg4ov').forEach((e) => e.remove()));
     }
     if (errs.length) { bad += errs.length; console.log('✗ ' + w + 'x' + h + ' 报错：' + errs.slice(0, 3).join(' | ')); }
     await page.close();

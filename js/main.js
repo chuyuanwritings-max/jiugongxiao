@@ -1168,7 +1168,7 @@ function drawBoard(showGhost) {
 function blockersFor(p, r, c) {
   const b = g.board.slice(), out = new Set();
   for (const [dr, dc] of p.cells) b[(r + dr) * 9 + c + dc] = 1;
-  for (let u = 0; u < 27; u++) { const cs = core.UNITS[u]; if (cs.every((k) => b[k]) && !core.unitFull(b, u)) cs.forEach((k) => { if (b[k] === CELL.METAL || b[k] === CELL.DIRT) out.add(k); }); }
+  for (let u = 0; u < 27; u++) { const cs = core.UNITS[u]; if (!cs.some((k) => !b[k]) && !core.unitFull(b, u)) /* 每格都有东西、却不算满 = 被障碍堵着（判满照旧只用 core.unitFull） */ cs.forEach((k) => { if (b[k] === CELL.METAL || b[k] === CELL.DIRT) out.add(k); }); }
   return out;
 }
 // 障碍往上顶一下：0–1（拖着块挡着整排时一直轻轻跳；开局先演「摆满被堵」时跳 0.5 秒）
@@ -2635,7 +2635,7 @@ function juicePets(ev, colorsBefore) {
   if (ev.rushFix && !ev.rushBoard) playRushFix(ev.rushFix, clock + 0.25); // 0.9.22 每放一块，宠物都从右下角飞出去修一下剩下的
   if (ev.rushBurst) { const org = (ev.placed && ev.placed.length ? ev.placed : [40]); ev.rushBurst.forEach((k) => { const d = Math.min(...org.map((o) => Math.max(Math.abs(Math.floor(o / 9) - Math.floor(k / 9)), Math.abs((o % 9) - (k % 9))))); clearing.push({ k, ci: colorsBefore[k], t: clock + 0.06 + d * 0.03, sp: TIMING.rushSpeed }); }); timeline.push({ t: clock + 0.08, fn: () => { P.sound('dong', 0.75); flash = Math.max(flash, 0.25); shake = Math.max(shake, 8); haptic('heavy'); } }); } // 0.9.21 三块塞完：剩下的铜砖整盘炸开
   if (ev.rushBoard) { for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK || g.board[k] === CELL.BRICK) { colorAt[k] = g.color[k]; cellIn[k] = clock + 0.45 + ((k % 9) + Math.floor(k / 9)) * 0.018; } timeline.push({ t: clock + 0.45, fn: () => { P.sound('deal', 0.6); haptic('light'); } }); playRushFix(ev.rushFix, clock + 0.55); } // 冲锋关整盘换新：从左上角一路铺过去，宠物马上飞上去修
-  (ev.crawlClear || []).forEach((cc) => timeline.push({ t: clock + 0.45, fn: () => { const monAt = {}; cc.collected.filter((c) => c.what === 'monster').forEach((c) => { monAt[c.k] = { t: c.t || 'ink' }; }); scheduleClear(cc.cells, (ev.crawl || []).map((e) => e.to).filter((k) => cc.cells.includes(k)).concat(cc.cells.slice(0, 1)), colorsBefore, monAt, 1, false); P.sound('clear' + Math.min(4, Math.max(0, (g.streak || 1) - 1)), 0.7); if (monK.size) setTimeout(() => P.sound('pop', 0.55), 250); shake = Math.max(shake, 5); flash = Math.max(flash, 0.15); haptic('medium'); } })); // 墨怪爬进去凑满：当场消
+  (ev.crawlClear || []).forEach((cc) => timeline.push({ t: clock + 0.45, fn: () => { const monAt = {}; cc.collected.filter((c) => c.what === 'monster').forEach((c) => { monAt[c.k] = { t: c.t || 'ink' }; }); scheduleClear(cc.cells, (ev.crawl || []).map((e) => e.to).filter((k) => cc.cells.includes(k)).concat(cc.cells.slice(0, 1)), colorsBefore, monAt, 1, false); P.sound('clear' + Math.min(4, Math.max(0, (g.streak || 1) - 1)), 0.7); if (Object.keys(monAt).length) setTimeout(() => P.sound('pop', 0.55), 250); shake = Math.max(shake, 5); flash = Math.max(flash, 0.15); haptic('medium'); } })); // 墨怪爬进去凑满：当场消
   if (ev.bossJumpPlan !== undefined) timeline.push({ t: clock + 0.15, fn: () => { P.sound('skitter', 0.5); haptic('medium'); } });
   juicePK(ev);
   if (ev.snug && !g.rush) praise(ev); // 段 4：正好填满的夸奖

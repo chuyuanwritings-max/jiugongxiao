@@ -736,8 +736,10 @@ const SOUND_OF = {
   pick: 'pick', place: 'place', deny: 'deny', deal: 'deal', clear: ['clear0', 'clear1', 'clear2', 'clear3', 'clear4', 'sweep'], bigClear: 'dong',
   crawl: 'skitter', claw: 'claw', bite: 'crunch', spit: 'spit', stomp: 'stomp', turn: 'turn', bump: 'bump', ringTick: 'ringtick', ringFull: 'ringfull',
   open: 'crack', praise: 'ding', peck: 'peck', petCall: 'chirp', bossHit: 'thump', wave: 'plop', tick: 'tick', button: 'tap', win: 'win', lose: 'lose',
+  // 段 5（附录 A-9）：丹进袋是 danIn1、danIn2……一颗比一颗高
+  cardOut: 'cardOut', cardBack: 'cardBack', slotOn1: 'slotOn1', slotOn2: 'slotOn2', slotOn3: 'slotOn3', danIn: 'danIn', bagOut: 'bagOut', waveDone: 'waveDone', holdTick: 'holdTick', holdDone: 'holdDone',
 };
-const NEW_SOUNDS = ['claw', 'spit', 'stomp', 'turn', 'bump', 'ringtick', 'ringfull', 'crack', 'ding', 'tick']; // 段 4 新加的，第一次碰屏幕后预先算好
+const NEW_SOUNDS = ['claw', 'spit', 'stomp', 'turn', 'bump', 'ringtick', 'ringfull', 'crack', 'ding', 'tick', 'cardOut', 'cardBack', 'slotOn1', 'slotOn2', 'slotOn3', 'danIn1', 'danIn2', 'danIn3', 'bagOut', 'waveDone', 'holdTick', 'holdDone']; // 段 4、段 5 新加的，第一次碰屏幕后预先算好
 let soundsWarm = false;
 // ---------- 爽感：照点子卡的节拍表 ----------
 const BEATS = {
@@ -2196,7 +2198,7 @@ function drawResetHold(r) {
   button('setReset', r.x, r.y, r.w, r.h, '', { kind: 'sub', fn: () => {} }); // 点一下不算数：要按住
   drawIcon('reset', r.x + r.w / 2, r.y + r.h / 2, r.h * 0.56, PAL.TONES.tu.lit);
   if (!holding) return;
-  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, rad = r.w * 0.62;
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, rad = r.w * 0.56;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = PAL.a(PAL.BASE.line, 0.6); ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = PAL.brass.lit; ctx.beginPath(); ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke(); ctx.restore(); // 一圈黄铜环转满
   // 按钮上方：要清掉的东西（宠物、丹袋、打到第几关的那一格），跟着环一点点变灰
@@ -3017,7 +3019,7 @@ function drawWinPanel(r, t, u) {
   const bp = D.counter.pos.over_bag, to = bp ? { x: bp.cx, y: bp.cy } : { x: cx, y: rB.y };
   overFx.coins.forEach((c) => {
     const a = (t - c.t0) / ((TIMING.flyPop + TIMING.flyTravel) / 1000);
-    if (a >= 1) { if (!c.done) { c.done = true; overFx.hits++; D.counter.hit('over_bag', overFx.before + overFx.hits); P.sound(SOUND_OF.danIn ? SOUND_OF.danIn + Math.min(10, overFx.hits) : 'feed' + Math.min(10, overFx.hits), 0.45); haptic('light'); } return; }
+    if (a >= 1) { if (!c.done) { c.done = true; overFx.hits++; D.counter.hit('over_bag', overFx.before + overFx.hits); P.sound(SOUND_OF.danIn + Math.min(10, overFx.hits), 0.45); haptic('light'); } return; }
     if (a < 0) return;
     const e = a * a, mx = (c.from.x + to.x) / 2, my = Math.min(c.from.y, to.y) - 40 * u, x = (1 - e) * (1 - e) * c.from.x + 2 * (1 - e) * e * mx + e * e * to.x, y = (1 - e) * (1 - e) * c.from.y + 2 * (1 - e) * e * my + e * e * to.y;
     danOrb(x, y, 8 * u * (a < 0.15 ? 1 + a * 2 : 1));

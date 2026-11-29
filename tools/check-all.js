@@ -22,7 +22,7 @@ const TESTS = [
   // 段 4 画面地基（段 4 细设计第四节 T401–T421）
   ['colorscan', 'tool'], ['seg4_save', 'node'], ['seg4_drag', 'pw'], ['seg4_skills', 'pw'], ['seg4_counter', 'pw'], ['seg4_ring', 'pw'], ['seg4_clear', 'pw'], ['seg4_rules', 'node'], ['seg4_art', 'pw'], ['seg4_files', 'node'], ['seg4_sound', 'pw'], ['seg4_perf', 'pw'], ['seg4_layout', 'pw'],
   // 段 5 各页重排（段 5 细设计第四节 T501–T550）
-  ['seg5_safe', 'pw'], ['seg5_layout', 'pw', ['--quick']], ['seg5_hud', 'pw'], ['seg5_card', 'pw'], ['seg5_over', 'pw'], ['seg5_camp', 'pw'], ['seg5_fly', 'pw'], ['seg5_lvup', 'pw'], ['seg5_map', 'pw'], ['seg5_home', 'pw'],
+  ['seg5_safe', 'pw'], ['seg5_layout', 'pw', ['--quick']], ['seg5_hud', 'pw'], ['seg5_card', 'pw'], ['seg5_over', 'pw'], ['seg5_camp', 'pw'], ['seg5_fly', 'pw'], ['seg5_lvup', 'pw'], ['seg5_map', 'pw'], ['seg5_home', 'pw'], ['seg5_misc', 'node'], ['seg5_perf', 'pw'], ['seg5_editor', 'pw'],
   ['wx-play', 'pw'], ['newplayer', 'pw'], ['revive', 'pw'], ['chapter_pick', 'pw'], ['gnaw_cancel', 'pw'], ['rush_sound', 'pw'], ['rush_speed', 'pw'], ['logpages_real', 'pw'], ['logimg', 'node'], ['wx-smoke', 'pw'], ['wx-copy', 'node'], ['wx-full', 'node'], ['softlock', 'node'],
   // 试玩数据自动上传（上传线 11-29，设计稿 2.11）
   ['uplink', 'node'], ['uplink_wx', 'node'],
@@ -33,7 +33,7 @@ if (!process.argv.includes('--no-baseline')) {
   try { execFileSync('node', [path.join(__dirname, 'baseline.js'), 'check'], { stdio: 'pipe', timeout: 600000 }); res.push(['留底', true, '']); }
   catch (e) { res.push(['留底', false, String(e.stdout || '').trim().split('\n').pop()]); }
 }
-// 12 个主要画面 × 三种尺寸截图，任何一页报错就算没过（0.9.25 拆守城时差点把共用的小工具一起删了）
+// 段 5：34 个画面状态 + 5 个正拖着的画面 × 三种尺寸截图（T549），任何一页报错就算没过（0.9.25 拆守城时差点把共用的小工具一起删了）
 if (!only.length) { try { execFileSync('node', [path.join(__dirname, 'shots.js'), 'check'], { cwd: root, stdio: 'pipe', timeout: 600000 }); res.push(['三尺寸截图不报错', true, 'test/baseline/shots/check/']); } catch (e) { res.push(['三尺寸截图不报错', false, String(e.stdout || '').trim().split('\n').filter((l) => l.includes('✗')).join(' / ').slice(0, 200)]); } }
 for (const [name, , args] of TESTS) {
   if (only.length && !only.includes(name)) continue;

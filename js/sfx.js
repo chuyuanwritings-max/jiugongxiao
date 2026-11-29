@@ -92,6 +92,16 @@ const RECIPES = {
   ringtick: { len: 0.4, f: (t) => bell(pn(10), t, 0.18) }, // 能量环亮一格
   ringfull: { len: 1.0, f: run([pn(10), pn(12), pn(14)], 0.06, 0.26) }, // 能量环攒满
   crack: { len: 0.3, f: (t, n) => [0, 0.03, 0.07, 0.12].reduce((a, b, i) => a + click(t - b, n, 0.5 - i * 0.08, 0.01), 0) + wood(hz(45), t, 0.3) }, // 障碍被打开：裂开
+  // —— 段 5：各页重排新加的声（细设计附录 A-9，先用代码合成）——
+  cardOut: { len: 0.32, f: (t, n) => n() * env(t, 0.01, 0.12) * 0.12 * (1 - Math.min(1, t / 0.3)) + bell(pn(9), t - 0.05, 0.16) + wood(hz(84), t, 0.3) }, // 预告条 / 格子飞成关牌：「唰」一下 + 落定一声轻钟
+  cardBack: { len: 0.26, f: (t, n) => n() * env(t, 0.01, 0.1) * 0.1 + wood(hz(79), t - 0.02, 0.28) }, // 关牌飞回去：低一点的「唰」
+  slotOn1: { len: 1.2, f: (t) => bell(pn(9), t, 0.34) }, // 结算丹槽一个个亮，一声比一声高（原来借的是星的声音）
+  slotOn2: { len: 1.2, f: (t) => bell(pn(11), t, 0.34) },
+  slotOn3: { len: 1.4, f: (t) => bell(pn(13), t, 0.36) + bell(pn(18), t - 0.04, 0.12) },
+  bagOut: { len: 0.2, f: (t, n) => n() * env(t, 0.004, 0.06) * 0.22 + wood(hz(72), t, 0.35) }, // 丹袋被掏一下：布袋子「噗」
+  waveDone: { len: 0.5, f: (t, n) => pop(t, 0.35) + bell(pn(12), t - 0.06, 0.16) }, // 一拨打完：那张小脸「啵」地炸掉
+  holdTick: { len: 0.06, f: (t, n) => wood(hz(100), t, 0.3) + click(t, n, 0.08) }, // 按住重新开始：每半秒一声轻「嗒」
+  holdDone: { len: 1.2, f: (t, n) => run([pn(14), pn(12), pn(9), pn(7)], 0.06, 0.24)(t) + n() * env(t, 0.003, 0.08) * 0.15 }, // 转满：往下走的一串钟（清空了）
   // —— 老名字（别的地方还在叫）——
   coin: { len: 0.6, f: (t) => bell(pn(12), t, 0.3) },
   lit: { len: 1.6, f: run([pn(7), pn(8), pn(9), pn(10), pn(12)], 0.07, 0.3) },
@@ -104,6 +114,8 @@ const ALIAS = { line: 'clear0', box: 'clear1', combo2: 'clear1', combo3: 'clear2
 function recipeOf(name) {
   if (RECIPES[name]) return RECIPES[name];
   if (ALIAS[name]) return RECIPES[ALIAS[name]];
+  const d = /^danIn(\d*)$/.exec(name); // 段 5：丹一颗颗飞进丹袋，一颗比一颗高（比喂丹的那串低一点、带一下袋子的闷响，和喂丹分得开）
+  if (d) { const k = +d[1] || 1; return { len: 1.0, f: (t, n) => bell(pn(2 + k), t, 0.3) + click(t, n, 0.1, 0.006) }; }
   const m = /^chain(\d+)$/.exec(name) || /^feed(\d+)$/.exec(name);
   if (m) { const k = +m[1]; return { len: 1.3, f: (t) => bell(pn(4 + k), t, 0.36) }; }
   return null;

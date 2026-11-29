@@ -15,6 +15,18 @@ const NAMES = {
   G: '缺了一段记录（自动上传时丢了）', // 上传线：tools/pull_uplog.js 拼回时插的（几条, 下一条的绝对时间毫秒）
 };
 const MODES = { home: '主菜单', map: '章页', camp: '营地', play: '关里', over: '结算', settings: '设置', intro: '说明卡', cut: '过场', start: '进关卡片', ad: '广告', album: '画册', share: '分享' };
+// 按钮名（试玩记录 b 事件；细设计附录 A-6：老名字一个不改，新名字不以 feed 开头——上传模块靠它数喂了几次丹）
+const BUTTONS = {
+  homePlay: '主菜单 ▶', homeSettings: '主菜单的设置', settings: '章页的设置', home: '回主菜单', chGarden: '章页的宠物园入口', campBack: '宠物园回去', campPlay: '宠物园的预告条（开下一关的关牌）',
+  feedG: '喂丹升级', evolveG: '长大', startGo: '关牌 ▶ 开打', map: '关里回章页', reroll: '换一组（看广告）', snap: '记一下', tocamp: '结算回宠物园', again: '再试一次', revive: '救命（看广告）', lend: '请帮手',
+  tomap: '回章页', toGarden: '去宠物园', setSound: '声音开关', setVibe: '震动开关', setTester: '测试员模式', setReset: '重新开始', setSendLog: '发试玩记录', setCopyLog: '复制试玩记录', setPrivacy: '隐私指引', setBack: '设置回去',
+  overSendLog: '结算页发试玩记录', overCopyLog: '结算页复制试玩记录', introOk: '说明卡继续', petSlot: '点宠物格', guideOk: '宠物园引导演示板 ▶',
+  // 段 5 新记的事件（不是按钮，也记在 b 里）
+  cardClose: '关掉关牌（飞回去）', gardenTaught: '宠物园引导走完', resetHold: '按满 2 秒重新开始', skipEmptyCamp: '第 1 关打完没宠物，直接出第 2 关关牌',
+  feedTaught: '第一次喂丹', migrate_ch1new: '老存档清回第 1 关', migrate_econ: '老存档换算丹', rushTimeUp: '冲锋关超时', rushRepair: '冲锋关卡住重铺',
+};
+const BUTTON_PAT = [[/^cell(\d+)$/, (m) => '章页第 ' + (+m[1] + 1) + ' 格'], [/^gpet_(\w+)$/, (m) => '宠物园点 ' + m[1]], [/^cardPet_(\w+)$/, (m) => '关牌换成 ' + m[1]], [/^goal_(\w+)$/, (m) => '点任务计数器'], [/^wheel(\d)$/, (m) => '五行轮第 ' + (+m[1] + 1) + ' 章'], [/^evolve_(\w+)$/, (m) => m[1] + ' 长大'], [/^logPages_(\d+)$/, (m) => '截屏页 ' + m[1] + ' 页'], [/^lp(Prev|Next|Close)$/, () => '截屏页翻页']];
+function buttonName(id) { id = String(id); if (BUTTONS[id]) return BUTTONS[id]; for (const [re, f] of BUTTON_PAT) { const m = re.exec(id); if (m) return f(m); } return null; }
 
 function decode(text) {
   text = String(text).trim();
@@ -79,7 +91,7 @@ function summarize(d) {
   const resumed = (d.log || []).filter((r) => r && r.resumed);
   if (resumed.length) { out.push(''); out.push('接着打过的局（中途退出后恢复）：' + resumed.map((r) => '第 ' + r.lv + ' 关 ' + (r.won ? '赢' : '输') + '（恢复 ' + r.resumed + ' 次）').join('，')); }
   // 最后停在哪（流失点）
-  const tail = ev.slice(-8).map((e) => (NAMES[e.code] || e.code) + (e.code === 'm' ? '→' + (MODES[e.data[0]] || e.data[0]) : e.data.length ? '(' + e.data.join(',') + ')' : ''));
+  const tail = ev.slice(-8).map((e) => (NAMES[e.code] || e.code) + (e.code === 'm' ? '→' + (MODES[e.data[0]] || e.data[0]) : e.code === 'b' ? '「' + (buttonName(e.data[0]) || e.data[0]) + '」' : e.data.length ? '(' + e.data.join(',') + ')' : ''));
   out.push('');
   out.push('- 最后 8 条（玩家在哪停下）：' + tail.join(' · '));
   // 后台 / 停手发生在哪一页
@@ -106,6 +118,7 @@ function summarize(d) {
 
 module.exports = { decode, summarize, NAMES, MODES };
 
+module.exports = { NAMES, MODES, BUTTONS, buttonName, decode };
 if (require.main === module) {
   const file = process.argv[2];
   if (!file) { console.log('用法：node test/decode_log.js 记录.txt [测试员名字]'); process.exit(1); }

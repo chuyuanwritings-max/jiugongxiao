@@ -56,14 +56,14 @@ const hit = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.
         for (let j = i + 1; j < parts.length; j++) { const b = parts[j]; if ((a.container && b.inTray) || (b.container && a.inTray) || (a.id === '宠物格' && b.inSlot) || (b.id === '宠物格' && a.inSlot)) continue; if (hit(a, b)) bad.push('第 ' + (li + 1) + ' 关 ' + a.id + ' 和 ' + b.id + ' 叠了'); }
       }
     }
-    for (const sc of ['home', 'map', 'camp']) {
+    for (const sc of []) { // 段 5：主菜单、章页、宠物园的整页检查并进 seg5_layout 的 T510（三种尺寸 × 34 个状态 × 4 种胶囊位置）
       await page.evaluate((sc) => { const G = window.__game; if (sc === 'camp') G.openCamp(); else G.mode = sc; }, sc);
       await page.waitForTimeout(400);
       const r = await page.evaluate(() => window.__game.rects());
       const parts = Object.keys(r.layout).filter((k) => !k.startsWith('sys.') && r.layout[k].screen === sc).map((k) => Object.assign({ id: k }, r.layout[k])); // 段 5：笔（sys.pen）原来不在 T414 里；整页的检查并进 seg5_layout 的 T510
       parts.forEach((a, i) => { if (a.x < -0.5 || a.x + a.w > w + 0.5 || a.y + a.h > h + 0.5) bad.push(sc + ' ' + a.id + ' 出了屏幕'); if (hit(a, cap)) bad.push(sc + ' ' + a.id + ' 伸进胶囊'); parts.slice(i + 1).forEach((b) => { if (hit(a, b)) bad.push(sc + ' ' + a.id + ' 和 ' + b.id + ' 叠了'); }); });
     }
-    ok(!bad.length, w + '×' + h + ' T414 关里 6 关、主菜单、章页、宠物园：登记过位置的零件不叠、不撞胶囊、不出屏幕' + (bad.length ? '：' + [...new Set(bad)].slice(0, 6).join('；') : ''));
+    ok(!bad.length, w + '×' + h + ' T414 关里 6 关：登记过位置的零件不叠、不撞胶囊、不出屏幕' + (bad.length ? '：' + [...new Set(bad)].slice(0, 6).join('；') : ''));
     await page.close();
   }
   console.log(pass + ' 项通过，' + fail + ' 项没过');

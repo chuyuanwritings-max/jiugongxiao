@@ -12,6 +12,7 @@ const NAMES = {
   o: '开游戏', h: '切到后台', s: '回到前台', i: '停手', m: '换页面', b: '点按钮', L: '开一关', E: '一关打完', q: '中途退出',
   p: '拿起', d: '放下', x: '没放成', k: '用技能块', r: '宠物救命', n: '被偷能量', w: '下一波', S: '记一下', X: '出错',
   A: '开局先演', R: '接着打（中途退出后恢复）', // 段 3
+  G: '缺了一段记录（自动上传时丢了）', // 上传线：tools/pull_uplog.js 拼回时插的（几条, 下一条的绝对时间毫秒）
 };
 const MODES = { home: '主菜单', map: '章页', camp: '营地', play: '关里', over: '结算', settings: '设置', intro: '说明卡', cut: '过场', start: '进关卡片', ad: '广告', album: '画册', share: '分享' };
 
@@ -25,7 +26,7 @@ function decode(text) {
   let t = null;
   (obj.ev || []).forEach((e) => {
     const [dt, code, ...data] = e;
-    if (code === 'o') t = data[3] * 1000; else if (t !== null) t += dt * 100;
+    if (code === 'o') t = data[3] * 1000; else if (code === 'G' && data[1]) t = data[1]; else if (t !== null) t += dt * 100;
     events.push({ t, code, data });
   });
   return { meta: { game: obj.game, ver: obj.ver, fmt: obj.fmt || 0 }, log: obj.log || [], events };

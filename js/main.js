@@ -10,6 +10,7 @@ const EC = require('./economy.js'); // 段 2：丹的算术全在这里（槽、
 const FLOW = require('./flow.js'); // 段 3 规则 2：过关以后走哪几步（结算 → 过章 → 新宠物出场 → 教换宠物 → 下一关）
 const LY = require('./layout.js');
 const T = require('./telemetry.js'); // 全流程试玩记录（0.9.12）
+const UP = require('./uplink.js'); // 试玩数据自动上传（上传线 11-29）
 const VERSION = '0.9.25'; // 0.9.1 游戏修改器的布局表：能拖的元素在哪
 
 const PAL = require('./palette.js'); // 段 4：全游戏的颜色只从色表取（《双城之战》色板 B）
@@ -109,6 +110,7 @@ function resumeRun(i) {
 // ---------- 画布和布局 ----------
 const scr = P.setup(onTouch);
 T.rec('o', VERSION, Math.round(scr.width), Math.round(scr.height), Math.round(Date.now() / 1000)); // 试玩记录：开游戏
+UP.start({ ver: VERSION, state: () => ({ stage: save.petStage, dan: save.dan, pets: save.pets, tester: save.tester ? 1 : 0, mode, lv: petIdx + 1 }) }); // 上传模块只读这几样，不碰存档
 let ctx = scr.ctx; // let：过场要借现成的画法（petIcon、inkMonster）画到离屏画布上，见 withCtx
 const { width: W, height: H, dpr } = scr;
 D.init({ makeCanvas: P.makeCanvas, dpr }); ART.init({ makeCanvas: P.makeCanvas, dpr, loadImage: P.loadImage }); // 段 4：零件、宠物画到离屏小画布上缓存
@@ -2922,6 +2924,7 @@ function logPlay(quit) {
   });
   if (save.playLog.length > 400) save.playLog.splice(0, save.playLog.length - 400);
   g._logRow = save.playLog.length - 1;
+  UP.levelEnd(save.playLog[g._logRow], g); // 这一关的摘要报 We分析
   persist();
 }
 function showPet() {

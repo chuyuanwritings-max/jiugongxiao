@@ -17,7 +17,7 @@ function playSome(E) { // 打两关攒点记录
     if (m === 'start') { run(10); const b = btn('startGo'); if (b) tap(b); continue; }
     if (m === 'over') { run(80); const b = G.result && G.result.won ? btn('tocamp') : btn('again'); if (b) tap(b); continue; }
     if (m === 'camp') { tap(btn('campPlay')); continue; }
-    if (m === 'map') { const b = btn('play'); if (b) tap(b); continue; }
+    if (m === 'map') { const b = (btn('play') || btn('cell' + Math.min(G.save.petStage, G.PLV.length - 1))); if (b) tap(b); continue; } // 段 5：点正在打的那一格
     if (m === 'play') { if (G.g.over) { run(20); continue; } if (!playStep(E)) run(20); continue; }
     run(5);
   }

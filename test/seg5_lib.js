@@ -53,7 +53,7 @@ async function open(browser, w, h, capFn) {
   return page;
 }
 async function setState(page, st, wait) {
-  await page.evaluate(([s, fn]) => { const G = window.__game; G.CUT.clear(); G.setPlaytest && G.setPlaytest(true); G.setSave(JSON.parse(s)); G.fixSave(); Object.keys(G.save.pets).forEach((id) => { G.save.petSeen[id] = true; }); (0, eval)('(' + fn + ')')(G); }, [JSON.stringify(st[1]), st[2]]); // 老存档补发的宠物也当看过出场（不然章页先补演出场）
+  await page.evaluate(([s, fn]) => { const G = window.__game; G.CUT.clear(); G.setPlaytest && G.setPlaytest(true); G.setSave(JSON.parse(s)); G.fixSave(); Object.keys(G.save.pets).forEach((id) => { G.save.petSeen[id] = true; }); if (G.resetMap) G.resetMap(); (0, eval)('(' + fn + ')')(G); }, [JSON.stringify(st[1]), st[2]]); // 老存档补发的宠物也当看过出场（不然章页先补演出场）
   await page.waitForTimeout(wait === undefined ? 900 : wait);
 }
 const snap = (page) => page.evaluate(() => { const G = window.__game; return { mode: G.mode, used: JSON.parse(JSON.stringify(G.LY.used)), body: G.LY.body(), cap: G.LY.capsule(), safe: G.safe, buttons: G.buttons(), W: G.W, H: G.H }; });

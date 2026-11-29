@@ -41,7 +41,7 @@ RUNS.forEach((R, n) => {
         const b = btn('startGo'); if (b) tap(b); continue;
       }
       if (mode === 'home') { const b = btn('homePlay'); if (b) tap(b); continue; }
-      if (mode === 'map') { const b = btn('play'); if (b) tap(b); continue; }
+      if (mode === 'map') { const b = (btn('play') || btn('cell' + Math.min(G.save.petStage, G.PLV.length - 1))); if (b) tap(b); continue; } // 段 5：点正在打的那一格
       if (mode === 'ad') { run(10); continue; }
       if (mode === 'camp') {
         if (btn('guideOk')) { tap(btn('guideOk')); run(5); continue; } // 段 5：第一次进宠物园的引导，演示板演完点 ▶
@@ -96,7 +96,7 @@ RUNS.forEach((R, n) => {
     for (let k = 0; k < 40 && G.mode !== 'camp'; k++) { if (G.mode === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); } else if (G.mode === 'over') { run(80); const b = btn('tocamp'); if (b) tap(b); } run(10); }
     const a = G.mode === 'camp'; if (a) tap(btn('campPlay')); run(10);
     // 0.9.21 起「选哪关玩哪关」（Cc 11-27）：全部打完以后，章页按钮是「再玩」选中的那一关，点了就进关。进去再退回地图、回主菜单
-    const b = G.mode === 'map' && !!btn('play'); if (b) { tap(btn('play')); run(10); }
+    const b = G.mode === 'map' && !!btn('cell19'); if (b) { tap(btn('cell19')); run(40); } // 段 5：点第 20 格，飞成关牌（下面点 ▶ 进关）
     const inLv = G.mode === 'start' || G.mode === 'play' || G.mode === 'intro';
     for (let k = 0; k < 10 && G.mode !== 'map'; k++) { if (G.mode === 'start') { const sg = btn('startGo'); if (sg) tap(sg); } else if (btn('map')) tap(btn('map')); else if (btn('tomap')) tap(btn('tomap')); run(10); }
     const c = G.mode === 'map'; if (btn('home')) tap(btn('home')); run(10);

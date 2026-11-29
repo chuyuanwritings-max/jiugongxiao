@@ -47,7 +47,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('✓ ' + m); } else { fail++
     if (s.mode === 'intro') { if (!seen.intro.includes(s.idx)) seen.intro.push(s.idx); await page.waitForTimeout(150); if (!(await clickBtn('introOk'))) await clickAt(195, 600); await page.waitForTimeout(150); continue; }
     if (s.mode === 'start') { seen.start++; await page.waitForTimeout(200); if (!(await clickBtn('startGo'))) await clickAt(195, 600); await page.waitForTimeout(150); continue; }
     if (s.mode === 'home') { await clickBtn('homePlay'); await page.waitForTimeout(200); continue; }
-    if (s.mode === 'map') { await clickBtn('play'); await page.waitForTimeout(200); continue; }
+    if (s.mode === 'map') { await clickBtn(await page.evaluate(() => 'cell' + Math.min(window.__game.save.petStage, window.__game.PLV.length - 1))); await page.waitForTimeout(700); continue; } // 段 5：点正在打的那一格（飞成关牌）
     if (s.btns && s.btns.includes('evoTap')) { await clickBtn('evoTap'); await page.waitForTimeout(150); continue; } // 0.9.20 进化动画
     if (s.mode === 'camp') {
       // 像真人：先把丹喂给出战的那只（够就点「升级」），能进化就进化，然后「出发」

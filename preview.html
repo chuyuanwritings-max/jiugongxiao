@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = '5d620d7d8940';</script>
+<script>window.__BUILD = '2277c8f9df40';</script>
 <script>
 // 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
 window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
@@ -2316,11 +2316,6 @@ const REF1 = { W: 390, top: 34, bottom: 844 };
 const OLD = {
   'home.main': { name: '继续大按钮', screen: 'home', x: 45, y: 664, w: 300, h: 60, ax: 'c', ay: 'b' },
   'home.bar': { name: '底栏图标（设置）', screen: 'home', x: 16, y: 752, w: 358, h: 56, ax: 's', ay: 'b' },
-  'map.gridOld': { name: '九个关卡格', screen: 'map', x: 16, y: 104, w: 358, h: 340, ax: 's', ay: 't' },
-  'map.bossOld': { name: '头目卡 / 关卡预览卡', screen: 'map', x: 16, y: 530, w: 358, h: 120, ax: 's', ay: 'b' },
-  'map.train': { name: '先练谁', screen: 'map', x: 16, y: 660, w: 358, h: 40, ax: 's', ay: 'b' },
-  'map.play': { name: '继续大按钮', screen: 'map', x: 16, y: 710, w: 358, h: 58, ax: 's', ay: 'b' },
-  'map.bar': { name: '底栏', screen: 'map', x: 16, y: 780, w: 358, h: 56, ax: 's', ay: 'b' },
 };
 Object.keys(OLD).forEach((id) => { OLD[id].v1 = true; });
 let M1 = { W: 390, top: 34, bottom: 844 };
@@ -4218,16 +4213,6 @@ function levelMons(st) {
   return out;
 }
 const lvWant = (i) => (i < 4 ? 1 : i < 8 ? 2 : i < 12 ? 3 : i < 16 ? 4 : i < 22 ? 5 : i < 26 ? 6 : 7); // 打到第 i 关，宠物几级最顺（和测量脚本一个估法）
-// 「先练谁」：一次只提一只。① 前面最近的专属关点名的那只、等级还不够；② 否则这一章剩下的关里「带它顺」最多、你又没在带的那只
-function petToTrain(ch, cur) {
-  const lo = ch * 10, hi = Math.min(PLV.length, lo + 10);
-  // 段 3（R-057）：不再点名，原来「① 前面最近的专属关点名的那只」那一条跟着拿掉
-  const cnt = {};
-  for (let i = Math.max(lo, cur); i < hi; i++) { const own = ownedOf(PLV[i].best); if (own) cnt[own] = (cnt[own] || 0) + 1; }
-  const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
-  if (top && top !== save.activePet && cnt[top] >= 2) return { id: top, n: cnt[top] };
-  return null;
-}
 // 底栏：一排图标 + 小字（学经典数独首页那一排），代替并排的彩色大按钮
 function iconBar(items, y, r) { // r：布局表里的框（游戏修改器拖过就跟着走）
   const x0 = r ? r.x : 16, w = (r ? r.w : W - 32) / items.length;
@@ -4247,186 +4232,85 @@ const ICON = {
   classic: (cx, cy) => { for (let n = 0; n < 9; n++) { ctx.fillStyle = n === 4 ? TH.brass : COL.dim; ctx.fillRect(cx - 11 + (n % 3) * 8, cy - 11 + Math.floor(n / 3) * 8, 6, 6); } },
   settings: (cx, cy) => gearIcon(cx, cy, 9, clock * 0.4, COL.dim),
 };
-let chapView = null, chapSel = null; // 正在看哪一章、选中了哪一关（离开章页就清掉）
+// ---------- 段 5 第 9 步：章页（细设计三-5，R-080、R-081、R-084、R-085；R-005 换验法）----------
+// 左上角胶囊那一行：回主菜单、设置并排。内容顶居中：五行轮（占位，金土木火水五个小块；打到的那一章大一号亮着，打过的亮，没到的灰；点亮着的块换到那一章，正式的段 6 做）。
+// 九个关卡格上下拉满（一格最高是宽的 1.15 倍，多出来的上下平分）；头目格一整行；贴底一条宠物园入口（画自己有的宠物，丹够升级时亮边一明一暗、宠物头上浮一颗丹）。
+// 点能打的格子：它自己飞到中间变成关牌（和预告条同一套），点牌外面飞回这一格。大 ▶、预览卡、先练谁、头目格上的爪子和星、顶上 10 个进度点、翻章的小箭头都拿掉。
+// 格子上：打过的 = 关号 + 最好那次亮过的丹槽（难关叠 2、头目叠 3）+ 今天重打还给丹的小丹；正在打的 = 关号 + 这一关任务的那样东西、抬高 4、亮边一明一暗；还没到的 = 关号、整格变灰、点了没反应（测试员模式下不灰、能点）。
+// 没打过的关不画丹槽，所以难关在打之前和普通关长得一样（R-017，Cc 11-30 定 A）
+let chapView = null, chapSel = null; // 正在看哪一章（离开章页就清掉）；chapSel 段 5 起不用了（留着给老代码清）
+let chapSlide = null; // 换章：九格整片横着滑走、新的滑进来 { from, to, t }
+let mapSeen = null, mapAnim = null; // 进章页时刚过了新的一关：那一格的丹槽一个个亮、下一格从灰变亮抬起来（只演一次）{ cell, next, t }
+const WHEEL = [0, 1, 2, 3, 4]; // 五行轮：第 n 块 = 第 n 章（金、土、木、火、水，跟每章的染色走）
 function chapterCell(i, x, y, w, h, ctxInfo) {
-  const st = PLV[i], { cur, done, locked, ch } = ctxInfo;
-  const passed = i < save.petStage, isCur = i === cur && !done, isSel = i === chapSel;
-  if (isCur) y -= 4; // 当前这关抬高一截
-  if (locked) {
-    ctx.fillStyle = TH.card; rr(x, y, w, h, TH.rCell); ctx.fill();
-    text('?', x + w / 2, y + h / 2, 20, TH.faint);
-  } else if (passed) {
-    // 过了的格子换成这一章那张画的一块（9 格拼一整张），只留关号和 ✓
-    ctx.save(); rr(x, y, w, h, TH.rCell); ctx.clip();
-    const pc = ch % paintCanvas.length, q = art.SIZE / 3, n = i % 10, sh = Math.min(q, (q * h) / w);
-    ctx.imageSmoothingEnabled = paintSmooth[pc];
-    ctx.drawImage(paintCanvas[pc], (n % 3) * q, Math.floor(n / 3) * q + (q - sh) / 2, q, sh, x, y, w, h);
-    ctx.imageSmoothingEnabled = true;
-    ctx.fillStyle = PAL.a(PAL.BASE.line, 0.35); ctx.fillRect(x, y, w, h);
-    ctx.restore();
-    text(String(i + 1), x + 10, y + 14, 16, COL.text, 'left');
-    // 段 2：✓ 换成这关最好亮过几个丹槽；今天重打还能拿丹，右上角亮一颗小丹
-    const bst = (save.slots && save.slots[i] && save.slots[i].s) || 0;
-    if (bst) for (let n = 0; n < 3; n++) danSlot(x + w / 2 + (n - 1) * 14, y + h - 12, 5, 1, n < bst);
-    // 段 4：不画勾（Cc 11-29 定：勾叉都不要）
-    if (EC.replayOpen(save, i, today(), PLV[i])) danOrb(x + w - 12, y + 13, 6 + Math.sin(clock * 3 + i) * 0.6);
-  } else {
-    const future = i > cur;
-    ctx.save(); if (future) ctx.globalAlpha = 0.7;
-    ctx.fillStyle = isCur ? TH.cardOn : TH.card; rr(x, y, w, h, TH.rCell); ctx.fill();
-    if (isCur) { ctx.strokeStyle = PAL.a(PAL.TONES.jin.base, (0.6 + Math.sin(clock * 4) * 0.35)); ctx.lineWidth = 2; rr(x + 1, y + 1, w - 2, h - 2, TH.rCell); ctx.stroke(); }
-    text(String(i + 1), x + 10, y + 14, 16, COL.text, 'left');
-    // 难关：两只角；超难：紫角 + 小骷髅
-    if (st.hard) {
-      ctx.fillStyle = st.hard > 1 ? PAL.foe.lit : PAL.foe.base; // 段 4：难关的角是墨怪一家的紫粉（红只当火用）
-      for (const sx of [-1, 1]) { const hx = x + w - 18 + sx * 6; ctx.beginPath(); ctx.moveTo(hx - 3, y + 16); ctx.lineTo(hx + sx * 4, y + 5); ctx.lineTo(hx + 3, y + 16); ctx.fill(); }
-      if (st.hard > 1) { // 超难：一道紫色小闪电（0.9.4 检验报告 C12：骷髅碰审核红线的边，换掉）
-        const bx = x + w - 18, by = y + 14; ctx.fillStyle = PAL.TONES.jin.base;
-        ctx.beginPath(); ctx.moveTo(bx + 2, by - 7); ctx.lineTo(bx - 4, by + 1); ctx.lineTo(bx, by + 1); ctx.lineTo(bx - 2, by + 8); ctx.lineTo(bx + 5, by - 1); ctx.lineTo(bx + 1, by - 1); ctx.closePath(); ctx.fill();
-      }
-    }
-    // 目标：最多两种
-    const keys = Object.keys(st.goal).slice(0, 2), gw = w / keys.length;
-    keys.forEach((key, k) => {
-      const cx = x + gw * k + gw / 2, cy = y + h * 0.48;
-      if (key === 'score') { text(st.goal.score + ' 分', cx, cy, 13, COL.text); return; }
-      miniCounter('cc' + i + key, cx - 22, cy - 10, 20, key, key === 'all' ? 0 : st.goal[key]); // 段 4：「×N」换成计数器（Cc 11-29：数字只出现在计数器上）
-    });
-    // 出场墨怪的小脸（没见过的画剪影）
-    const mons = levelMons(st);
-    mons.slice(0, 3).forEach((m, k) => {
-      const mx = x + 14 + k * 18, my = y + h - 14;
-      if (!save.introSeen[MON_INTRO[m.t]] && m.t !== 'ink') { ctx.fillStyle = PAL.BASE.line; ctx.beginPath(); ctx.arc(mx, my, 7, 0, Math.PI * 2); ctx.fill(); text('?', mx, my, 11, TH.faint); }
-      else drawMon(m, -1, mx, my, 7);
-    });
-    if (mons.length > 3) text('+' + (mons.length - 3), x + 14 + 3 * 18, y + h - 14, 11, COL.dim);
-    // 宠物：建议的小头像（段 3：专属关的大头像跟着「点名」拿掉）
-    if (st.best && ownedOf(st.best)) petIcon(ownedOf(st.best), x + w - 14, y + h - 14, 18, 0, 0);
-    ctx.restore();
+  const st = PLV[i], { cur, done } = ctxInfo, u = LY.u();
+  const passed = i < save.petStage, isCur = i === cur && !done, open = passed || isCur || save.tester, boss = i % 10 === 9;
+  const ma = mapAnim && mapAnim.next === i ? Math.min(1, (clock - mapAnim.t - 0.27) / (TIMING.cellUnlock / 1000)) : 1; // 刚解锁的下一格：从灰变亮、抬起来
+  if (isCur) y -= 4 * Math.max(0, ma); // 正在打的这一关抬高一截
+  const press = downBtn === 'cell' + i, cx = x + w / 2, cy = y + h / 2;
+  ctx.save(); if (press) { ctx.translate(cx, cy); ctx.scale(0.96, 0.96); ctx.translate(-cx, -cy); }
+  if (!open) ctx.globalAlpha *= 0.55; // 还没到：整格变灰
+  else if (isCur && ma < 1) ctx.globalAlpha *= 0.42 + 0.58 * Math.max(0, ma);
+  ctx.fillStyle = isCur ? TH.cardOn : TH.card; rr(x, y, w, h, TH.rCell); ctx.fill();
+  if (passed) { ctx.strokeStyle = PAL.a(PAL.brass.base, 0.45); ctx.lineWidth = 1.5; rr(x + 0.75, y + 0.75, w - 1.5, h - 1.5, TH.rCell); ctx.stroke(); }
+  if (isCur) { ctx.strokeStyle = PAL.a(PAL.brass.lit, 0.35 + breathe() * 0.6); ctx.lineWidth = 2.5; rr(x + 1, y + 1, w - 2, h - 2, TH.rCell); ctx.stroke(); } // 可以点：黄铜亮边一明一暗
+  text(String(i + 1), x + 10 * u, y + 14 * u, 16, open ? COL.text : TH.faint, 'left');
+  const inner = { x: x + w * 0.5, y: y + h * (boss ? 0.5 : 0.46) };
+  if (boss) { // 头目格：头目的大脸（没打到这一章时是黑影）
+    const reached = Math.floor(cur / 10) >= Math.floor(i / 10) || done || save.tester, r = Math.min(h * 0.34, 30 * u);
+    if (reached) bossFace(st.bossKind || 'spit', x + w * 0.5, y + h * 0.5 + r * 0.1, r); else monSil(x + w * 0.5, y + h * 0.5 + r * 0.1, r);
+  } else if (isCur) { // 正在打的：这一关任务的那样东西（一张墨怪脸 / 一块方块）
+    const info = LVI.levelInfo(st), r = Math.min(w, h) * 0.2;
+    if (info.task.key === 'lines') D.tile(ctx, 'b' + (PAL.chapter(Math.floor(i / 10)).elem || 0), inner.x - r, inner.y - r, r * 2, 'lit'); else monFace('ink', inner.x, inner.y, r);
   }
-  if (isSel && !isCur) { ctx.strokeStyle = TH.hot; ctx.lineWidth = 2; rr(x - 2, y - 2, w + 4, h + 4, TH.rCell + 2); ctx.stroke(); }
-  // 点一下看这关的预览（下面的头目卡换成这关的卡）；再点一下收起
-  if (!locked) buttons.push({ id: 'cell' + i, x, y, w, h, fn: () => { if (i < save.petStage || i === cur || save.tester) openCard(i, { x, y, w, h }, 'map'); else { chapSel = chapSel === i ? (i === cur ? cur : Math.floor(i / 10) * 10 + 9) : i; P.sound('tap', 0.4); } } }); // 段 5 第 7 步：点能打的格子，它自己飞到中间变成关牌
-}
-// 关卡预览卡（点了上面某一格时，顶替头目卡的位置）：这关要干什么、有什么墨怪、带谁、打没打过。只看，不能从这里开打
-function drawLevelPreview(i, x, y, w, h) {
-  const st = PLV[i], passed = i < save.petStage, isCur = i === Math.min(save.petStage, PLV.length - 1) && save.petStage < PLV.length;
-  panel(x, y, w, h, true);
-  text('第 ' + (i + 1) + ' 关', x + 16, y + 22, 20, COL.text, 'left');
-  const tag = passed ? '✓ 打过了' : isCur ? '下一关' : '还没到';
-  text(tag, x + 16, y + 46, 13, passed ? TH.hot : isCur ? TH.brass : TH.faint, 'left');
-  if (st.hard) text(st.hard > 1 ? '超难' : '难关', x + 16, y + 66, 13, st.hard > 1 ? PAL.TONES.jin.base : PAL.TONES.tu.lit, 'left');
-  // 目标
-  let gx = x + 108;
-  Object.keys(st.goal).forEach((key) => {
-    if (key === 'score') { text(st.goal.score + ' 分', gx + 20, y + 24, 16, COL.text); gx += 64; return; }
-    miniCounter('pv' + key, gx, y + 12, 24, key, key === 'all' ? 0 : st.goal[key]); gx += 72; // 段 4：计数器
-  });
-  // 墨怪：见过的写名字，没见过的画剪影
-  const mons = levelMons(st);
-  mons.slice(0, 3).forEach((m, k) => {
-    const mx = x + 118 + k * 64, my = y + h - 26, seen = save.introSeen[MON_INTRO[m.t]] || m.t === 'ink';
-    if (seen) drawMon(m, -1, mx, my, 11); else { ctx.fillStyle = PAL.BASE.line; ctx.beginPath(); ctx.arc(mx, my, 11, 0, Math.PI * 2); ctx.fill(); text('?', mx, my, 13, TH.faint); }
-    text(seen ? PG.MON[m.t].name : '？', mx + 16, my, 11, COL.dim, 'left', 'normal');
-  });
-  // 带谁
-  const pid = ownedOf(st.best);
-  if (pid) { petIcon(pid, x + w - 34, y + h / 2 - 8, 32, 0, 0); text('最顺', x + w - 34, y + h / 2 + 24, 11, COL.dim, 'center', 'normal'); }
-  buttons.push({ id: 'preview', x, y, w, h, fn: () => { if (i < save.petStage || i === Math.min(save.petStage, PLV.length - 1) || save.tester) newPetLevel(i); else chapSel = Math.floor(i / 10) * 10 + 9; } }); // 0.9.21 点预告卡就进这一关（Cc：「直接就点那个“下一关预告”……成为“下一关”」）
+  if (passed) { // 最好那次亮过的丹槽（下面一排 3 个，难关叠 2、头目叠 3）
+    const bst = (save.slots && save.slots[i] && save.slots[i].s) || 0, per = slotPer(st), sr = Math.min(7 * u, w * 0.06), sg = sr * 2.6, sy = y + h - sr - 8 * u;
+    D.rec('cellDan', x, sy - sr, w, sr * 2, { i, per, best: bst, fly: true });
+    for (let n = 0; n < 3; n++) { const lit = n < bst && (!mapAnim || mapAnim.cell !== i || clock - mapAnim.t > n * TIMING.danGap / 1000); danSlot(x + w / 2 + (n - 1) * sg, sy, sr, per, lit); }
+    if (EC.replayOpen(save, i, today(), st)) danOrb(x + w - 12 * u, y + 13 * u, 6 * u * (0.9 + breathe() * 0.15)); // 今天重打还给丹：右上角一颗小丹慢慢亮
+  }
+  ctx.restore();
+  D.rec('cell', x, y, w, h, { i, open: open ? 1 : 0, fly: true });
+  if (open) buttons.push({ id: 'cell' + i, x, y, w, h, fn: () => openCard(i, { x, y, w, h }, 'map') }); // 点哪格开哪关的关牌（R-005）
 }
 function drawChapter() {
-  drawBg();
   const cur = Math.min(save.petStage, PLV.length - 1), done = save.petStage >= PLV.length;
   const lastCh = Math.floor((PLV.length - 1) / 10), curCh = done ? lastCh : Math.floor(cur / 10);
   if (chapView === null) chapView = curCh;
-  const ch = chapView, lo = ch * 10, locked = ch > curCh && !save.tester;
-  CH = PAL.chapter(ch); // 段 4：章页跟着翻到的那一章换染色
-  // 默认选中：本章是当前关；别的章选头目（下面显示头目卡）；锁住的章不选
-  if (chapSel === null || (Math.floor(chapSel / 10) !== ch && chapSel >= 0)) chapSel = locked ? -1 : ch === curCh && !done ? cur : lo + 9;
-  const top = uiTop(), info = { cur, done, locked, ch };
-  // 顶栏：返回主菜单、章名（两边翻章）、设置
-  button('home', 8, top, 92, 44, '‹ 主菜单', { fn: () => { mode = 'home'; } });
-  button('settings', W - 56, top, 44, 44, '', { bg: COL.wood, fn: () => { settingsAsk = 0; settingsFrom = 'map'; mode = 'settings'; } });
-  gearIcon(W - 34, top + 22, 9, clock * 0.4, COL.dim);
-  text(CHAPTER_NAMES[ch] || '第 ' + (ch + 1) + ' 章', W / 2, top + 22, 20, COL.brassLight);
-  // 0.9.14 debug：翻章的两个箭头不压在「‹ 主菜单」和齿轮上（390 宽的手机上「‹」有一半叠在「主菜单」上，点「主菜单」右半边会翻到上一章）
-  if (ch > 0) button('chPrev', Math.max(W / 2 - 134, 8 + 92 + 4), top + 4, 30, 36, '‹', { fn: () => { chapView = ch - 1; chapSel = null; } });
-  if (ch < (save.tester ? lastCh : Math.min(lastCh, curCh + 1))) button('chNext', Math.min(W / 2 + 104, W - 56 - 30 - 4), top + 4, 30, 36, '›', { kind: 'link', fn: () => { chapView = ch + 1; chapSel = null; } });
-  // 进度点：9 小 1 大
-  for (let n = 0; n < 10; n++) {
-    const i = lo + n, x = W / 2 - 66 + n * 13 + (n === 9 ? 3 : 0), r = n === 9 ? 5 : 3;
-    ctx.fillStyle = i < save.petStage ? TH.brass : i === cur && !done ? TH.hot : TH.line;
-    ctx.beginPath(); ctx.arc(x, top + 52, r, 0, Math.PI * 2); ctx.fill();
-  }
-  // 段 2：顶上的总星、总分删了（丹细设计附录 A）
-  // 下半屏（拇指区）从下往上排：底栏、开打、先练谁、头目卡
-  const rG = LY.rect('map.gridOld'), rB = LY.rect('map.bossOld'), rT = LY.rect('map.train'), rP = LY.rect('map.play'), rBar = LY.rect('map.bar');
-  const barY = rBar.y, btnY = rP.y;
-  const train = locked ? null : petToTrain(ch, cur);
-  const bossH = rB.h, trainY = rT.y, bossY = rB.y;
-  const gy0 = rG.y, gap = 8, cw = (rG.w - gap * 2) / 3;
-  const chh = Math.max(40, (rG.h - gap * 2) / 3);
+  const ch = chapView, lo = ch * 10, u = LY.u();
+  CH = PAL.chapter(ch); // 段 4：章页跟着翻到的那一章换染色（第 244 条④）
+  drawBg();
+  if (mapSeen === null) mapSeen = save.petStage;
+  if (save.petStage > mapSeen) { mapAnim = { cell: save.petStage - 1, next: save.petStage, t: clock }; mapSeen = save.petStage; }
+  if (mapAnim && clock - mapAnim.t > 1.2) mapAnim = null;
+  sysButton('home', LY.rect('map.home'), 'home', () => { mode = 'home'; });
+  sysButton('settings', LY.rect('map.settings'), 'gear', () => { settingsFrom = 'map'; mode = 'settings'; });
+  // 五行轮（占位）
+  const rW = LY.rect('map.wheel'), bs = rW.h * 0.62, gapW = (rW.w - bs * 5) / 4;
+  WHEEL.forEach((n) => {
+    const reach = n <= lastCh && (n <= curCh || save.tester), on = n === ch, s = on ? rW.h * 0.86 : bs, bx = rW.x + n * (bs + gapW) + bs / 2, by = rW.y + rW.h / 2;
+    D.tile(ctx, 'b' + (PAL.chapter(n).elem || 0), bx - s / 2, by - s / 2, s, reach ? (on ? 'lit' : '') : 'dim');
+    D.rec('brief', bx - s / 2, by - s / 2, s, s, { kind: 'wheel', n, on: on ? 1 : 0, reach: reach ? 1 : 0 });
+    if (reach && !on) buttons.push({ id: 'wheel' + n, x: bx - Math.max(22, s / 2), y: rW.y - 2, w: Math.max(44, s), h: Math.max(44, rW.h + 4), fn: () => { chapSlide = { from: ch, to: n, t: clock }; chapView = n; P.sound('tap', 0.4); } });
+  });
+  // 九个关卡格（换章时整片横着滑）
+  const rG = LY.rect('map.grid'), gap = 8 * u, cw = (rG.w - gap * 2) / 3, chh = Math.min((rG.h - gap * 2) / 3, cw * 1.15), gh = chh * 3 + gap * 2, gy0 = rG.y + (rG.h - gh) / 2;
+  const sa = chapSlide ? Math.min(1, (clock - chapSlide.t) / (TIMING.chapSlide / 1000)) : 1, dir = chapSlide && chapSlide.to > chapSlide.from ? 1 : -1, sx = (1 - (1 - Math.pow(1 - sa, 2))) * dir * rG.w * 0.6;
+  if (sa >= 1) chapSlide = null;
+  const info = { cur, done, ch };
+  ctx.save(); if (sx) { ctx.beginPath(); ctx.rect(rG.x - 4, rG.y - 8, rG.w + 8, rG.h + 16); ctx.clip(); ctx.translate(sx, 0); ctx.globalAlpha *= sa; }
   for (let n = 0; n < 9; n++) { const i = lo + n; if (i < PLV.length) chapterCell(i, rG.x + (n % 3) * (cw + gap), gy0 + Math.floor(n / 3) * (chh + gap), cw, chh, info); }
-  // 头目卡：名字 + 心、它会（红爪）、怕（转着的星，和关里它晕的时候头上那颗一样）
-  const bi = lo + 9, bst = PLV[bi];
-  const previewing = !locked && chapSel >= lo && chapSel < bi && chapSel !== cur;
-  if (previewing) drawLevelPreview(chapSel, rB.x, bossY, rB.w, bossH);
-  else if (bst) {
-    const bk = BOSS_CARD[bst.bossKind || 'spit'], bx = rB.x, bw = rB.w, sel = chapSel === bi;
-    panel(bx, bossY, bw, bossH, sel);
-    const fx = bx + 52, fy = bossY + bossH / 2 + 4;
-    if (locked) { ctx.fillStyle = PAL.BASE.line; ctx.beginPath(); ctx.arc(fx, fy, 30, 0, Math.PI * 2); ctx.fill(); text('？？？', bx + 108, bossY + bossH / 2, 20, TH.faint, 'left'); }
-    else {
-      bossFace(bst.bossKind || 'spit', fx, fy, 30);
-      const tx = bx + 100, l1 = bossY + bossH * 0.26, l2 = bossY + bossH * 0.54, l3 = bossY + bossH * 0.78;
-      text(bk.name, tx, l1, 20, COL.text, 'left');
-      ctx.font = 'bold 20px "PingFang SC", sans-serif';
-      miniCounter('bossCard', tx + (wordsOff() ? 0 : ctx.measureText(bk.name).width + 10), l1 - 11, 22, 'boss', bst.bigHp || 3); // 段 4：头目的心换成计数器
-      ctx.fillStyle = PAL.foe.lit; ctx.beginPath(); ctx.moveTo(tx, l2 + 6); ctx.lineTo(tx + 4, l2 - 6); ctx.lineTo(tx + 6, l2 + 2); ctx.lineTo(tx + 9, l2 - 6); ctx.lineTo(tx + 12, l2 + 6); ctx.fill();
-      text(bk.does, tx + 18, l2, 16, COL.text, 'left', 'normal');
-      starShape(tx + 6, l3, 6, TH.hot);
-      text(bk.fear, tx + 18, l3, 16, TH.hot, 'left', 'normal');
-      const bp = bestOwnedFor(bst); // 段 3：头目卡「带谁最顺」读 bestPetFor（盘上有金属 → 小铜雀，有土堆 → 小穿山甲；自己有的才画）
-      if (bp) { petIcon(bp, bx + bw - 30, bossY + bossH / 2 - 6, 30, 0, 0); text('最顺', bx + bw - 30, bossY + bossH / 2 + 20, 11, COL.dim, 'center', 'normal'); }
-      if (bi < save.petStage) { ctx.save(); ctx.translate(fx, fy); ctx.rotate(-0.25); ctx.strokeStyle = TH.hot; ctx.lineWidth = 3; rr(-34, -14, 68, 28, 6); ctx.stroke(); text('打倒了', 0, 0, 16, TH.hot); ctx.restore(); }
-    }
-    if (!locked) buttons.push({ id: 'cell' + bi, x: bx, y: bossY, w: bw, h: bossH, fn: () => { chapSel = bi; P.sound('tap', 0.4); } });
+  // 头目格：一整行
+  const rB = LY.rect('map.boss'); if (PLV[lo + 9]) chapterCell(lo + 9, rB.x, rB.y, rB.w, rB.h, info);
+  ctx.restore();
+  // 宠物园入口：画自己有的宠物排一排；丹够升级时亮边一明一暗、宠物头上浮一颗丹（还没有宠物时不出）
+  if (save.petOrder.length) {
+    const rP = LY.rect('map.garden'), can = canLevelAny();
+    button('chGarden', rP.x, rP.y, rP.w, rP.h, '', { kind: 'sub', fn: () => openCamp() });
+    if (can) { ctx.strokeStyle = PAL.a(PAL.brass.lit, 0.35 + breathe() * 0.6); ctx.lineWidth = 2.5; rr(rP.x + 1, rP.y + 1, rP.w - 2, rP.h - 2, Math.min(TH.rBtn, rP.h / 2)); ctx.stroke(); }
+    const ids = save.petOrder, ps = Math.min(rP.h * 0.72, (rP.w - 20) / Math.max(1, ids.length)), x0 = rP.x + rP.w / 2 - (ps * (ids.length - 1)) / 2;
+    ids.forEach((id, n) => { const px = x0 + n * ps, py = rP.y + rP.h / 2 + 2; petIcon(id, px, py, ps * 0.92, 0, 0); if (can && (save.dan >= danToLevel(id) || canEvolveNow(id))) danOrb(px + ps * 0.3, py - ps * 0.32 + Math.sin(clock * 3 + n) * 2, 5 * u); });
   }
-  // 先练谁（没话说就不出现）：点它去营地
-  if (train) {
-    const tw = rT.w, th = rT.h, tx0 = rT.x, mid = trainY + th / 2, rec = save.pets[train.id], need = EC.EXP_NEED[rec.lv] || 999;
-    ctx.fillStyle = TH.card; rr(tx0, trainY, tw, th, th / 2); ctx.fill();
-    ctx.strokeStyle = TH.line; ctx.lineWidth = 1; rr(tx0 + 0.5, trainY + 0.5, tw - 1, th - 1, th / 2); ctx.stroke();
-    petIcon(train.id, tx0 + 22, mid, 24, 0, 0);
-    text('先练' + PG.PETS[train.id].name, tx0 + 40, mid, 16, COL.text, 'left');
-    const sx = tx0 + 132;
-    if (train.want) {
-      text(rec.lv + ' 级', sx, mid, 13, COL.dim, 'left', 'normal');
-      ctx.fillStyle = TH.line; rr(sx + 30, mid - 3, 52, 6, 3); ctx.fill();
-      ctx.fillStyle = TH.hot; rr(sx + 30, mid - 3, Math.max(4, 52 * Math.min(1, rec.exp / need)), 6, 3); ctx.fill();
-      text(train.want + ' 级', sx + 88, mid, 13, COL.dim, 'left', 'normal');
-    } else text('后面 ' + train.n + ' 关带它顺', sx, mid, 13, COL.dim, 'left', 'normal');
-    text('去喂 ›', tx0 + tw - 14, mid, 13, COL.dim, 'right', 'normal');
-    buttons.push({ id: 'train', x: tx0, y: trainY, w: tw, h: th, fn: () => openCamp() });
-  }
-  // 底部大按钮永远是「继续 · 第 N 关」（Cc 11-24：「底下的这个选项不应该变……我没法跳关，我当然是打第 14 关了」）。
-  // 不管上面选中哪一格、翻到哪一章，点了都开打当前关；点上面的格子只是看预览。打过的关不从这里重打（学 Royal Match）
-  // 宠物园入口（0.9.16）：开打按钮左边一格，画出带的宠物；有丹可喂就冒红点、发光
-  const gW = save.petOrder.length ? 60 : 0;
-  if (gW) {
-    const gid = save.activePet || save.petOrder[0], can = canLevelAny();
-    button('chGarden', rP.x, btnY, gW - 8, rP.h, '', { kind: 'sub', hot: can, fn: () => openCamp() });
-    petIcon(gid, rP.x + (gW - 8) / 2, btnY + rP.h / 2, Math.min(40, rP.h - 8), 0, can ? Math.max(0, Math.sin(clock * 5)) * 0.15 : 0);
-    if (can) { ctx.fillStyle = COL.hot; ctx.beginPath(); ctx.arc(rP.x + gW - 14, btnY + 6, 7, 0, Math.PI * 2); ctx.fill(); }
-  }
-  // 0.9.21（Cc 11-27：「我选了第 16 关之后，按 play 还是自动往后面玩……怎么能重玩之前玩过的第 16 关呀？」）：选中哪一关就玩哪一关；打过的关、测试员模式下所有关都能玩
-  const canPlay = (i) => i >= 0 && i < PLV.length && (i < save.petStage || i === cur || save.tester);
-  const pick = canPlay(chapSel) ? chapSel : done ? -1 : cur;
-  if (pick < 0) button('play', rP.x + gW, btnY, rP.w - gW, rP.h, '全部过关 · 新关卡在做', { kind: 'sub', size: 16, fn: () => {} });
-  else {
-    button('play', rP.x + gW, btnY, rP.w - gW, rP.h, (pick === cur && !done ? '继续' : '再玩') + ' · 第 ' + (pick + 1) + ' 关', { size: 20, fn: () => newPetLevel(pick) });
-  }
-  // 底栏去掉了（0.9.7，Cc 11-25：「经典拼画有啥用啊？……画册有啥用啊？……营地有啥用啊？……这都删了吧」）。过关后照旧回营地那一页；给宠物升级还能从上面「先练谁」进
 }
 
 // ---------- 新东西的说明卡（一张小动画 + 一两行字 +「继续」） ----------
@@ -6330,6 +6214,7 @@ P.exposeForTest('__game', {
   soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, openCard, closeCard, cardSettle() { if (startCard) startCard.t = clock - 2; }, readRun, writeRun,
   demoWin(i, full) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; g.moves = full ? 1 : Math.min(g.moves, 1); g.over = true; g.won = true; g.reason = 'win'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock; }, // 段 5：截图、测试用，摆一个刚赢的结算
   demoLose(i, pre) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; if (pre) (0, eval)(pre.replace(/G\.g/g, 'window.__game.g')); g.over = true; g.won = false; g.reason = g.rush ? 'time' : 'stuck'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock - 0.4; },
+  get chapView() { return chapView; }, resetMap() { chapView = null; mapSeen = null; mapAnim = null; chapSlide = null; }, get chTint() { return CH.bgTop; },
   campSelect(id) { gardenSel = id; bubbleAt = clock - 1; }, campGuideDemo() { const id = save.petOrder[0]; if (id) guide = { step: 'demo', who: id, t: clock - 2, lv0: save.pets[id].lv }; }, get guide() { return guide; }, get lvScene() { return lvScene; }, get gardenSel() { return gardenSel; }, get garden() { return garden; },
   get safe() { return SAFE; }, W, H, LY, levelInfo: LVI.levelInfo, get startCard() { return startCard; }, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
 });

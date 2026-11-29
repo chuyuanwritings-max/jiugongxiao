@@ -132,7 +132,7 @@ section('画面连着出错', () => {
   Object.defineProperty(G.result, 'won', { get() { throw new Error('测试故意的'); }, configurable: true });
   run(5); ok(!btn('again'), '（前提）结算页画到一半出错，按钮出不来');
   run(90);
-  ok(G.mode === 'map' && !!btn('play'), '半秒以后自动换到地图，按钮点得动（现在在 ' + G.mode + '）');
+  ok(G.mode === 'map' && !!btn('home'), '半秒以后自动换到地图，按钮点得动（现在在 ' + G.mode + '）');
   ok(E.events().some((e) => e[1] === 'X' && e[2] === 'rescue'), '试玩记录里记了一笔「rescue」');
 });
 
@@ -221,12 +221,12 @@ section('点「‹ 地图」', () => {
   g = enter(E, 11);
   const m = G.PG.bestMove(g, 1); dragTo(E, m.i, m.r, m.c); run(20);
   tap(btn('map')); run(10);
-  ok(G.mode === 'map' && !!btn('play') && G.save.playLog[G.save.playLog.length - 1].quit === 1, '打到一半点「‹ 地图」：回地图，记一行中途退出');
+  ok(G.mode === 'map' && !!btn('home') && G.save.playLog[G.save.playLog.length - 1].quit === 1, '打到一半点「‹ 地图」：回地图，记一行中途退出');
   g = enter(E, 11);
   g.hand = [E.G.core.PIECES.sq3, null, null, null]; for (let k = 0; k < 81; k++) if (!g.board[k] && (k % 9 + Math.floor(k / 9)) % 2) { g.board[k] = 1; g.color[k] = 3; } g.team[0].energy = 0;
   g.over = true; g.reason = 'stuck'; run(1);
   tap(btn('map')); run(10);
-  ok(G.mode === 'map' && !!btn('play'), '堵死那一下马上点「‹ 地图」：回地图（' + G.mode + '）');
+  ok(G.mode === 'map' && !!btn('home'), '堵死那一下马上点「‹ 地图」：回地图（' + G.mode + '）');
   ok(noWatchdog(E), '没有出错记账');
 });
 section('换一组', () => {
@@ -354,7 +354,7 @@ section('按钮不出屏、不叠在一起', () => {
       (pairs || []).forEach(([a, c]) => { const A = bs.find((b) => b.id === a), C = bs.find((b) => b.id === c); if (A && C && A.x < C.x + C.w && C.x < A.x + A.w && A.y < C.y + C.h && C.y < A.y + A.h) bad.push(page + ' ' + a + ' 和 ' + c + ' 叠在一起'); });
     };
     G.mode = 'home'; run(5); scan('主菜单', [['snap', 'homePlay']]);
-    G.mode = 'map'; run(5); scan('地图', [['snap', 'play'], ['snap', 'train'], ['play', 'train'], ['settings', 'chNext'], ['home', 'chPrev'], ['cell10', 'home'], ['cell12', 'settings']]);
+    G.mode = 'map'; run(5); scan('地图', [['snap', 'chGarden'], ['home', 'settings'], ['cell10', 'home'], ['cell12', 'settings'], ['cell19', 'chGarden']]); // 段 5：大按钮、先练谁、翻章箭头都拿掉了
     G.openCamp(); run(5); scan('宠物园', [['snap', 'campPlay'], ['campBack', 'gpet_tongque']]);
     E.tap(E.btn('gpet_tongque')); run(5); scan('宠物园气泡', [['feedG', 'campPlay']]);
     G.mode = 'settings'; run(5); scan('设置', [['snap', 'setBack'], ['setCopyLog', 'setBack'], ['setCopyLog', 'setReset']]);
@@ -398,7 +398,7 @@ section('复制试玩记录', () => {
   for (let steps = 0; G.save.petStage < 4 && steps < 4000; steps++) {
     const m = G.mode;
     if (m === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); } else if (m === 'intro') { run(10); tap(btn('introOk')); } else if (m === 'start') { run(10); tap(btn('startGo')); }
-    else if (m === 'map') tap(btn('play')); else if (m === 'camp') tap(btn('campPlay')); else if (m === 'over') { run(80); tap(G.result.won ? btn('tocamp') : btn('again')); run(20); }
+    else if (m === 'map') tap((btn('play') || btn('cell' + Math.min(G.save.petStage, G.PLV.length - 1)))); else if (m === 'camp') tap(btn('campPlay')); else if (m === 'over') { run(80); tap(G.result.won ? btn('tocamp') : btn('again')); run(20); }
     else if (m === 'play') { if (G.g.over) run(20); else if (!playStep(E, 1)) run(30); } else run(5);
   }
   for (let k = 0; k < 20 && G.mode !== 'over'; k++) run(10);
@@ -414,7 +414,7 @@ section('开机出错不黑屏', () => {
   const E = boot({ seed: 56, canvasLimit: 4 }), { G, run, btn, tap, touch } = E;
   run(30);
   ok(G.mode === 'home' && !!btn('homePlay') && E.events().some((e) => e[1] === 'X' && e[2] === 'init'), '开机那一步出错：不黑屏，退到主菜单，记了一笔（现在在 ' + G.mode + '）');
-  tap(btn('homePlay')); run(10); tap(btn('play')); run(60);
+  tap(btn('homePlay')); run(10); tap(btn('cell0')); run(60);
   for (let n = 0; n < 30 && G.mode !== 'play'; n++) { if (G.mode === 'cut') { touch('down', 100, 300); run(1); touch('up', 100, 300); } run(5); }
   ok(G.mode === 'play', '点「开始」「继续」照样进得了第 1 关（过场放不出来就跳过）');
   const t = G.tutorialTarget(); if (t) { dragTo(E, 0, t.r, t.c); run(30); }

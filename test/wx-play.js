@@ -31,7 +31,7 @@ try {
     if (mode === 'intro') { run(10); const b = btn('introOk'); if (b) tap(b); continue; }
     if (mode === 'start') { run(10); const b = btn('startGo'); if (b) tap(b); continue; }
     if (mode === 'home') { const b = btn('homePlay'); if (b) tap(b); continue; }
-    if (mode === 'map') { const b = btn('play'); if (b) tap(b); continue; }
+    if (mode === 'map') { const b = (btn('play') || btn('cell' + Math.min(G.save.petStage, G.PLV.length - 1))); if (b) tap(b); continue; } // 段 5：点正在打的那一格
     if (mode === 'ad') { run(10); continue; }
     if (G.buttons().some((x) => x.id === 'evoTap')) { tap(btn('evoTap')); run(5); continue; } // 0.9.20 进化动画：点一下跳过 / 关掉
     if (mode === 'camp' && !btn('campPlay')) { run(10); continue; }

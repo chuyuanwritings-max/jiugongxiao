@@ -11,9 +11,8 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('✓
   const base = { petTutDone: true, tutorialDone: true, introSeen: { rush: true }, pets: { tongque: { lv: 3, exp: 0 }, baozhu: { lv: 2, exp: 0 } }, petOrder: ['tongque', 'baozhu'], activePet: 'tongque' };
   await page.evaluate((b) => { const G = window.__game; G.setSave(Object.assign({}, b, { petStage: 17, tester: false })); G.mode = 'map'; }, base);
   await page.waitForTimeout(200);
-  await click('chNext'); await page.waitForTimeout(150);
-  ok(await click('cell15'), '第二章能点第 16 关');
-  await click('play'); await page.waitForTimeout(250);
+  ok(await click('cell15'), '第二章能点第 16 关'); await page.waitForTimeout(800); // 段 5：章页停在打到的第二章；点格子飞成关牌，点 ▶ 进关
+  await click('startGo'); await page.waitForTimeout(250);
   ok(await page.evaluate(() => window.__game.petIdx) === 15, '选了第 16 关按开始，进的是第 16 关（不是第 18 关）：' + await page.evaluate(() => window.__game.petIdx + 1));
   // 测试员模式
   await page.evaluate((b) => { const G = window.__game; G.setSave(Object.assign({}, b, { petStage: 3, tester: false })); G.mode = 'settings'; }, base);
@@ -21,9 +20,9 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('✓
   ok(await click('setTester'), '设置里有测试员模式按钮');
   ok(await page.evaluate(() => window.__game.save.tester === true), '点一下打开');
   await page.evaluate(() => { window.__game.mode = 'map'; }); await page.waitForTimeout(150);
-  await click('chNext'); await page.waitForTimeout(150);
-  ok(await click('cell15'), '测试员模式：没打到的第 16 关也能点');
-  await click('play'); await page.waitForTimeout(250);
+  await click('wheel1'); await page.waitForTimeout(300); // 段 5：五行轮换到第二章
+  ok(await click('cell15'), '测试员模式：没打到的第 16 关也能点'); await page.waitForTimeout(800);
+  await click('startGo'); await page.waitForTimeout(250);
   ok(await page.evaluate(() => window.__game.petIdx) === 15, '测试员模式：进得去第 16 关');
   const after = await page.evaluate(() => { const G = window.__game; G.g.over = true; G.g.won = true; G.g.reason = 'win'; G.g.got.lines = 99; G.endGame(); return G.save.petStage; });
   ok(after === 3, '测试员跳着打赢第 16 关，真进度不变（还是第 4 关）：' + after);

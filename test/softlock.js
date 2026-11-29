@@ -195,7 +195,7 @@ section('进化动画', () => {
   tap(btn('evoTap')); run(5); tap(btn('evoTap')); run(10); // 点一下跳到结尾，再点一下关掉
   ok(G.mode === 'camp' && !btn('evoTap') && !!btn('gpet_jinchique') && !!btn('campPlay'), '点两下关掉动画：回到宠物园，金翅雀在园子里，「出发」点得动');
   tap(btn('campPlay')); run(10);
-  ok(G.mode === 'map' && noWatchdog(E), '点「出发」到了地图（' + G.mode + '），没有出错记账');
+  ok(G.mode === 'start' && noWatchdog(E), '点预告条出了下一关的关牌（' + G.mode + '），没有出错记账'); // 段 5：宠物园的大 ▶（去地图）拿掉了，预告条自己是按钮
   // 没人点：动画自己收
   const E2 = boot({ seed: 37, store: { luoshu_save_v1: OLD({ pets: { tongque: { lv: 4, exp: 0 } }, petOrder: ['tongque'], dan: 30 }) } });
   E2.G.openCamp(); E2.run(5); E2.tap(E2.btn('gpet_tongque')); E2.run(5); E2.tap(E2.btn('feedG'));
@@ -459,8 +459,7 @@ section('老存档', () => {
         G.openCamp(); run(20); const first = G.save.petOrder[0]; if (first) { tap(btn('gpet_' + first)); run(10); if (btn('feedG')) tap(btn('feedG')); run(40); }
         for (let n = 0; n < 900 && btn('evoTap') === undefined && G.save.pets[first] === undefined && first; n++) run(1); // 喂到 5 级会当场进化：等动画能点
         for (let n = 0; n < 3 && btn('evoTap'); n++) { tap(btn('evoTap')); run(5); }
-        tap(btn('campPlay')); run(10); if (G.mode !== 'map') throw new Error('宠物园「出发」没回地图');
-        if (G.save.petStage < NL) { tap(btn('play')); run(20); }
+        tap(btn('campPlay')); run(10); if (G.save.petStage < NL && G.mode !== 'start' && G.mode !== 'play' && G.mode !== 'cut') throw new Error('宠物园点预告条没出关牌：' + G.mode); // 段 5：预告条直接开下一关的关牌（有打到一半的就接着打）
       }
       for (let n = 0; n < 40 && G.mode !== 'play' && G.save.petStage < NL; n++) { if (G.mode === 'cut') { touch('down', 100, 300); run(1); touch('up', 100, 300); } else if (G.mode === 'start') tap(btn('startGo')); else if (G.mode === 'intro') tap(btn('introOk')); run(8); }
       if (G.save.petStage < NL) { if (G.mode !== 'play') throw new Error('进不了关：停在 ' + G.mode); for (let n = 0; n < 12 && !G.g.over; n++) playStep(E, 1); if (G.g.moves < 1) throw new Error('进了关放不了块'); const st = G.PLV[G.petIdx]; if (('rock' in st.goal || st.only) && !G.g.team.length) throw new Error('要宠物的关没有宠物'); }

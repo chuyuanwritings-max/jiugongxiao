@@ -25,7 +25,7 @@ const STATES = [
   ['宠物园_5只', SAVE({ pets: P5, petOrder: Object.keys(P5), dan: 3 }), '(G) => { G.openCamp(); }'],
   ['宠物园_气泡丹够', SAVE({ dan: 40 }), '(G) => { G.openCamp(); G.campSelect("tongque"); }'],
   ['宠物园_气泡丹不够', SAVE({ dan: 0 }), '(G) => { G.openCamp(); G.campSelect("tongque"); }'],
-  ['宠物园_能进化', SAVE({ pets: { tongque: { lv: 5, exp: 0 }, baozhu: { lv: 3, exp: 0 } }, dan: 3 }), '(G) => { G.openCamp(); G.campSelect("tongque"); }'],
+  ['宠物园_能进化', SAVE({ pets: { tongque: { lv: 4, exp: 0 }, baozhu: { lv: 3, exp: 0 } }, dan: 40 }), '(G) => { G.openCamp(); G.campSelect("tongque"); }'],
   ['宠物园_引导第1步', SAVE({ petStage: 2, gardenTaught: false, feedTaught: false, pets: { tongque: { lv: 1, exp: 0 } }, petOrder: ['tongque'], dan: 6, slots: slots(2) }), '(G) => { G.openCamp(); }'],
   ['宠物园_演示板开着', SAVE({ petStage: 2, gardenTaught: false, feedTaught: false, pets: { tongque: { lv: 1, exp: 0 } }, petOrder: ['tongque'], dan: 6, slots: slots(2) }), '(G) => { G.openCamp(); G.campGuideDemo && G.campGuideDemo(); }'],
   ['关牌_第3关', SAVE(), card(2)], ['关牌_第7关冲锋', SAVE(), card(6)], ['关牌_第10关头目', SAVE(), card(9)], ['关牌_第12关', SAVE(), card(11)], ['关牌_第14关', SAVE(), card(13)], ['关牌_第19关', SAVE(), card(18)],

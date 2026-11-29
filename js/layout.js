@@ -85,10 +85,6 @@ const OLD = {
   'map.train': { name: '先练谁', screen: 'map', x: 16, y: 660, w: 358, h: 40, ax: 's', ay: 'b' },
   'map.play': { name: '继续大按钮', screen: 'map', x: 16, y: 710, w: 358, h: 58, ax: 's', ay: 'b' },
   'map.bar': { name: '底栏', screen: 'map', x: 16, y: 780, w: 358, h: 56, ax: 's', ay: 'b' },
-  'camp.gourd': { name: '宠物园（上沿）', screen: 'camp', x: 16, y: 88, w: 358, h: 84, ax: 's', ay: 't' },
-  'camp.pets': { name: '宠物园（下沿）', screen: 'camp', x: 16, y: 184, w: 358, h: 500, ax: 's', ay: 't' },
-  'camp.next': { name: '下一关卡', screen: 'camp', x: 16, y: 696, w: 358, h: 56, ax: 's', ay: 'b' },
-  'camp.go': { name: '出发大按钮', screen: 'camp', x: 16, y: 764, w: 358, h: 56, ax: 's', ay: 'b' },
 };
 Object.keys(OLD).forEach((id) => { OLD[id].v1 = true; });
 let M1 = { W: 390, top: 34, bottom: 844 };

@@ -8,7 +8,7 @@ const L5 = require('./seg5_lib.js');
 const { ok, done } = L5.counter();
 const quick = process.argv.includes('--quick');
 // 已经照段 5 重排过的画面（sceneName）。每排完一页加进来；全部排完就是七页
-const DONE = ['play', 'start', 'over'];
+const DONE = ['play', 'start', 'over', 'camp'];
 // T508：画页面的 11 个函数
 const PAGE_FNS = ['drawStageHud', 'drawDanSlots', 'drawRushHud', 'drawStartCard', 'drawPetOver', 'drawCamp', 'drawChapter', 'chapterCell', 'drawHome', 'drawHomeButtons', 'drawSettings'];
 const FN_DONE = { drawStageHud: 'play', drawDanSlots: 'play', drawRushHud: 'play', drawStartCard: 'start', drawPetOver: 'over', drawCamp: 'camp', drawChapter: 'map', chapterCell: 'map', drawHome: 'home', drawHomeButtons: 'home', drawSettings: 'settings' };
@@ -118,16 +118,16 @@ function check(s, tag) {
           // T507：每个能拖的零件挪 (+20, +12)，框里画的东西跟着挪一样多，别的零件不动（只在 390×844 跑）
           if (w === 390) {
             const mv = await page.evaluate(() => {
-              const cut = (d) => { const i = d.findIndex((e) => e.what === 'layer'); return i >= 0 ? d.slice(i) : d; }; // 盖在关里上面的页：只看这一页自己画的
-              const G = window.__game, LY = G.LY, bad = []; G.drawLog.length = 0; G.redraw(); const base = JSON.parse(JSON.stringify(LY.used)), log0 = cut(G.drawLog.slice()), keep = LY.getData();
+              const seg = (d, lay) => { const i = d.findIndex((e) => e.what === 'layer'); return i < 0 ? d : lay ? d.slice(i) : d.slice(0, i); }; // 浮在上面的一层（关牌、结算板、气泡）只看那一层自己画的；底下的零件只看底下画的
+              const G = window.__game, LY = G.LY, bad = []; G.drawLog.length = 0; G.redraw(); const base = JSON.parse(JSON.stringify(LY.used)), log0a = G.drawLog.slice(), keep = LY.getData();
               const mode = G.mode === 'intro' ? 'play' : G.mode;
               const ids = Object.keys(base).filter((id) => { const d = LY.DEFS[id]; return d && (d.screen === mode) && d.frame !== 'sys' && d.frame !== 'page' && !d.dyn && !d.lock && !d.box && !d.ring; });
               const inR = (e, r) => { const cx = e.x + (e.w || 0) / 2, cy = e.y + (e.h || 0) / 2; return cx >= r.x - 1 && cx <= r.x + r.w + 1 && cy >= r.y - 1 && cy <= r.y + r.h + 1; };
               const kids = (id) => Object.keys(base).filter((k) => { let f = LY.DEFS[k] && LY.DEFS[k].frame, n = 0; while (f && n++ < 6) { if (f === id) return true; f = LY.DEFS[f] && LY.DEFS[f].frame; } return false; });
               ids.forEach((id) => {
-                LY.setData(keep); const r0 = base[id], dz = LY.toDesign(id, { x: r0.x + 20, y: r0.y + 12, w: r0.w, h: r0.h }, r0.variant || undefined);
+                LY.setData(keep); G.redraw(); const r0 = base[id], dz = LY.toDesign(id, { x: r0.x + 20, y: r0.y + 12, w: r0.w, h: r0.h }, r0.variant || undefined);
                 LY.setData(Object.assign({}, keep, { [id]: dz })); G.drawLog.length = 0; G.redraw();
-                const now = JSON.parse(JSON.stringify(LY.used)), log1 = cut(G.drawLog.slice()), sub = kids(id).concat([id]);
+                const now = JSON.parse(JSON.stringify(LY.used)), lay = base[id].layer, log0 = seg(log0a, lay), log1 = seg(G.drawLog.slice(), lay), sub = kids(id).concat([id]);
                 Object.keys(base).forEach((k) => { if (!now[k]) return; const want = sub.includes(k) ? 1 : 0; const dx = now[k].x - base[k].x, dy = now[k].y - base[k].y; if (Math.abs(dx - 20 * want) > 0.6 || Math.abs(dy - 12 * want) > 0.6) bad.push(id + ' 挪了，' + k + ' 跟着挪了 ' + dx.toFixed(1) + ',' + dy.toFixed(1)); });
                 const before = log0.filter((e) => ['text', 'counter', 'mon', 'pet', 'dan', 'wave', 'brief'].includes(e.what) && inR(e, r0) && !sub.slice(0, -1).some((k) => base[k] && inR(e, base[k])));
                 before.forEach((e) => { if (!log1.some((f) => f.what === e.what && Math.abs(f.x - e.x - 20) <= 0.6 && Math.abs(f.y - e.y - 12) <= 0.6)) bad.push(id + ' 里的 ' + e.what + (e.s ? '「' + e.s + '」' : '') + ' 没跟着挪'); });

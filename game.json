@@ -1,5 +1,13 @@
 {
   "deviceOrientation": "portrait",
   "showStatusBar": false,
-  "networkTimeout": { "request": 5000 }
+  "networkTimeout": {
+    "request": 5000
+  },
+  "subpackages": [
+    {
+      "name": "audio",
+      "root": "audio/"
+    }
+  ]
 }

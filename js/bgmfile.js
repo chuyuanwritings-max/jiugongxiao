@@ -2,15 +2,15 @@
 // 走和音效同一个 WebAudio context（不用 InnerAudioContext：它的循环会停一下）。文件放在微信分包 audio/ 里，用到才读。
 // 读不到、解不开：has() 照样说「有」，但 play() 记一笔「退回合成」，由 platform.js 的 bgm 对象改放 music.js 的代码曲子，不哑、不报错。
 // 第三到六章没有文件 → has() 是 false，照旧放代码合成的曲子。
-const MANIFEST = { // 照 bgm_manifest.json 抄（循环起止秒数）；bpm、beat0 是 Kira 量的冲锋曲拍子（冲锋关整屏闪跟着它）
+const MANIFEST = { // 照 audio/bgm/bgm_manifest.json 抄（循环起止秒数）；bpm、beat0 是 Kira 用 ffmpeg 解码按起音自相关量的冲锋曲拍子（冲锋关整屏闪跟着它）
   '1_0': { file: 'bgm_c1_t0.mp3', loopStart: 1.0, loopEnd: 49.0019 },
   '1_1': { file: 'bgm_c1_t1.mp3', loopStart: 1.0, loopEnd: 17.3625 },
   '1_2': { file: 'bgm_c1_t2.mp3', loopStart: 1.0, loopEnd: 21.0 },
-  '1_3': { file: 'bgm_c1_t3.mp3', loopStart: 1.0, loopEnd: 18.1428, bpm: 140, beat0: 1.0 },
+  '1_3': { file: 'bgm_c1_t3.mp3', loopStart: 1.0, loopEnd: 18.1428, bpm: 112, beat0: 1.18 }, // 一圈 32 拍
   '2_0': { file: 'bgm_c2_t0.mp3', loopStart: 1.0, loopEnd: 60.259 },
   '2_1': { file: 'bgm_c2_t1.mp3', loopStart: 1.0, loopEnd: 22.8189 },
   '2_2': { file: 'bgm_c2_t2.mp3', loopStart: 1.0, loopEnd: 21.0066 },
-  '2_3': { file: 'bgm_c2_t3.mp3', loopStart: 1.0, loopEnd: 24.562, bpm: 122, beat0: 1.0 },
+  '2_3': { file: 'bgm_c2_t3.mp3', loopStart: 1.0, loopEnd: 24.562, bpm: 112, beat0: 1.17 }, // 一圈 44 拍
 };
 const DIR = 'audio/bgm/';
 const VOL = 0.30, FADE = 1.0; // 下城风格鼓多、很满：起始音量比代码曲子（0.45）低；换曲 1 秒淡出、1 秒淡入
@@ -48,10 +48,10 @@ function load(key, cb) {
 const preload = (ch, tier) => { if (has(ch, tier)) load(ch + '_' + tier); };
 // 放第 ch 章第 tier 档。返回 true = 文件这一路接手了（读好了就放，没读好就等读好再淡入）；false = 这首读不到，调用的人退回合成
 function play(ch, tier, onFail) {
-  const key = ch + '_' + tier; want = key;
-  if (!has(ch, tier) || failed[key] || !ctx) { note(key, 'synth'); return false; }
-  if (cur && cur.key === key) return true; // 同一首在放就不动
-  stop(FADE * 1000);
+  const key = ch + '_' + tier;
+  if (!has(ch, tier) || failed[key] || !ctx) { want = key; note(key, 'synth'); return false; }
+  if (cur && cur.key === key) { want = key; return true; } // 同一首在放就不动
+  stop(FADE * 1000); want = key; // stop 会把 want 清掉，所以放在它后面
   if (buf[key]) { start(key); note(key, 'file'); return true; }
   note(key, 'wait');
   load(key, (ok) => {
@@ -67,8 +67,8 @@ function start(key) {
   src.connect(g); g.connect(out); src.start(0, m.loopStart);
   cur = { key, src, gain: g, t0: t, paused: false };
 }
-function stop(fadeMs) {
-  want = null;
+function stop(fadeMs, keepWant) { // keepWant：换成代码曲子时只停文件这一路，「想放哪一首」还记着
+  if (!keepWant) want = null;
   if (!cur) return;
   const c = cur; cur = null;
   try { const t = ctx.currentTime, f = (fadeMs === undefined ? FADE * 1000 : fadeMs) / 1000; c.gain.gain.cancelScheduledValues(t); c.gain.gain.setValueAtTime(c.gain.gain.value, t); c.gain.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.01, f)); c.src.stop(t + Math.max(0.02, f + 0.05)); } catch (e) { /* */ }

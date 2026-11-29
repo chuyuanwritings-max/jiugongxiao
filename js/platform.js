@@ -222,13 +222,42 @@ function warmSounds(list) {
 // 背景音乐（js/music.js）：放第几章、紧张程度；打完头目收尾；过场声
 const music = require('./music.js');
 function musicReady() { const a = audioCtx(); return !!a && music.init(a, a.destination); }
+// 段 4：前两章的背景乐换成 8 首文件（js/bgmfile.js，文件在微信分包 audio/ 里）；第 3–6 章、文件读不到解不开时退回 music.js 的代码曲子。
+// 这一段只动这个对象（上传那部分不碰）：文件那一路的读法、静音、切后台都挂在对象自己身上
 const bgm = {
-  play: (c, tens) => { try { if (musicReady()) music.play(c, tens); } catch (e) { /* 放不出来就安静 */ } },
-  stop: () => { try { music.stop(); } catch (e) { /* */ } },
-  outro: (c) => { try { if (musicReady()) music.outro(c); } catch (e) { /* */ } },
+  file: require('./bgmfile.js'),
+  log: [], // 最近 40 条 { key, src: 'file' | 'synth' }（测试用）
+  _note(key, src) { bgm.log.push({ key, src }); if (bgm.log.length > 40) bgm.log.shift(); },
+  _sub: false,
+  // 读一个音频文件 → ArrayBuffer（微信：先载分包 audio，再用 getFileSystemManager；网页：fetch；读不到给 null）
+  _read(path, cb) {
+    try {
+      if (isWx && wx.getFileSystemManager) {
+        const go = () => wx.getFileSystemManager().readFile({ filePath: path, success: (r) => cb(r && r.data ? r.data : null), fail: () => cb(null) });
+        if (wx.loadSubpackage && !bgm._sub) wx.loadSubpackage({ name: 'audio', success: () => { bgm._sub = true; go(); }, fail: () => cb(null) }); else go();
+      } else if (typeof fetch !== 'undefined') fetch(path).then((r) => (r.ok ? r.arrayBuffer() : null)).then((ab) => cb(ab), () => cb(null));
+      else cb(null);
+    } catch (e) { cb(null); }
+  },
+  _fileReady() { const a = audioCtx(); return !!a && bgm.file.init(a, a.destination, bgm._read); },
+  play: (c, tens) => {
+    try {
+      const key = c + '_' + tens;
+      if (bgm.file.has(c, tens) && bgm._fileReady() && bgm.file.play(c, tens, () => { bgm._note(key, 'synth'); if (musicReady()) music.play(c, tens); })) { music.stop(); bgm._note(key, 'file'); return; }
+      bgm.file.stop(undefined, true); bgm._note(key, 'synth');
+      if (musicReady()) music.play(c, tens);
+    } catch (e) { /* 放不出来就安静 */ }
+  },
+  preload: (c, tens) => { try { if (bgm._fileReady()) bgm.file.preload(c, tens); } catch (e) { /* */ } }, // 进第一章前先读好第一首
+  wanted: () => bgm.file.wanted(),
+  stop: () => { try { music.stop(); bgm.file.stop(); } catch (e) { /* */ } },
+  pause: () => { try { bgm.file.pause(); } catch (e) { /* */ } },
+  resume: () => { try { bgm.file.resume(); } catch (e) { /* */ } },
+  setMuted: (v) => { try { bgm.file.setMuted(v); } catch (e) { /* */ } },
+  outro: (c) => { try { bgm.file.stop(); if (musicReady()) music.outro(c); } catch (e) { /* */ } },
   sting: (k) => { try { return musicReady() ? music.sting(k) : 0; } catch (e) { return 0; } },
-  playing: () => music.playing(),
-  beat: () => { try { return music.beat(); } catch (e) { return null; } },
+  playing: () => bgm.file.playing() || music.playing(),
+  beat: () => { try { const b = bgm.file.beat(); return b !== null ? b : music.beat(); } catch (e) { return null; } }, // 冲锋关整屏闪：文件曲子照 manifest 的拍子，代码曲子照它自己
 };
 
 // 存档：微信用 wx.setStorageSync，浏览器用 localStorage

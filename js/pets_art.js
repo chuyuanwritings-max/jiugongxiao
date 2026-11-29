@@ -33,6 +33,7 @@ let mk = null, DPR = 1, loadImage = null;
 const imgs = {}, cache = {};
 function init(o) {
   mk = o.makeCanvas || null; DPR = o.dpr || 1; loadImage = o.loadImage || null;
+  if (loadImage) Object.keys(MON_ART).forEach((k) => { const n = MON_ART[k].img; if (n) loadImage('images/' + n, (im) => { MON_ART[k].im = im; }); }); // 墨怪、头目的贴图槽
   if (loadImage) Object.keys(PET_ART).forEach((id) => ['img', 'imgTiny'].forEach((f) => { const n = PET_ART[id][f]; if (n) loadImage('images/' + n, (im) => { imgs[id + f] = im; clear(); }); }));
 }
 function clear() { for (const k in cache) delete cache[k]; }

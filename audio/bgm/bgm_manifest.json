@@ -1,0 +1,95 @@
+{
+ "1_0": {
+  "file": "bgm_c1_t0.mp3",
+  "loopStart": 1,
+  "loopEnd": 49.0019,
+  "from": "c1_t0_1",
+  "source_model": "lyria-3.5",
+  "semitones": -5,
+  "seam_similarity": 0.93,
+  "kb": 293,
+  "style": "下城·铁皮（Cc 11-28 定）"
+ },
+ "1_1": {
+  "file": "bgm_c1_t1.mp3",
+  "loopStart": 1,
+  "loopEnd": 17.3625,
+  "from": "c1_t1_2（=试听9 下城版本2）",
+  "source_model": "lyria-3-clip-preview",
+  "semitones": 2,
+  "seam_similarity": 0.876,
+  "kb": 108,
+  "style": "下城·铁皮（Cc 11-28 定）"
+ },
+ "1_2": {
+  "file": "bgm_c1_t2.mp3",
+  "loopStart": 1,
+  "loopEnd": 21,
+  "from": "c1_t2_3",
+  "source_model": "lyria-3-clip-preview",
+  "semitones": 0,
+  "seam_similarity": 0.767,
+  "kb": 129,
+  "style": "下城·铁皮（Cc 11-28 定）"
+ },
+ "1_3": {
+  "file": "bgm_c1_t3.mp3",
+  "loopStart": 1,
+  "loopEnd": 18.1428,
+  "from": "c1_t3_2",
+  "source_model": "lyria-3-clip-preview",
+  "semitones": 0,
+  "seam_similarity": 0.899,
+  "kb": 113,
+  "style": "下城·铁皮（Cc 11-28 定）",
+  "bpm": 112,
+  "beat0": 1.18
+ },
+ "2_0": {
+  "file": "bgm_c2_t0.mp3",
+  "loopStart": 1,
+  "loopEnd": 60.259,
+  "from": "c2_t0_2",
+  "source_model": "lyria-3.5",
+  "semitones": 0,
+  "seam_similarity": 0.897,
+  "kb": 359,
+  "style": "下城·铁皮（Cc 11-28 定）"
+ },
+ "2_1": {
+  "file": "bgm_c2_t1.mp3",
+  "loopStart": 1,
+  "loopEnd": 22.8189,
+  "from": "c2_t1_1",
+  "source_model": "lyria-3-clip-preview",
+  "semitones": 0,
+  "seam_similarity": 0.724,
+  "kb": 140,
+  "style": "下城·铁皮（Cc 11-28 定）"
+ },
+ "2_2": {
+  "file": "bgm_c2_t2.mp3",
+  "loopStart": 1,
+  "loopEnd": 21.0066,
+  "from": "c2_t2_2",
+  "source_model": "lyria-3-clip-preview",
+  "semitones": -5,
+  "seam_similarity": 0.683,
+  "kb": 129,
+  "style": "下城·铁皮（Cc 11-28 定）"
+ },
+ "2_3": {
+  "file": "bgm_c2_t3.mp3",
+  "loopStart": 1,
+  "loopEnd": 24.562,
+  "from": "c2_t3_3",
+  "source_model": "lyria-3-clip-preview",
+  "semitones": 0,
+  "seam_similarity": 0.588,
+  "kb": 150,
+  "style": "下城·铁皮（Cc 11-28 定）",
+  "bpm": 112,
+  "beat0": 1.17
+ },
+ "_note": "段 4 抄进游戏（2026-11-29）。bpm、beat0 是 Kira 用 ffmpeg 解码后按起音自相关量的：两首冲锋曲都是每分钟 112 拍，第一章一圈 32 拍、第二章一圈 44 拍，第一拍在循环起点后约 0.18 秒（细设计猜的 140 拍 / 40 拍一圈也凑得上整数，但起音的自相关最强在 112）。冲锋关整屏闪跟它走"
+}

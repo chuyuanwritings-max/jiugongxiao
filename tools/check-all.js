@@ -19,6 +19,8 @@ const TESTS = [
   // 段 2 丹（丹细设计第四节）
   ['rules_dan', 'node'], ['rules_dan_save', 'node'], ['econ_ledger', 'node', ['40']], ['a3_measure', 'node', ['40', '--wide']],
   // 开画面的（Playwright，测的是 preview.html）
+  // 段 4 画面地基（段 4 细设计第四节 T401–T421）
+  ['colorscan', 'tool'],
   ['wx-play', 'pw'], ['newplayer', 'pw'], ['revive', 'pw'], ['chapter_pick', 'pw'], ['gnaw_cancel', 'pw'], ['rush_sound', 'pw'], ['rush_speed', 'pw'], ['logpages_real', 'pw'], ['logimg', 'node'], ['wx-smoke', 'pw'], ['wx-copy', 'node'], ['wx-full', 'node'], ['softlock', 'node'],
 ];
 const only = process.argv.filter((a) => !a.startsWith('--')).slice(2);
@@ -31,7 +33,7 @@ if (!process.argv.includes('--no-baseline')) {
 if (!only.length) { try { execFileSync('node', [path.join(__dirname, 'shots.js'), 'check'], { cwd: root, stdio: 'pipe', timeout: 600000 }); res.push(['三尺寸截图不报错', true, 'test/baseline/shots/check/']); } catch (e) { res.push(['三尺寸截图不报错', false, String(e.stdout || '').trim().split('\n').filter((l) => l.includes('✗')).join(' / ').slice(0, 200)]); } }
 for (const [name, , args] of TESTS) {
   if (only.length && !only.includes(name)) continue;
-  const f = path.join(root, 'test', name + '.js'); if (!fs.existsSync(f)) { res.push([name, false, '测试文件不见了']); continue; }
+  const f = path.join(root, TESTS.find((t) => t[0] === name)[1] === 'tool' ? 'tools' : 'test', name + '.js'); if (!fs.existsSync(f)) { res.push([name, false, '测试文件不见了']); continue; }
   const t0 = Date.now();
   try { const out = execFileSync('node', [f].concat(args || []), { cwd: root, stdio: 'pipe', timeout: 600000 }).toString(); res.push([name, true, (out.trim().split('\n').reverse().find((l) => /项通过|✓|通过/.test(l)) || '').slice(0, 60) + '（' + Math.round((Date.now() - t0) / 1000) + ' 秒）']); }
   catch (e) { const out = String(e.stdout || '') + String(e.stderr || ''); res.push([name, false, (out.split('\n').filter((l) => l.includes('✗')).slice(0, 2).join(' / ') || out.trim().split('\n').pop() || '').slice(0, 160)]); }

@@ -1,0 +1,320 @@
+// 宠物 / 墨怪的画法表（段 4 第 10 步，细设计第三节第 13–15 项、附录 A-6）。加一只宠物 = 填一行。
+// 这一段画的全是代码占位：目的只有三个——颜色对、符号对、剪影对。三个样子的剪影不一样（比例变、姿态变、换型，不是加装备）；
+// 同一只的五行主色、招牌部位、眼睛颜色不变。动作全靠整只一起动（跳、压扁、歪头、抖），不拆手脚，所以以后换上 MJ 的图动作原样能用。
+// 贴图槽规矩：透明底 PNG 512×512（小头像 96×96）；脚底踩在 (50%, 88%)，整只画在中间 80%；脸朝左前方，光从左上来。
+// img / imgTiny 写上文件名（放 images/ 里）就自动换上，别的代码不用动。
+const PAL = require('./palette.js');
+const CREAM = PAL.BASE.cream, LINE = PAL.BASE.line, B = PAL.brass;
+
+// body：bird 鸟 / quad 四脚兽 / worm 虫 / cocoon 茧 / wing 蝶 / shell 龟；heads 几头身；box 剪影宽高（格）；sig 招牌部位；mech 黄铜零件；eye 圆 / 锐
+const PET_ART = {
+  tongque: { elem: 0, stage: 1, body: 'bird', heads: 2.5, box: [1, 1], sig: { part: 'crest', n: 1 }, mech: ['chest'], eye: 'round', img: '', imgTiny: '' },
+  jinchique: { elem: 0, stage: 2, body: 'bird', heads: 3.2, box: [1.1, 1.3], sig: { part: 'crest', n: 3 }, mech: ['shoulder'], eye: 'sharp', img: '', imgTiny: '' },
+  dapeng: { elem: 0, stage: 3, body: 'bird', heads: 4, box: [1.6, 1.4], sig: { part: 'crest', n: 5 }, mech: ['chestLight'], eye: 'sharp', wings: 'spread', img: '', imgTiny: '' },
+  baozhu: { elem: 1, stage: 1, body: 'quad', heads: 2.5, box: [1, 0.8], sig: { part: 'scale', n: 3 }, mech: ['claw'], eye: 'round', img: '', imgTiny: '' },
+  baozhuwang: { elem: 1, stage: 2, body: 'quad', heads: 3.2, box: [1.4, 1], sig: { part: 'scale', n: 6 }, mech: ['claw'], eye: 'round', img: '', imgTiny: '' },
+  dilong: { elem: 1, stage: 3, body: 'quad', heads: 4, box: [1.3, 1.5], sig: { part: 'scale', n: 9 }, mech: ['drill', 'horn'], eye: 'sharp', serpent: true, img: '', imgTiny: '' },
+  modou: { elem: 2, stage: 1, body: 'worm', heads: 2.5, box: [1, 0.7], sig: { part: 'antenna', n: 2 }, mech: ['spool'], eye: 'round', img: '', imgTiny: '' },
+  canjian: { elem: 2, stage: 2, body: 'cocoon', heads: 3, box: [0.8, 1.2], sig: { part: 'antenna', n: 2 }, mech: ['buckle'], eye: 'round', img: '', imgTiny: '' },
+  hudie: { elem: 2, stage: 3, body: 'wing', heads: 4, box: [1.5, 1.3], sig: { part: 'antenna', n: 2 }, mech: ['gearVein'], eye: 'round', img: '', imgTiny: '' },
+  huli: { elem: 3, stage: 1, body: 'quad', heads: 2.5, box: [1, 1], sig: { part: 'tail', n: 1 }, mech: ['collar'], eye: 'round', sit: true, img: '', imgTiny: '' },
+  sanweihu: { elem: 3, stage: 2, body: 'quad', heads: 3.4, box: [1.4, 1.1], sig: { part: 'tail', n: 3 }, mech: ['earPlate'], eye: 'sharp', img: '', imgTiny: '' },
+  jiuweihu: { elem: 3, stage: 3, body: 'quad', heads: 4, box: [1.7, 1.5], sig: { part: 'tail', n: 9 }, mech: ['headpiece'], eye: 'sharp', tails: 9, sit: true, img: '', imgTiny: '' },
+  lvgui: { elem: 4, stage: 1, body: 'shell', heads: 2.5, box: [1, 0.8], sig: { part: 'shell', n: 1 }, mech: ['valve'], eye: 'round', img: '', imgTiny: '' },
+  dagui: { elem: 4, stage: 2, body: 'shell', heads: 3.2, box: [1.3, 1.1], sig: { part: 'shell', n: 1 }, mech: ['pipes'], eye: 'round', img: '', imgTiny: '' },
+  xuanwu: { elem: 4, stage: 3, body: 'shell', heads: 4, box: [1.5, 1.4], sig: { part: 'shell', n: 1 }, mech: ['pipes'], eye: 'sharp', snake: true, img: '', imgTiny: '' },
+};
+// 墨怪、头目：同样的表和贴图槽
+const MON_ART = {
+  ink: { img: '' }, moss: { img: '' }, sticky: { img: '' }, boss_spit: { img: '' }, boss_mud: { img: '' },
+};
+
+let mk = null, DPR = 1, loadImage = null;
+const imgs = {}, cache = {};
+function init(o) {
+  mk = o.makeCanvas || null; DPR = o.dpr || 1; loadImage = o.loadImage || null;
+  if (loadImage) Object.keys(PET_ART).forEach((id) => ['img', 'imgTiny'].forEach((f) => { const n = PET_ART[id][f]; if (n) loadImage('images/' + n, (im) => { imgs[id + f] = im; clear(); }); }));
+}
+function clear() { for (const k in cache) delete cache[k]; }
+// 测试用：直接塞一张图进贴图槽
+function setImg(id, im, tiny) { imgs[id + (tiny ? 'imgTiny' : 'img')] = im; clear(); }
+
+// ---------- 画法小工具：单位坐标（整只占 0–1 的方框，脚底在 0.5, 0.88）----------
+let c = null, U = 1; // 当前画布、1 单位 = 几像素
+const lw = () => Math.max(1.1, 2.2 / U * (U < 40 ? 1.5 : 1)) * 1; // 描边粗细（单位）：小图粗一点
+function shape(path, tn, noShade) {
+  if (!noShade) { path(); c.fillStyle = tn.shade; c.fill(); c.save(); path(); c.clip(); c.translate(-0.035, -0.035); path(); c.fillStyle = tn.base; c.fill(); c.restore(); }
+  else { path(); c.fillStyle = tn.base; c.fill(); }
+  path(); c.strokeStyle = tn.edge; c.lineWidth = lw() / U * 1.2; c.lineJoin = 'round'; c.stroke();
+}
+const E = (x, y, rx, ry, rot) => () => { c.beginPath(); c.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2); };
+const Cc = (x, y, r) => E(x, y, r, r);
+const P = (pts) => () => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
+const flat = (path, col) => { path(); c.fillStyle = col; c.fill(); };
+const line = (pts, col, w) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt'; };
+function eye(x, y, kind, tn) {
+  if (kind === 'sharp') { line([[x - 0.04, y - 0.015], [x + 0.035, y + 0.012]], LINE, Math.max(0.03, 2.4 / U)); return; }
+  flat(Cc(x, y, Math.max(0.03, 1.6 / U)), LINE);
+  if (U > 30) flat(Cc(x - 0.01, y - 0.012, 0.011), CREAM);
+}
+const legs = (xs, y0, y1, col, w) => xs.forEach((x) => line([[x, y0], [x, y1]], col, w));
+
+// ---------- 15 个样子 ----------
+const DRAW = {
+  tongque(T, d, tiny) {
+    shape(P([[0.7, 0.6], [0.88, 0.52], [0.82, 0.72]]), T);
+    shape(E(0.53, 0.64, 0.25, 0.22), T);
+    flat(E(0.47, 0.7, 0.13, 0.11), CREAM);
+    if (!tiny) shape(E(0.63, 0.62, 0.12, 0.08, -0.3), T);
+    shape(P([[0.42, 0.26], [0.49, 0.08], [0.53, 0.27]]), T); // 冠：1 根
+    shape(Cc(0.42, 0.4, 0.17), T);
+    flat(E(0.38, 0.44, 0.08, 0.07), CREAM);
+    shape(P([[0.25, 0.43], [0.32, 0.38], [0.33, 0.47]]), B);
+    if (!tiny) shape(() => { c.beginPath(); c.rect(0.4, 0.57, 0.12, 0.09); }, B); // 胸前 1 片黄铜甲
+    if (!tiny) legs([0.47, 0.58], 0.83, 0.88, B.edge, 0.03);
+    eye(0.39, 0.38, d.eye, T);
+  },
+  jinchique(T, d, tiny) {
+    shape(P([[0.6, 0.68], [0.88, 0.86], [0.8, 0.9], [0.55, 0.78]]), T);
+    shape(E(0.52, 0.58, 0.14, 0.26, 0.18), T);
+    flat(E(0.47, 0.62, 0.07, 0.16, 0.18), CREAM);
+    shape(P([[0.5, 0.4], [0.86, 0.56], [0.92, 0.78], [0.62, 0.64]]), T); // 翅膀尖往后掠
+    if (!tiny) shape(E(0.56, 0.44, 0.07, 0.05), B); // 肩甲长进翅膀根
+    [[0.48, 0.18, 0.68, 0.06], [0.5, 0.21, 0.72, 0.13], [0.5, 0.24, 0.7, 0.2]].forEach(([x0, y0, x1, y1]) => shape(P([[x0, y0 - 0.02], [x1, y1], [x0 + 0.02, y0 + 0.03]]), T)); // 冠羽 3 根往后倒
+    shape(Cc(0.43, 0.27, 0.12), T);
+    flat(E(0.4, 0.31, 0.06, 0.05), CREAM);
+    shape(P([[0.26, 0.29], [0.34, 0.23], [0.34, 0.33]]), B);
+    if (!tiny) legs([0.48, 0.56], 0.82, 0.88, B.edge, 0.03);
+    eye(0.4, 0.26, d.eye, T);
+  },
+  dapeng(T, d, tiny) {
+    shape(P([[0.46, 0.42], [0.04, 0.16], [0.08, 0.32], [0.0, 0.36], [0.1, 0.46], [0.04, 0.52], [0.42, 0.58]]), T); // 翅膀完全展开
+    shape(P([[0.54, 0.42], [0.96, 0.16], [0.92, 0.32], [1.0, 0.36], [0.9, 0.46], [0.96, 0.52], [0.58, 0.58]]), T);
+    [[0.42, 0.93], [0.5, 0.97], [0.58, 0.93]].forEach(([x, y]) => shape(P([[0.47, 0.7], [x, y], [0.53, 0.7]]), T)); // 长尾羽
+    shape(E(0.5, 0.56, 0.12, 0.2), T);
+    flat(E(0.48, 0.6, 0.06, 0.13), CREAM);
+    shape(P([[0.38, 0.22], [0.4, 0.08], [0.45, 0.18], [0.5, 0.04], [0.55, 0.18], [0.6, 0.08], [0.6, 0.24]]), T); // 冠羽成一顶冠
+    shape(Cc(0.47, 0.29, 0.1), T);
+    shape(P([[0.31, 0.31], [0.38, 0.26], [0.38, 0.34]]), B);
+    flat(Cc(0.5, 0.5, 0.04), T.lit); if (!tiny) flat(Cc(0.49, 0.49, 0.015), CREAM); // 胸口一点光
+    eye(0.44, 0.28, d.eye, T);
+  },
+  baozhu(T, d, tiny) { // 缩成半个球，背上 3 片大鳞甲，短鼻子，小爪
+    shape(() => { c.beginPath(); c.arc(0.54, 0.84, 0.33, Math.PI, 0); c.closePath(); }, T);
+    [[0.34, 0.66], [0.54, 0.58], [0.74, 0.66]].forEach(([x, y]) => shape(E(x, y, 0.13, 0.11), T));
+    shape(Cc(0.25, 0.73, 0.11), T);
+    shape(P([[0.17, 0.7], [0.07, 0.78], [0.18, 0.8]]), T);
+    if (!tiny) [[0.32, 0.84], [0.66, 0.84]].forEach(([x, y]) => shape(P([[x - 0.04, y], [x + 0.04, y], [x, y + 0.05]]), B)); // 黄铜小爪
+    eye(0.23, 0.7, d.eye, T);
+  },
+  baozhuwang(T, d, tiny) { // 四脚站着，身子拉长，背上一排 6 片鳞，长尾巴，前爪变大
+    shape(P([[0.72, 0.5], [0.97, 0.64], [0.95, 0.74], [0.7, 0.64]]), T);
+    [0.3, 0.4, 0.62, 0.72].forEach((x) => shape(() => { c.beginPath(); c.rect(x - 0.035, 0.6, 0.07, 0.24); }, T));
+    shape(E(0.5, 0.55, 0.32, 0.16), T);
+    for (let i = 0; i < 6; i++) { const x = 0.26 + i * 0.095; shape(E(x, 0.44 + Math.abs(i - 2.5) * 0.012, 0.06, 0.05), T); }
+    shape(P([[0.22, 0.48], [0.05, 0.6], [0.22, 0.64]]), T);
+    if (!tiny) [0.3, 0.4].forEach((x) => shape(P([[x - 0.06, 0.84], [x + 0.05, 0.84], [x - 0.03, 0.9]]), B)); // 前爪变大
+    eye(0.18, 0.54, d.eye, T);
+  },
+  dilong(T, d, tiny) { // 身子立起来成 S 形，全身鳞甲，头上有角，尾巴尖是个钻头
+    const s = () => { c.beginPath(); c.moveTo(0.72, 0.86); c.bezierCurveTo(1.0, 0.66, 0.2, 0.62, 0.42, 0.24); };
+    s(); c.strokeStyle = T.edge; c.lineWidth = 0.21; c.lineCap = 'round'; c.stroke();
+    s(); c.strokeStyle = T.base; c.lineWidth = 0.17; c.stroke();
+    s(); c.strokeStyle = T.shade; c.lineWidth = 0.05; c.save(); c.translate(0.03, 0.02); s(); c.stroke(); c.restore(); c.lineCap = 'butt';
+    if (!tiny) for (let i = 1; i < 8; i++) { const t = i / 8, x = Math.pow(1 - t, 3) * 0.72 + 3 * Math.pow(1 - t, 2) * t * 1.0 + 3 * (1 - t) * t * t * 0.2 + t * t * t * 0.42, y = Math.pow(1 - t, 3) * 0.86 + 3 * Math.pow(1 - t, 2) * t * 0.66 + 3 * (1 - t) * t * t * 0.62 + t * t * t * 0.24; c.beginPath(); c.arc(x, y, 0.045, Math.PI * 1.1, Math.PI * 1.9); c.strokeStyle = T.edge; c.lineWidth = 0.018; c.stroke(); }
+    shape(P([[0.74, 0.84], [0.9, 0.95], [0.8, 0.8]]), B); // 钻头
+    [[0.4, 0.14, 0.34, 0.02], [0.5, 0.14, 0.56, 0.02]].forEach(([x0, y0, x1, y1]) => shape(P([[x0 - 0.03, y0], [x1, y1], [x0 + 0.03, y0 + 0.01]]), B)); // 角
+    shape(E(0.4, 0.2, 0.13, 0.09, -0.2), T);
+    shape(P([[0.29, 0.19], [0.18, 0.24], [0.3, 0.26]]), T);
+    eye(0.37, 0.18, d.eye, T);
+  },
+  modou(T, d, tiny) { // 三节胖身子，两根触角，背上背一个黄铜线轴
+    shape(Cc(0.7, 0.72, 0.13), T); shape(Cc(0.53, 0.68, 0.15), T);
+    if (!tiny) { shape(() => { c.beginPath(); c.rect(0.47, 0.44, 0.14, 0.1); }, B); flat(E(0.47, 0.49, 0.025, 0.07), B.edge); flat(E(0.61, 0.49, 0.025, 0.07), B.edge); } // 黄铜线轴
+    shape(Cc(0.35, 0.65, 0.16), T);
+    flat(E(0.3, 0.69, 0.07, 0.06), CREAM);
+    line([[0.3, 0.52], [0.22, 0.34]], T.edge, 0.025); line([[0.38, 0.5], [0.4, 0.32]], T.edge, 0.025);
+    flat(Cc(0.22, 0.34, 0.03), T.lit); flat(Cc(0.4, 0.32, 0.03), T.lit);
+    eye(0.29, 0.62, d.eye, T);
+  },
+  canjian(T, d, tiny) { // 竖着的椭圆茧，外面缠几道丝、扣着黄铜搭扣，触角和眼睛从上面露出来
+    line([[0.44, 0.24], [0.36, 0.08]], T.edge, 0.025); line([[0.54, 0.24], [0.6, 0.08]], T.edge, 0.025);
+    flat(Cc(0.36, 0.08, 0.028), T.lit); flat(Cc(0.6, 0.08, 0.028), T.lit);
+    shape(Cc(0.49, 0.28, 0.1), T);
+    shape(E(0.5, 0.58, 0.22, 0.31), T);
+    if (!tiny) [0.46, 0.58, 0.7].forEach((y) => { c.beginPath(); c.ellipse(0.5, y, 0.22, 0.05, 0.15, 0, Math.PI); c.strokeStyle = T.lit; c.lineWidth = 0.02; c.stroke(); });
+    shape(() => { c.beginPath(); c.rect(0.44, 0.6, 0.12, 0.08); }, B);
+    eye(0.45, 0.28, d.eye, T); eye(0.53, 0.28, d.eye, T);
+  },
+  hudie(T, d, tiny) { // 四片大翅膀（翅脉是齿轮纹），身子细，长触角
+    shape(E(0.29, 0.4, 0.25, 0.19, -0.5), T); shape(E(0.71, 0.4, 0.25, 0.19, 0.5), T);
+    shape(E(0.33, 0.68, 0.16, 0.13, 0.5), T); shape(E(0.67, 0.68, 0.16, 0.13, -0.5), T);
+    if (!tiny) [[0.27, 0.38, 0.08], [0.73, 0.38, 0.08], [0.33, 0.68, 0.05], [0.67, 0.68, 0.05]].forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.strokeStyle = T.edge; c.lineWidth = 0.018; c.stroke(); for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; flat(Cc(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.012), T.edge); } });
+    shape(E(0.5, 0.56, 0.05, 0.26), B);
+    line([[0.47, 0.32], [0.34, 0.06]], LINE, 0.02); line([[0.53, 0.32], [0.66, 0.06]], LINE, 0.02);
+    flat(Cc(0.34, 0.06, 0.025), T.lit); flat(Cc(0.66, 0.06, 0.025), T.lit);
+    eye(0.48, 0.34, d.eye, T);
+  },
+  huli(T, d, tiny) { // 坐着，大耳朵，1 条尾巴、尖上一团火，脖子上黄铜项圈
+    shape(P([[0.62, 0.86], [0.86, 0.74], [0.92, 0.5], [0.82, 0.44], [0.78, 0.66], [0.6, 0.76]]), T);
+    shape(P([[0.82, 0.48], [0.88, 0.3], [0.96, 0.46], [0.92, 0.52]]), PAL.tone(T.lit, CREAM)); // 尖上一团火
+    shape(E(0.54, 0.66, 0.18, 0.22), T);
+    flat(E(0.47, 0.68, 0.08, 0.13), CREAM);
+    shape(P([[0.31, 0.3], [0.28, 0.08], [0.42, 0.24]]), T); shape(P([[0.45, 0.24], [0.52, 0.06], [0.57, 0.28]]), T);
+    shape(Cc(0.42, 0.38, 0.15), T);
+    shape(P([[0.3, 0.36], [0.17, 0.45], [0.32, 0.48]]), T);
+    flat(E(0.36, 0.44, 0.07, 0.05), CREAM);
+    if (!tiny) shape(E(0.46, 0.53, 0.13, 0.035), B); // 黄铜项圈
+    eye(0.38, 0.36, d.eye, T);
+  },
+  sanweihu(T, d, tiny) { // 四脚站着，身子修长，3 条尾巴扇开，嘴变长，耳朵上有甲片
+    [[0.98, 0.28], [1.0, 0.48], [0.96, 0.68]].forEach(([x, y]) => { shape(P([[0.7, 0.5], [x, y], [x - 0.06, y + 0.08], [0.7, 0.6]]), T); flat(Cc(x - 0.02, y + 0.03, 0.035), T.lit); });
+    [0.28, 0.38, 0.6, 0.7].forEach((x) => shape(() => { c.beginPath(); c.rect(x - 0.03, 0.58, 0.06, 0.28); }, T));
+    shape(E(0.5, 0.54, 0.26, 0.12), T);
+    flat(E(0.4, 0.58, 0.1, 0.05), CREAM);
+    shape(P([[0.2, 0.26], [0.18, 0.08], [0.3, 0.24]]), T); shape(P([[0.3, 0.24], [0.36, 0.08], [0.4, 0.28]]), T);
+    if (!tiny) { shape(P([[0.19, 0.2], [0.18, 0.12], [0.25, 0.2]]), B); shape(P([[0.33, 0.2], [0.36, 0.12], [0.38, 0.22]]), B); } // 耳朵上的甲片
+    shape(Cc(0.28, 0.34, 0.11), T);
+    shape(P([[0.2, 0.3], [0.02, 0.4], [0.2, 0.43]]), T); // 嘴变长
+    eye(0.25, 0.32, d.eye, T);
+  },
+  jiuweihu(T, d, tiny) { // 昂首端坐，9 条尾巴在身后展成一面扇（剪影最大），额上黄铜头饰
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (1.08 + (i / 8) * 0.84), x = 0.55 + Math.cos(a) * 0.46, y = 0.66 + Math.sin(a) * 0.5; const nx = Math.cos(a + Math.PI / 2) * 0.05, ny = Math.sin(a + Math.PI / 2) * 0.05; shape(P([[0.55 + nx, 0.66 + ny], [x, y], [0.55 - nx, 0.66 - ny]]), T); flat(Cc(x * 0.9 + 0.055, y * 0.9 + 0.066, 0.03), T.lit); }
+    shape(E(0.5, 0.66, 0.14, 0.22), T);
+    flat(E(0.45, 0.68, 0.06, 0.13), CREAM);
+    shape(P([[0.38, 0.24], [0.36, 0.06], [0.46, 0.2]]), T); shape(P([[0.49, 0.2], [0.56, 0.05], [0.58, 0.25]]), T);
+    shape(Cc(0.47, 0.31, 0.11), T);
+    shape(P([[0.37, 0.3], [0.24, 0.37], [0.38, 0.4]]), T);
+    shape(P([[0.47, 0.18], [0.5, 0.23], [0.47, 0.28], [0.44, 0.23]]), B); // 额上黄铜头饰
+    eye(0.43, 0.3, d.eye, T);
+  },
+  lvgui(T, d, tiny) { // 圆顶壳（六角甲片），短腿，探着头，壳顶一个小阀门
+    [0.36, 0.72].forEach((x) => shape(E(x, 0.85, 0.07, 0.05), T));
+    shape(Cc(0.2, 0.68, 0.1), T);
+    shape(() => { c.beginPath(); c.arc(0.55, 0.82, 0.32, Math.PI, 0); c.closePath(); }, T);
+    if (!tiny) [[0.44, 0.68], [0.6, 0.62], [0.72, 0.72]].forEach(([x, y]) => { c.beginPath(); for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3; c.lineTo(x + Math.cos(a) * 0.07, y + Math.sin(a) * 0.06); } c.closePath(); c.strokeStyle = T.edge; c.lineWidth = 0.02; c.stroke(); });
+    shape(() => { c.beginPath(); c.rect(0.52, 0.44, 0.06, 0.07); }, B); flat(Cc(0.55, 0.43, 0.035), B.base); // 小阀门
+    flat(E(0.55, 0.82, 0.3, 0.025), CREAM);
+    eye(0.17, 0.66, d.eye, T);
+  },
+  dagui(T, d, tiny) { // 壳变大变尖，脖子伸长昂起，壳上有管子，有尾巴
+    shape(P([[0.86, 0.78], [0.98, 0.84], [0.86, 0.84]]), T);
+    [0.36, 0.76].forEach((x) => shape(E(x, 0.86, 0.08, 0.05), T));
+    shape(P([[0.3, 0.74], [0.16, 0.42], [0.24, 0.4], [0.4, 0.72]]), T);
+    shape(E(0.17, 0.36, 0.1, 0.07, -0.3), T);
+    shape(P([[0.26, 0.82], [0.36, 0.48], [0.56, 0.28], [0.76, 0.46], [0.9, 0.82]]), T);
+    if (!tiny) { line([[0.48, 0.5], [0.48, 0.3], [0.56, 0.24]], B.edge, 0.05); line([[0.48, 0.5], [0.48, 0.3], [0.56, 0.24]], B.base, 0.03); line([[0.68, 0.52], [0.72, 0.36]], B.edge, 0.05); line([[0.68, 0.52], [0.72, 0.36]], B.base, 0.03); } // 壳上的管子
+    flat(E(0.58, 0.82, 0.32, 0.025), CREAM);
+    eye(0.13, 0.34, d.eye, T);
+  },
+  xuanwu(T, d, tiny) { // 龟背上盘着一条蛇，蛇头昂起（剪影多一个头）
+    [0.3, 0.74].forEach((x) => shape(E(x, 0.86, 0.08, 0.05), T));
+    shape(E(0.12, 0.66, 0.1, 0.07), T);
+    shape(P([[0.18, 0.84], [0.28, 0.56], [0.52, 0.44], [0.76, 0.54], [0.9, 0.84]]), T);
+    if (!tiny) { line([[0.4, 0.56], [0.4, 0.46]], B.edge, 0.045); line([[0.4, 0.56], [0.4, 0.46]], B.base, 0.025); }
+    const sn = () => { c.beginPath(); c.moveTo(0.34, 0.56); c.bezierCurveTo(0.5, 0.34, 0.86, 0.6, 0.74, 0.3); c.quadraticCurveTo(0.68, 0.14, 0.76, 0.12); };
+    sn(); c.strokeStyle = T.edge; c.lineWidth = 0.1; c.lineCap = 'round'; c.stroke(); sn(); c.strokeStyle = T.lit; c.lineWidth = 0.065; c.stroke(); c.lineCap = 'butt';
+    shape(E(0.78, 0.12, 0.08, 0.055, 0.2), PAL.tone(T.lit, CREAM)); // 蛇头
+    flat(E(0.54, 0.84, 0.34, 0.025), CREAM);
+    eye(0.09, 0.64, d.eye, T); eye(0.8, 0.1, 'sharp', T);
+  },
+};
+
+// 画一张静止的样子到缓存（整只一起动，所以只缓存静止样）
+function sprite(id, px, sil, tiny) {
+  const key = id + '|' + px + '|' + (sil ? 's' : '') + (tiny ? 't' : '');
+  if (cache[key]) return cache[key];
+  const d = PET_ART[id] || PET_ART.tongque, T = PAL.elem(d.elem);
+  const cv = mk(Math.ceil(px * DPR), Math.ceil(px * DPR)), cx = cv.getContext('2d');
+  cx.scale((px * DPR), (px * DPR));
+  const im = imgs[id + (tiny && imgs[id + 'imgTiny'] ? 'imgTiny' : 'img')];
+  if (im) cx.drawImage(im, 0, 0, 1, 1);
+  else { c = cx; U = px; try { (DRAW[id] || DRAW.tongque)(T, d, tiny); } finally { c = null; } }
+  if (sil) { cx.globalCompositeOperation = 'source-atop'; cx.fillStyle = LINE; cx.fillRect(0, 0, 1, 1); cx.globalCompositeOperation = 'source-over'; }
+  cache[key] = cv;
+  return cv;
+}
+const BUCKETS = [24, 46, 96, 240];
+// (x, y) = 方框正中；size = 方框边长（像素）。pose：idle 站着 / hop 跳 / act 出手 / sad 低头 / sil 黑影（进化用）；k = 这个动作做到哪 0–1
+function drawPet(ctx, id, x, y, size, pose, k) {
+  if (!PET_ART[id]) id = 'tongque';
+  const tiny = size < 44, px = BUCKETS.find((b) => b >= size) || Math.ceil(size);
+  let dy = 0, sx = 1, sy = 1, rot = 0;
+  if (pose === 'hop') { const h = Math.sin(Math.min(1, Math.max(0, k || 0)) * Math.PI); dy = -h * size * 0.18; sy = 1 + h * 0.06; sx = 1 - h * 0.04; }
+  else if (pose === 'act') { const h = Math.sin(Math.min(1, Math.max(0, k || 0)) * Math.PI); sy = 1 - h * 0.12; sx = 1 + h * 0.1; }
+  else if (pose === 'sad') rot = 0.12;
+  else if (pose === 'squash') { sy = 1 - (k || 0) * 0.2; sx = 1 + (k || 0) * 0.12; }
+  if (!mk) { // 没有离屏画布（Node 测试）：直接画
+    ctx.save(); ctx.translate(x - size / 2, y - size / 2); ctx.scale(size, size); c = ctx; U = size; try { (DRAW[id])(PAL.elem(PET_ART[id].elem), PET_ART[id], tiny); } finally { c = null; } ctx.restore(); return;
+  }
+  const cv = sprite(id, px, pose === 'sil', tiny);
+  const fx = x, fy = y + size * 0.38; // 脚底
+  ctx.save(); ctx.translate(fx, fy + dy); if (rot) ctx.rotate(rot); ctx.scale(sx, sy);
+  ctx.drawImage(cv, -size / 2, -size * 0.88, size, size);
+  ctx.restore();
+}
+
+// ---------- 墨怪、头目（第三节第 15 项）：深色圆身子 + 一对角；身子「墨块体」，角和眼睛「敌 亮」，线色描边，左上一道敌亮色的细亮边 ----------
+// (cx, cy) 中心、r 半径；o：{ scared 吓一跳的脸, blink, wob 晃 }
+function drawMon(ctx, kind, cx, cy, r, o) {
+  o = o || {};
+  const F = PAL.foe, big = kind === 'boss_spit' || kind === 'boss_mud';
+  const im = MON_ART[kind] && MON_ART[kind].im;
+  if (im) { ctx.drawImage(im, cx - r * 1.25, cy - r * 1.4, r * 2.5, r * 2.5); return; }
+  const wob = o.wob || 0;
+  ctx.save(); ctx.translate(cx, cy + wob);
+  if (kind === 'boss_mud') { ctx.fillStyle = PAL.inkBody; ctx.beginPath(); ctx.ellipse(0, r * 0.95, r * 1.15, r * 0.3, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = F.lit; ctx.lineWidth = Math.max(1.5, r * 0.06); for (let n = 0; n < 3; n++) { ctx.beginPath(); ctx.arc(-r * 0.7 + n * r * 0.7, r * 0.95, r * 0.22, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); } } // 一圈泥浪
+  // 角
+  const hr = big ? 1.5 : 1;
+  for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * r * 0.32, -r * 0.72); ctx.lineTo(sx * r * (0.62 + 0.12 * hr), -r * (1.05 + 0.3 * hr)); ctx.lineTo(sx * r * 0.7, -r * 0.5); ctx.closePath(); ctx.fillStyle = F.lit; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, r * 0.07); ctx.stroke(); }
+  // 身子
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = PAL.inkShade; ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip(); ctx.beginPath(); ctx.arc(-r * 0.1, -r * 0.1, r * 0.95, 0, Math.PI * 2); ctx.fillStyle = PAL.inkBody; ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1.2, r * 0.09); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.8, Math.PI * 1.08, Math.PI * 1.45); ctx.strokeStyle = F.lit; ctx.lineWidth = Math.max(1, r * 0.08); ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt';
+  // 头顶各自的招牌
+  if (kind === 'moss') { ctx.fillStyle = F.base; [[-0.32, -0.9, 0.2], [0.02, -1.02, 0.24], [0.34, -0.88, 0.19]].forEach(([x, y, rr]) => { ctx.beginPath(); ctx.arc(x * r, y * r, rr * r, 0, Math.PI * 2); ctx.fill(); }); ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, r * 0.05); ctx.beginPath(); ctx.arc(0.02 * r, -1.02 * r, 0.24 * r, Math.PI, Math.PI * 2); ctx.stroke(); }
+  if (kind === 'boss_spit') { ctx.fillStyle = F.base; ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1.5, r * 0.06); ctx.beginPath(); ctx.rect(-r * 0.16, -r * 1.22, r * 0.32, r * 0.36); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, -r * 1.22, r * 0.24, r * 0.09, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } // 一个喷嘴
+  // 眼睛
+  const sc = o.scared, blink = o.blink;
+  for (const sx of [-1, 1]) {
+    ctx.fillStyle = F.lit; ctx.beginPath(); ctx.ellipse(sx * r * 0.36, -r * 0.08, r * (sc ? 0.24 : 0.2), blink ? r * 0.04 : r * (sc ? 0.28 : 0.22), 0, 0, Math.PI * 2); ctx.fill();
+    if (!blink) { ctx.fillStyle = LINE; ctx.beginPath(); ctx.arc(sx * r * 0.33 - (sc ? 0 : r * 0.04), -r * 0.04, r * (sc ? 0.07 : 0.1), 0, Math.PI * 2); ctx.fill(); }
+  }
+  if (sc) { ctx.fillStyle = LINE; ctx.beginPath(); ctx.ellipse(0, r * 0.45, r * 0.14, r * 0.18, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (kind === 'sticky') { ctx.fillStyle = PAL.inkBody; ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, r * 0.06); ctx.beginPath(); ctx.moveTo(r * 0.35, r * 0.4); ctx.quadraticCurveTo(r * 0.55, r * 0.75, r * 0.42, r * 0.95); ctx.quadraticCurveTo(r * 0.28, r * 0.75, r * 0.35, r * 0.4); ctx.fill(); ctx.stroke(); ctx.fillStyle = F.lit; ctx.beginPath(); ctx.arc(r * 0.39, r * 0.72, r * 0.05, 0, Math.PI * 2); ctx.fill(); } // 嘴边挂一滴泥
+  ctx.restore();
+}
+
+// ---------- 技能块上画的东西：小铜雀的羽毛 / 小穿山甲的一对黄铜爪子 / 蚕的线轴 / 狐的火团 / 小龟的水珠 ----------
+function skillIcon(ctx, kind, cx, cy, s, tn, closed) {
+  ctx.save(); ctx.translate(cx, cy);
+  const st = (path, fill, edge, w) => { path(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = w || Math.max(1, s * 0.06); ctx.lineJoin = 'round'; ctx.stroke(); };
+  if (kind === 'peck') { // 羽毛
+    ctx.rotate(-0.6);
+    st(() => { ctx.beginPath(); ctx.moveTo(0, -s * 0.42); ctx.quadraticCurveTo(s * 0.26, -s * 0.05, 0, s * 0.3); ctx.quadraticCurveTo(-s * 0.26, -s * 0.05, 0, -s * 0.42); }, tn.lit, tn.edge);
+    ctx.strokeStyle = CREAM; ctx.lineWidth = Math.max(1, s * 0.05); ctx.beginPath(); ctx.moveTo(0, -s * 0.34); ctx.lineTo(0, s * 0.42); ctx.stroke();
+  } else if (kind === 'gnaw') { // 一对黄铜爪子：上下夹住那一格（closed = 合拢）
+    const gap = closed ? s * 0.04 : s * 0.16;
+    for (const sy of [-1, 1]) {
+      ctx.save(); ctx.translate(0, sy * gap); ctx.scale(1, sy);
+      st(() => { ctx.beginPath(); ctx.moveTo(-s * 0.4, -s * 0.06); ctx.lineTo(-s * 0.36, -s * 0.3); ctx.lineTo(s * 0.36, -s * 0.3); ctx.lineTo(s * 0.4, -s * 0.06); for (let n = 2; n >= 0; n--) { const x = -s * 0.26 + n * s * 0.26; ctx.lineTo(x + s * 0.09, -s * 0.06); ctx.lineTo(x, s * 0.08); ctx.lineTo(x - s * 0.09, -s * 0.06); } ctx.closePath(); }, tn.base, tn.edge);
+      ctx.fillStyle = CREAM; ctx.fillRect(-s * 0.3, -s * 0.26, s * 0.4, Math.max(1, s * 0.04));
+      ctx.restore();
+    }
+  } else if (kind === 'silk') { // 线轴
+    st(() => { ctx.beginPath(); ctx.rect(-s * 0.2, -s * 0.24, s * 0.4, s * 0.48); }, tn.lit, tn.edge);
+    st(() => { ctx.beginPath(); ctx.ellipse(0, -s * 0.28, s * 0.3, s * 0.08, 0, 0, Math.PI * 2); }, B.base, B.edge);
+    st(() => { ctx.beginPath(); ctx.ellipse(0, s * 0.28, s * 0.3, s * 0.08, 0, 0, Math.PI * 2); }, B.base, B.edge);
+    ctx.strokeStyle = CREAM; ctx.lineWidth = Math.max(1, s * 0.04); for (let n = 0; n < 3; n++) { ctx.beginPath(); ctx.moveTo(-s * 0.2, -s * 0.12 + n * s * 0.12); ctx.lineTo(s * 0.2, -s * 0.06 + n * s * 0.12); ctx.stroke(); }
+  } else if (kind === 'fire') { // 火团
+    st(() => { ctx.beginPath(); ctx.moveTo(0, -s * 0.42); ctx.quadraticCurveTo(s * 0.36, -s * 0.02, s * 0.2, s * 0.26); ctx.quadraticCurveTo(0, s * 0.42, -s * 0.2, s * 0.26); ctx.quadraticCurveTo(-s * 0.36, -s * 0.02, 0, -s * 0.42); }, tn.lit, tn.edge);
+    ctx.fillStyle = CREAM; ctx.beginPath(); ctx.ellipse(0, s * 0.12, s * 0.1, s * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+  } else { // 水珠
+    st(() => { ctx.beginPath(); ctx.moveTo(0, -s * 0.42); ctx.quadraticCurveTo(s * 0.34, s * 0.02, s * 0.26, s * 0.18); ctx.arc(0, s * 0.16, s * 0.26, 0, Math.PI); ctx.quadraticCurveTo(-s * 0.34, s * 0.02, 0, -s * 0.42); }, tn.lit, tn.edge);
+    ctx.strokeStyle = CREAM; ctx.lineWidth = Math.max(1, s * 0.06); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, s * 0.14, s * 0.16, Math.PI * 1.05, Math.PI * 1.45); ctx.stroke(); ctx.lineCap = 'butt';
+  }
+  ctx.restore();
+}
+
+module.exports = { PET_ART, MON_ART, init, drawPet, drawMon, skillIcon, setImg, clear, BUCKETS };

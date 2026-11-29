@@ -43,7 +43,7 @@ const DEFS = {
   'play.board': { name: '盘面（锁住：手指够不够得着是算出来的）', screen: 'play', frame: 'page', page: 'board', lock: true },
   'play.tray': { name: '托盘（锁住）', screen: 'play', frame: 'page', page: 'tray', lock: true, box: true },
   'play.petslot': { name: '宠物格（锁住）', screen: 'play', frame: 'page', page: 'petslot', lock: true, when: 'pets', box: true },
-  'play.ring': { name: '能量环', screen: 'play', frame: 'play.petslot', ax: 'c', ay: 'm', x: 0, y: 4, ring: 0.4, when: 'pets' },
+  'play.ring': { name: '能量环', screen: 'play', frame: 'play.petslot', ax: 'c', ay: 'm', x: 0, y: 4, ring: 0.4, padW: 8, padH: 12, fixed: true, when: 'pets' }, // 半径 = (宠物格 + 边) 短边 × 0.40、圆心往下 4（段 4 的值）
   'play.crumb': { name: '小土块', screen: 'play', frame: 'play.petslot', ax: 'l', ay: 't', x: 2, y: 2, w: 44, h: 44, fixed: true, tap: 1, when: 'crumb' },
   'play.reroll': { name: '换一组', screen: 'play', frame: 'body', ax: 'r', ay: 'b', x: 16, y: 8, w: 120, h: 46, tap: 1, when: 'reroll' },
   // ---- 进关卡片（关牌）----
@@ -123,7 +123,7 @@ function frame(name) {
   if (name === 'body') return body();
   if (name === 'sys') return sysRow();
   if (name === 'above' || name === 'aboveW') { const b = frames.board || { x: 0, y: body().y + 100, w: M.W, h: 0 }, top = body().y; return name === 'above' ? { x: b.x, y: top, w: b.w, h: b.y - top } : { x: 0, y: top, w: M.W, h: b.y - top }; }
-  if (DEFS[name]) return rect(name);
+  if (DEFS[name]) return used[name] ? Object.assign({}, used[name]) : peek(name);
   return frames[name] || { x: 0, y: 0, w: M.W, h: M.H };
 }
 function def(id, variant) {
@@ -138,19 +138,26 @@ function def(id, variant) {
 // 设计稿的数 → 这台手机上的框（逻辑像素）。variant：'rush'、'lose'、'tall'、'solo' 这类同一个零件的另一种排法
 function rect(id, variant) {
   if (OLD[id]) return rectV1(id);
+  const d = def(id, variant), r = peek(id, variant);
+  used[id] = Object.assign({}, r, { screen: d.screen, layer: d.layer || 0, tap: !!d.tap, frame: d.frame, lock: !!d.lock, box: !!d.box, variant: variant || null });
+  return r;
+}
+// 这个零件量在哪个框里：外面那个框若是登记过的零件，照它这一帧用的排法（冲锋关、输了的板……）现算
+function frameOf(d) { return DEFS[d.frame] ? peek(d.frame, used[d.frame] ? used[d.frame].variant : null) : frame(d.frame); }
+// 只算不登记（飞过去撞的落点、点按判断这类不在画的时候要位置的）
+function peek(id, variant) {
   const d = def(id, variant);
   let r;
   if (d.frame === 'sys') r = sys(d.n);
   else if (d.frame === 'page') r = Object.assign({}, frames[d.page] || { x: 0, y: 0, w: 0, h: 0 });
   else if (d.dyn) r = Object.assign({}, frames[id] || { x: 0, y: 0, w: d.w * u(), h: d.h * u() });
-  else r = place(d, frame(d.frame));
-  used[id] = Object.assign({}, r, { screen: d.screen, layer: d.layer || 0, tap: !!d.tap, frame: d.frame, lock: !!d.lock, box: !!d.box, variant: variant || null });
+  else r = place(d, frameOf(d));
   return r;
 }
 function place(d, F) {
   const k = d.fixed ? 1 : u();
   let x, y, w, h;
-  if (d.ring) { const s = Math.min(F.w, F.h) * d.ring; w = h = s * 2; } else { w = d.w * k; h = d.h * k; }
+  if (d.ring) { const s = Math.min(F.w + (d.padW || 0), F.h + (d.padH || 0)) * d.ring; w = h = s * 2; } else { w = d.w * k; h = d.h * k; }
   if (d.sideMin) w = Math.min(w, F.w - d.sideMin * 2);
   if (d.ax === 's') { x = F.x + d.x; w = F.w - d.x - (d.r || 0); }
   else if (d.ax === 'l') x = F.x + d.x;
@@ -168,7 +175,7 @@ function place(d, F) {
 }
 // 这台手机上的框 → 设计稿的数（编辑器存回去用；和 place 一一对应，往返不走样，T509）
 function toDesign(id, r, variant) {
-  const d = def(id, variant), F = d.frame === 'sys' || d.frame === 'page' || d.dyn ? null : frame(d.frame), k = d.fixed ? 1 : u();
+  const d = def(id, variant), F = d.frame === 'sys' || d.frame === 'page' || d.dyn ? null : frameOf(d), k = d.fixed ? 1 : u();
   if (!F) return { x: d.x || 0, y: d.y || 0, w: d.w || r.w, h: d.h || r.h };
   const o = {};
   if (d.ax === 's') { o.x = r.x - F.x; o.r = F.x + F.w - r.x - r.w; }
@@ -187,4 +194,4 @@ function getData() { return data; }
 // 旧编辑器还在叫 transform()：给一个不出错的样子（新的换算走 toDesign）
 function transform() { return { sx: 1, sy: 1, s: 1, W: M.W, top: body().y, bottom: body().y + body().h, mid: body().y + body().h / 2, ref: { W: 390, top: 91, bottom: 810 } }; }
 
-module.exports = { VERSION, DEFS, OLD, setMetrics, rect, def, k, u, place, toDesign, setSafe, setRelease, setFrame, setDyn, frame, frames, body, sys, capsule, nudge, beginFrame, used, setData, getData, transform, get M() { return M; } };
+module.exports = { VERSION, DEFS, OLD, setMetrics, rect, peek, def, k, u, place, toDesign, setSafe, setRelease, setFrame, setDyn, frame, frames, body, sys, capsule, nudge, beginFrame, used, setData, getData, transform, get M() { return M; } };

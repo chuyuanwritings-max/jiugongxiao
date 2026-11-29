@@ -8,7 +8,7 @@ const L5 = require('./seg5_lib.js');
 const { ok, done } = L5.counter();
 const quick = process.argv.includes('--quick');
 // 已经照段 5 重排过的画面（sceneName）。每排完一页加进来；全部排完就是七页
-const DONE = [];
+const DONE = ['play'];
 // T508：画页面的 11 个函数
 const PAGE_FNS = ['drawStageHud', 'drawDanSlots', 'drawRushHud', 'drawStartCard', 'drawPetOver', 'drawCamp', 'drawChapter', 'chapterCell', 'drawHome', 'drawHomeButtons', 'drawSettings'];
 const FN_DONE = { drawStageHud: 'play', drawDanSlots: 'play', drawRushHud: 'play', drawStartCard: 'start', drawPetOver: 'over', drawCamp: 'camp', drawChapter: 'map', chapterCell: 'map', drawHome: 'home', drawHomeButtons: 'home', drawSettings: 'settings' };

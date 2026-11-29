@@ -19,6 +19,18 @@ const ART = require('./pets_art.js'); // 段 4：宠物 / 墨怪的画法表
 const blk = (ci) => { if (ci === -1) return [PAL.panelOn, PAL.panelOn, PAL.panel]; if (ci < 0) return [PAL.inkBody, PAL.inkBody, PAL.inkShade]; const t = PAL.elem(PAL.fromOld(ci)); return [t.base, t.lit, t.shade]; };
 let CH = PAL.chapter(0); // 这一章的染色（Cc 11-29 定跟五行走：第一章金、第二章土……），进关、翻章时换
 // 旧色名对新色表（附录 A-1 的对照）：页面上的底、面板、字都从这里取；red、jade 删了（红只当火用，「完成」不另造颜色）
+// ---------- 段 4 时间表（细设计附录 B，毫秒，全是起始值；手把手过前两章时只改这张表）----------
+const TIMING = {
+  pickUp: 90, skillBack: 160, enlarge: 140, pinch: 100, biteSnap: 60, biteBreak: 240, biteHold: 80, biteShrink: 160, turnStep: 140, peckFlip: 100,
+  land: 90, flashOn: 70, flashOff: 50, flashN: 2, breakStep: 45, breakWhite: 80, breakStar: 80, breakScatter: 100, clearCap: 1000, rushSpeed: 0.6,
+  flyPop: 80, flyTravel: 420, hitSquash: 220, digitOut: 300, digitIn: 180, flyGap: 90,
+  ringFly: 380, ringLight: 160, ringFullOn: 120, ringFullOff: 80, ringOffStep: 40,
+  crawlCrouch: 120, crawlHop: 280, crawlLand: 100, crawlGap: 80, crawlCap: 900,
+  spitLean: 120, spitFly: 320, spitSplat: 100, spitGrow: 160,
+  bossCrouch: 160, bossLeap: 420, bossLand: 120, stompRing: 90,
+  praiseStroke: 220, praiseTotal: 600, crumbFly: 320, bgmFade: 1000,
+  shake: [[1, 6], [1.5, 10], [2, 16]], // 越抖越快三档：还剩 3 / 2 / 1 手 → [像素, 一秒抖几下]
+};
 const COL = {
   get bg() { return CH.bgTop; }, get bgLow() { return CH.bgLow; }, get bg2() { return CH.tray; },
   wood: PAL.panel, woodDark: PAL.pit, woodLine: PAL.greyDim,
@@ -212,7 +224,10 @@ let ad = null; // { until, done }
 let tutorialT = 0;
 let mofei = { jump: 0, say: '', sayT: 0 };
 let stageIdx = -1; // 旅程第几关（0 起）；-1 = 经典拼画
-let flyers = []; // 收走的宝石 / 匣 / 泡泡飞向顶上的计数 { what, x, y, t }
+// 段 4 第 6 步（R-069）：数不会自己变，一定是有东西飞过去撞了它一下。飞的东西统一成一种：
+// { icon: 'mon' | 'star' | 'flame' | 'block' | 'light', kind, from, to: 计数器的名字 | 'ring', t0, dur, n, onHit }。onHit 里才改画面上的数
+let flyers = [];
+function fly(o) { const f = Object.assign({ t0: clock, dur: (TIMING.flyPop + TIMING.flyTravel) / 1000, n: 1 }, o); flyers.push(f); return f; }
 let chipPos = {}; // 顶上每个计数的位置（每帧画的时候记下）
 let chipPop = {}; // 计数收到东西时弹一下
 let introKind = null; // 正在看的说明卡
@@ -734,10 +749,7 @@ function juice(ev) {
   }
   if (ev.crossbow) bolts.push({ row: ev.crossbow.row + 0.5, t: clock, dir: 1 });
   ev.newlyLit.forEach((b) => litAnim.push({ b, t: clock }));
-  // 旅程：收走的东西飞向顶上的计数
-  (ev.collected || []).forEach((c, n) => {
-    flyers.push({ what: c.what, x: cellX(c.k % 9) + L.cell / 2, y: cellY(Math.floor(c.k / 9)) + L.cell / 2, t: clock + n * 0.05 });
-  });
+  // 段 4：收走的东西飞向顶上的计数器 → juicePets 末尾的 syncCounters
   // 声音。0.9.18 宠物关：消除一律编钟和弦，第几声照连消数：第 1–5 声五声往上，第 6 声起一路扫上去；一下消 5 处以上 / 过关那一手再加低音大钟（声音包装方案第五节第 1、3 条）
   if (g && g.pets) {
     const mons = (ev.collected || []).filter((c) => c.what === 'monster').length;
@@ -832,11 +844,8 @@ function update(dt) {
   litAnim = litAnim.filter((c) => clock - c.t < 1.2);
   bolts = bolts.filter((b) => clock - b.t < 0.5);
   rings = rings.filter((r) => clock - r.t < 0.9);
-  flyers = flyers.filter((f) => {
-    if (clock - f.t < 0.55) return true;
-    if (f.what === 'spark') petFx.pop[f.pet] = clock; else chipPop[f.what] = clock;
-    return false;
-  });
+  flyers = flyers.filter((f) => { if (clock < f.t0 + f.dur) return true; try { if (f.onHit) f.onHit(); } catch (e) { logErr('flyHit', e); } return false; });
+  if (mode === 'play' && g && g.pets && !flyers.length && Math.floor(clock * 2) !== Math.floor((clock - dt) * 2)) syncCounters({ delay: 0 });
   shake *= Math.pow(0.002, dt);
   if (shake < 0.3) shake = 0;
   flash = Math.max(0, flash - dt * 1.6);
@@ -891,19 +900,12 @@ function drawStageHud() {
     text(Math.min(goal, Math.round(displayScore)) + ' / ' + goal, W / 2, by + 9, 15, COL.text);
     return;
   }
-  const cw = 92, x0 = W / 2 - (cw * keys.length) / 2, rc = rockCallNow();
+  const ch = 38, cw = ch * 2.25 + 10, x0 = W / 2 - (cw * keys.length) / 2;
   keys.forEach((key, n) => {
-    const cx = x0 + cw * n + cw / 2, cy = y + 40;
-    const pop = chipPop[key] ? Math.max(0, 0.25 - (clock - chipPop[key])) * 2 : 0;
-    ctx.fillStyle = key === 'rock' && rc ? PAL.a(PAL.brass.lit, (0.55 + Math.sin(clock * 5) * 0.35)) : COL.ink; rr(cx - 43, cy - 19, 86, 38, 10); ctx.fill();
-    ctx.fillStyle = COL.woodDark; rr(cx - 41, cy - 17, 82, 34, 9); ctx.fill();
-    const sz = 22 * (1 + pop);
-    goalIcon(key, cx - 26, cy, sz);
-    chipPos[key] = { x: cx - 26, y: cy };
-    text(goalVerb(key), cx + 12, cy - 8, 12, COL.dim); // 要干什么
-    if (left[key] === 0) {} // 段 4：不画勾
-    else rods(cx + 14, cy, left[key], 18); // 0.9.20 还差几个：算筹
-    buttons.push({ id: 'goal_' + key, x: cx - 43, y: cy - 19, w: 86, h: 38, fn: () => showInfo({ goal: key }) }); // 点目标图标：说明它是什么
+    const x = x0 + cw * n + 5, cy = y + 40;
+    if (!D.counter.state[key]) D.counter.reset(key, left[key] || 0);
+    D.counter.draw(ctx, key, x, cy - ch / 2, ch, counterIcon(key));
+    buttons.push({ id: 'goal_' + key, x, y: cy - ch / 2, w: ch * 2.25, h: ch, fn: () => showInfo({ goal: key }) }); // 点计数器：说明它是什么
   });
   if (g.pets && !g.rush) drawDanSlots(y);
   // 一共几波、现在第几波（0.9.14，Cc：「某一关里面一共要抓几波怪，你得写清楚啊！」）：打完的实心，正在打的闪
@@ -918,6 +920,49 @@ function drawStageHud() {
     }
   }
 }
+// ---------- 段 4 第 6 步：计数器（符号 4）：一块黄铜牌，画着被数的东西本身 + 一个数字（头目的一排心、算筹、×N 都换成它）----------
+const goalKeysOf = () => (g && g.stage && g.stage.goal ? Object.keys(g.stage.goal).filter((k) => k !== 'score') : []);
+function counterReset() { D.counter.state = {}; if (!g || !g.goalLeft) return; const left = g.goalLeft(); goalKeysOf().forEach((k) => D.counter.reset(k, left[k] || 0)); }
+const pendingTo = (id) => flyers.filter((f) => f.to === id).reduce((a, f) => a + (f.n || 0), 0);
+function counterIcon(key) { return (c2, x, y, sz) => (key === 'lines' ? D.tile(ctx, 'b' + (CH.elem || 0), x - sz * 0.34, y - sz * 0.34, sz * 0.68, '', true) : key === 'boss' ? bossFace((g && g.boss && g.boss.kind) || 'spit', x, y + sz * 0.05, sz * 0.36) : monFace('ink', x, y + sz * 0.06, sz * 0.38)); }
+// 规则层的数（goalLeft）已经变了：画面上的数差多少，就从 src 给的地方飞多少个东西过去撞（一只接一只隔 90 毫秒；超过 6 个只飞 6 个，最后一个撞上时数字一次滚到位）
+// src：{ monster: [{ x, y, kind, t }], boss: [...], lines: [...], delay }；没给出发点的从盘面正中间飞
+function syncCounters(src) {
+  if (!g || !g.goalLeft) return;
+  const left = g.goalLeft();
+  goalKeysOf().forEach((key) => {
+    const st = D.counter.state[key]; if (!st) { D.counter.reset(key, left[key] || 0); return; }
+    const want = left[key] || 0, after = st.n - pendingTo(key), need = after - want;
+    if (need < 0) { D.counter.hit(key, want); return; } // 数变多了（不该有）：当场撞一下对齐
+    if (!need) return;
+    const pts = (src && (src[key] || (key === 'all' ? src.monster : null))) || [], nFly = Math.min(6, need);
+    let v = after;
+    for (let n = 0; n < nFly; n++) {
+      const dec = n === nFly - 1 ? need - (nFly - 1) : 1, p0 = pts[n] || pts[pts.length - 1] || { x: L.bx + L.board / 2, y: L.by + L.board / 2 };
+      v -= dec; const val = v;
+      fly({ icon: p0.icon || (key === 'boss' ? 'star' : key === 'lines' ? 'block' : 'mon'), kind: p0.kind, from: { x: p0.x, y: p0.y }, to: key, n: dec, t0: (p0.t !== undefined ? p0.t : clock + ((src && src.delay) || 0)) + n * (TIMING.flyGap / 1000), onHit: () => { D.counter.hit(key, val); P.sound('bump', 0.45); haptic('light'); } });
+    }
+  });
+}
+// 这一手里被抓的墨怪、头目挨的那几下、冲锋关这一块：从哪儿飞（头目：消掉的那排里离头目最近的格子；火苗烧的那一下是一团小火，不是爆炸星）
+function counterSources(ev) {
+  const at = (k) => ({ x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 });
+  const src = { monster: [], boss: [], lines: [], delay: 0.33 };
+  const mons = (ev.collected || []).filter((c) => c.what === 'monster').concat(...(ev.crawlClear || []).map((cc) => (cc.collected || []).filter((c) => c.what === 'monster')));
+  mons.forEach((c) => src.monster.push(Object.assign(at(c.k), { kind: c.t || 'ink', t: clearingAt(c.k) })));
+  (ev.burn || []).forEach((b) => { if (b.what === 'caught') src.monster.push(Object.assign(at(b.k), { kind: 'ink', t: clock + 0.2 })); });
+  (ev.bigHits || []).forEach((h) => {
+    if (h.fire && !(ev.skill && ev.skill.kind === 'fire')) { const b0 = g.bigCells && g.bigCells[0] !== undefined ? g.bigCells[0] : h.k; src.boss.push({ x: cellX(b0 % 9) + L.cell, y: cellY(Math.floor(b0 / 9)) + L.cell, icon: 'flame', t: clock + 0.1 }); return; }
+    const bc = g.bigCells && g.bigCells.length ? g.bigCells : [h.k], cs = (ev.cells || []).length ? ev.cells : bc;
+    let best = cs[0], bd = 1e9; cs.forEach((k) => { const d = Math.min(...bc.map((b) => Math.abs(Math.floor(b / 9) - Math.floor(k / 9)) + Math.abs((b % 9) - (k % 9)))); if (d < bd) { bd = d; best = k; } });
+    src.boss.push(Object.assign(at(best), { t: clearingAt(best) }));
+  });
+  if (ev.piece && ev.r !== undefined) src.lines.push({ x: cellX(ev.c) + (ev.piece.w * L.cell) / 2, y: cellY(ev.r) + (ev.piece.h * L.cell) / 2, t: clock + 0.05 });
+  (ev.units || []).forEach((u) => { const cs = core.UNITS[u]; src.lines.push(Object.assign(at(cs[4]), { t: clock + 0.33 })); });
+  return src;
+}
+// 这一格什么时候碎（第 8 步的「从落点往两边碎」排好的时刻）；还没排就 0.33 秒后
+function clearingAt(k) { const c = clearing.find((x) => x.k === k); return c ? c.t : clock + 0.33; }
 // 段 2 丹槽（丹细设计规则 2；取代 0.9.17 的分数和三颗星）：左上 3 个丹槽，难关每槽叠 2 颗、头目叠 3 颗。
 // 普通关：放到第「标准手数」块还没赢暗一个，到 1.5 倍再暗一个，最后一个永远不暗；用过救命、带借来的宠物：第 3 个当场暗。教学关一直全亮
 // 冲锋关：倒计时条上两道刻痕，烧过一道暗一个。亮几个全由 economy.live 算，这里只画（正式画法段 5）
@@ -943,9 +988,8 @@ function drawRushHud(y) {
   const rp = rushPlayPulse();
   // 还剩几块
   const cy = Math.min(y + 30, L.by - 62);
-  goalIcon('lines', W / 2 - 34, cy, 26 * (1 + (chipPop.lines ? Math.max(0, 0.25 - (clock - chipPop.lines)) * 2 : 0)));
-  chipPos.lines = { x: W / 2 - 34, y: cy };
-  text(String(left), W / 2 + 14, cy + 1, 34, COL.text);
+  if (!D.counter.state.lines) D.counter.reset('lines', left);
+  D.counter.draw(ctx, 'lines', W / 2 - 42, cy - 19, 38, counterIcon('lines'));
   buttons.push({ id: 'goal_lines', x: W / 2 - 60, y: cy - 22, w: 120, h: 44, fn: () => showInfo({ goal: 'lines' }) });
   // 倒计时条：满的时候整根亮，越烧越短；剩四成变橙、剩一成多变红并一闪一闪
   const bx = 18, bw = W - 36, bh = 18 + rp * 3, by = L.by - 24 - bh / 2;
@@ -959,9 +1003,12 @@ function drawRushHud(y) {
   // 丹槽刻在条上：过了这个时间那个槽就暗（段 2：原来刻的是星）
   [[st.rush.t3, 3], [st.rush.t2, 2]].forEach(([tt, n]) => { const nx = bx + bw * Math.max(0, 1 - tt / lose); ctx.fillStyle = PAL.pit; ctx.fillRect(nx - 2, by - 5, 4, bh + 10); for (let k = 0; k < n; k++) danSlot(nx - (n - 1) * 7 + k * 14, by - 14, 5, 1, t <= tt); });
 }
+let danShown = null; // { n, drop: 刚暗掉的那个, t }
 function drawDanSlots(y) {
   const st = g.stage, n = EC.live(st, runOf(g)).slots, per = slotPer(st);
-  for (let k = 0; k < 3; k++) danSlot(22 + k * 22, y + 82, 7, per, k < n); // 段 2：不画分数；3 个丹槽（计数器的数段 5 画，R-055）
+  if (!danShown || danShown.g !== g) danShown = { g, n, drop: -1, t: -9 };
+  if (n < danShown.n) { danShown.drop = n; danShown.t = clock; } danShown.n = n;
+  for (let k = 0; k < 3; k++) { const a = clock - danShown.t, drop = k === danShown.drop && a < 0.35, sx = drop ? Math.sin(a * 60) * 3 * (1 - a / 0.35) : 0; danSlot(22 + k * 22 + sx, y + 82, 7, per, k < n || drop); if (drop) { ctx.globalAlpha = a / 0.35; danSlot(22 + k * 22 + sx, y + 82, 7, per, false); ctx.globalAlpha = 1; } } // 段 2：不画分数；3 个丹槽（计数器的数段 5 画，R-055）
   if (!st.rush) return;
   const t = rushSec(), total = st.rush.lose || st.rush.t2 * 1.35, bw = Math.min(230, W - 170), bx = (W - bw) / 2, by = y + 74;
   const burn = Math.min(1, t / total), bx1 = bx + bw * burn;
@@ -1055,10 +1102,7 @@ function drawBoard(showGhost) {
         const hit = petFx.bossHit && clock - petFx.bossHit < 0.3 ? Math.sin(clock * 70) * 5 : 0;
         const scared = petFx.bossScared ? Math.sin(clock * 40) * 2 : 0;
         bossFace(g.boss && g.boss.kind, x + s + hit + scared, y + s, s * 0.85 * (petFx.bossScared ? 0.94 : 1), { scared: !!petFx.bossScared });
-        // 头上几颗心 = 还要打几下（段 4 第 6 步换成计数器）
-        const tot = g.stage.bigHp || 3, hs = tot > 5 ? 7 : 10, gap = tot > 5 ? 17 : 26, rows = tot > 8 ? 2 : 1, per = Math.ceil(tot / rows);
-        const half = ((per - 1) * gap) / 2 + hs, hcx = Math.max(L.bx + half, Math.min(L.bx + L.board - half, x + s));
-        for (let n = 0; n < tot; n++) { const row = Math.floor(n / per), col = n % per, inRow = row === rows - 1 ? tot - per * (rows - 1) : per; heart(hcx - (inRow - 1) * gap / 2 + col * gap, y - 22 - (rows - 1 - row) * 16, hs, n < g.bigHp); }
+        // 段 4：头上的一排心拿掉，头目还剩几下看顶上的计数器（头目的脸 + 数字）
         if (g.boss && g.boss.stun) for (let n = 0; n < 3; n++) { const a = clock * 4 + (n * Math.PI * 2) / 3; starShape(x + s + Math.cos(a) * s * 0.7, y + s * 0.25 + Math.sin(a) * 6, 6, COL.brassLight); }
       }
       continue;
@@ -1287,9 +1331,27 @@ function drawFoot() {
     button('reroll', x, y + wob, w, h, '换一组', { size: 19, bg: COL.copper, ad: true, fn: () => continueAfterAd(() => { g.reroll(); mode = 'play'; P.sound('coin'); }) });
   }
 }
+// 飞过去撞（一次约 0.5 秒，不挡操作）：0–80 原地鼓一下（1.25 倍）→ 80–500 沿弧线飞过去、先慢后快，身后拖一道喷漆线 → 撞上（onHit）
+function flyPos(f, a) { const to = flyTarget(f), k = Math.max(0, Math.min(1, a)), e = k * k, mx = (f.from.x + to.x) / 2, my = Math.min(f.from.y, to.y) - Math.abs(to.x - f.from.x) * 0.25 - 50; return { x: (1 - e) * (1 - e) * f.from.x + 2 * (1 - e) * e * mx + e * e * to.x, y: (1 - e) * (1 - e) * f.from.y + 2 * (1 - e) * e * my + e * e * to.y }; }
+function flyTarget(f) { if (f.to === 'ring') return ringCenter(); const p = D.counter.pos[f.to]; return p ? { x: p.cx, y: p.cy } : { x: W / 2, y: L.top + 40 }; }
+function drawFlyer(f) {
+  const t = clock - f.t0; if (t < 0) return;
+  const pop = TIMING.flyPop / 1000, travel = f.dur - pop, a = (t - pop) / travel, sc = t < pop ? 1 + 0.25 * Math.sin((t / pop) * Math.PI / 2) : 1.25 - 0.25 * Math.max(0, a);
+  const p = t < pop ? f.from : flyPos(f, a);
+  const tn = f.tone || (f.icon === 'flame' ? PAL.TONES.huo : f.icon === 'mon' ? PAL.foe : f.icon === 'light' ? PAL.TONES.jin : CH.elem !== undefined ? PAL.elem(CH.elem) : PAL.brass);
+  if (t >= pop && a > 0.05) { const pts = []; for (let i = 6; i >= 0; i--) pts.push(flyPos(f, Math.max(0, a - i * 0.06))); D.stroke(ctx, pts, f.icon === 'light' ? 3 : 5, tn.lit, 1); } // 身后一道喷漆线
+  const sz = L.cell * 0.4 * sc;
+  if (f.icon === 'mon') monFace(f.kind && MON_KIND[f.kind] ? f.kind : 'ink', p.x, p.y, sz, { scared: true });
+  else if (f.icon === 'block') D.tile(ctx, 'b' + (CH.elem || 0), p.x - sz * 0.7, p.y - sz * 0.7, sz * 1.4, '', true);
+  else if (f.icon === 'light') { ctx.fillStyle = tn.lit; ctx.beginPath(); ctx.arc(p.x, p.y, 6 * sc, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = PAL.BASE.cream; ctx.beginPath(); ctx.arc(p.x, p.y, 2.5 * sc, 0, Math.PI * 2); ctx.fill(); }
+  else if (f.icon === 'flame') ART.skillIcon(ctx, 'fire', p.x, p.y, sz * 1.6, PAL.TONES.huo);
+  else D.star(ctx, p.x, p.y, sz, f.tone || PAL.foe);
+  D.rec('fly', p.x - sz, p.y - sz, sz * 2, sz * 2, { to: f.to, icon: f.icon });
+}
 function drawFx() {
   if (g && g.pets) drawPetRuns();
-  flyers.forEach((f) => {
+  flyers.forEach((f) => drawFlyer(f));
+  [].forEach((f) => {
     const a = (clock - f.t) / 0.55;
     if (f.what === 'spark') {
       // 宠物：同色的方块化成光点飞到宠物身上
@@ -2348,12 +2410,14 @@ function drawEvoAnim() {
 function startPet(st) {
   CH = PAL.chapter(Math.floor(petIdx / 10)); // 段 4：这一章的染色
   startCommon();
+  counterReset();
   enterAt = clock + 0.15; monIn = {}; handSeen = [null, null, null, null];
   timeline = []; ghosts = []; petRuns = []; rushPatch = null; rushMud = null; beams = []; colBolts = []; petInk = []; drainInk = []; // 上一关没演完的动画清掉，免得新盘面上闪一下
   for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k];
   petFx = { pop: {}, caption: null, banner: st.line ? { text: st.line, t: clock + 0.3 } : null, bossHit: -9, evolveFlash: -9 };
   if (st.intro && !save.introSeen[st.intro]) { introKind = st.intro; mode = 'intro'; }
 }
+function ringCenter() { const c = slotCenter(3); return { x: c.x, y: c.y + 4 }; } // 能量环的中心（宠物住在环里）
 function petPos(n) { // 0.9.14：宠物住在右下角宠物格（出手、被偷能量、光点都飞到这里）
   const c = slotCenter(3);
   return { x: c.x, y: c.y - 8 };
@@ -2491,6 +2555,7 @@ function juiceOpening(ev) {
   (ev.moss || []).forEach((e) => timeline.push({ t: t0 + 0.2, fn: () => { const x = cellX(e.k % 9) + L.cell / 2, y = cellY(Math.floor(e.k / 9)) + L.cell / 2; for (let n = 0; n < 6; n++) { const a2 = Math.random() * Math.PI * 2, v = 30 + Math.random() * 40; addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 40, t: clock, life: 0.5, s: 3, col: PAL.TONES.mu.shade }); } } }));
   (ev.mudSpit || []).forEach((e, j) => { petInk.push({ from: { x: cellX(e.from % 9) + L.cell / 2, y: cellY(Math.floor(e.from / 9)) + L.cell / 2 }, toSlot: e.slot, t: t0 + j * 0.1, mud: true }); timeline.push({ t: t0 + 0.35 + j * 0.1, fn: () => { P.sound('crunch', 0.5); haptic('light'); handSeen[e.slot] = null; } }); });
   if (ev.bossJump) { timeline.push({ t: t0, fn: () => { flash = 0.2; shake = Math.max(shake, 9); P.sound('dong', 0.75); haptic('heavy'); } }); const tl = ev.bossJump.to; (ev.bossJump.crushed || []).forEach((k) => { const d = Math.abs(Math.floor(k / 9) - Math.floor(tl / 9)) + Math.abs((k % 9) - (tl % 9)); clearing.push({ k, t: t0 + 0.05 + d * 0.04 }); }); }
+  timeline.push({ t: t0 + 0.4, fn: () => syncCounters(counterSources(ev)) });
   if (ev.blockedFull && ev.blockedFull.length) timeline.push({ t: t0, fn: () => { P.sound('deny', 0.5); haptic('light'); petFx.blockedAt = { cells: [].concat(...ev.blockedFull.map((b) => b.at)), t: clock }; } }); // 摆满被堵：障碍那格闪一下（闪法段 4）
 }
 function juicePets(ev, colorsBefore) {
@@ -2510,11 +2575,7 @@ function juicePets(ev, colorsBefore) {
   (ev.crawlClear || []).forEach((cc) => timeline.push({ t: clock + 0.45, fn: () => { const monK = new Set(cc.collected.filter((c) => c.what === 'monster').map((c) => c.k)); cc.cells.forEach((k) => clearing.push({ k, t: clock, mon: monK.has(k) })); P.sound('clear' + Math.min(4, Math.max(0, (g.streak || 1) - 1)), 0.7); if (monK.size) setTimeout(() => P.sound('pop', 0.55), 250); shake = Math.max(shake, 5); flash = Math.max(flash, 0.15); haptic('medium'); } })); // 墨怪爬进去凑满：当场消
   if (ev.bossJumpPlan !== undefined) timeline.push({ t: clock + 0.15, fn: () => { P.sound('skitter', 0.5); haptic('medium'); } });
   juicePK(ev);
-  // 同色的块化成光点飞到宠物身上
-  ev.sparks.forEach((sp) => {
-    const n = g.team.findIndex((p) => p.id === sp.id), to = petPos(n);
-    sp.cells.slice(0, 9).forEach((k, j) => flyers.push({ what: 'spark', pet: sp.id, col: blk(PG.PETS[sp.id].color)[1], x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2, t: clock + 0.05 + j * 0.03, to }));
-  });
+  // 段 4：消一排，一点光从那排正中间飞到能量环（第 7 步 ringFlights）；原来「同色的块化成光点飞到宠物身上」拿掉
   if (ev.lit) { ev.lit.forEach((k, j) => setTimeout(() => P.sound('chain' + Math.min(12, g.evLit.size - ev.lit.length + j + 1), 0.6), j * 80)); }
   const burst = (k, col, n, sp) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let i = 0; i < n; i++) { const a2 = Math.random() * Math.PI * 2, v = (sp || 100) * (0.6 + Math.random() * 0.8); addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 90, t: clock, life: 0.55, s: 3 + Math.random() * 4, col }); } };
   const mark = (tab, k) => { petFx[tab] = petFx[tab] || {}; petFx[tab][k] = clock; };
@@ -2579,6 +2640,7 @@ function juicePets(ev, colorsBefore) {
     t = run.end - 0.1;
   });
   timeline.push({ t, fn: () => { if (g.over && mode === 'play') endGame(); } });
+  syncCounters(counterSources(ev)); // 段 4：计数器的数变了 → 有东西飞过去撞
 }
 // 宠物跳出来啃格子：起跳（抛物线）→ 沿着要啃的格子一格格走、嘴一张一合 → 跳回头像的位置
 let petRuns = [];
@@ -3352,7 +3414,8 @@ P.exposeForTest('__game', {
   setSave(o) { Object.assign(save, o); persist(); },
   get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipCuts() { while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
   gallery(nm) { CUT.clear(); galleryName = nm; mode = 'gallery'; }, // 段 4：核对用的样张页
+  demoFly(key, k, delay) { const at = { x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 }; fly({ icon: key === 'boss' ? 'star' : key === 'ring' ? 'light' : 'mon', kind: 'ink', from: at, to: key, n: 0, t0: clock + (delay || 0) }); }, // 段 4：截图用，摆一个飞到半路的东西
   simDrag(o) { drag = o ? Object.assign({ id: -7, x0: -99, y0: -99, t0: clock - 1, moved: true }, o) : null; }, // 段 4：截图用，摆一个「正拖着」的样子
-  setDrawLog(on) { drawLogArr = on ? [] : null; D.setLog(drawLogArr); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
+  setDrawLog(on, o) { drawLogArr = on ? [] : null; D.setLog(drawLogArr, o); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
   soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get drag() { return drag; },
 });

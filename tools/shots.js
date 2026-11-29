@@ -23,6 +23,7 @@ const SCENES = [
   ['32_夹子夹着最下一格', (G) => { G.newPetLevel(13); G.skipCuts(); G.mode = 'play'; const g = G.g; g.hand[3] = Object.assign({}, G.PG.SKILL_PIECE, { pet: 'baozhu', kind: 'gnaw', n: 2, uses: 2, lv: 4, special: 'skill' }); g.hand[1] = G.core.PIECES['5v']; const f = G.fingerForHand(1, 4); G.simDrag({ slot: 3, x: f.enter.x, y: f.enter.y }); G.skillTarget(G.drag); G.drag.x = f.x; G.drag.y = f.y; G.drag.hlT = -9; }],
   ['33_水珠转着一块', (G) => { G.setSave({ pets: { tongque: { lv: 3, exp: 0 }, lvgui: { lv: 6, exp: 0 } }, petOrder: ['tongque', 'lvgui'], activePet: 'lvgui' }); G.newPetLevel(17); G.skipCuts(); G.mode = 'play'; const g = G.g; g.hand[3] = Object.assign({}, G.PG.SKILL_PIECE, { pet: 'dagui', kind: 'turn', n: 1, uses: 1, lv: 6, special: 'skill' }); g.hand[0] = G.core.PIECES.L4a; const f = G.fingerForHand(0, 1); G.simDrag({ slot: 3, x: f.enter.x, y: f.enter.y }); G.skillTarget(G.drag); G.drag.x = f.x; G.drag.y = f.y; G.skillTarget(G.drag); G.drag.hlT = -9; }],
   ['34_小土块在宠物格里', (G) => { G.setSave({ pets: { dilong: { lv: 10, exp: 0 } }, petOrder: ['dilong'], activePet: 'dilong' }); G.newPetLevel(11); G.skipCuts(); G.mode = 'play'; G.g.crumb = { id: 'crumb', cat: 0, cells: [[0, 0]], h: 1, w: 1, crumb: true }; }],
+  ['35_墨怪飞向计数器的半路', (G) => { G.newPetLevel(2); G.skipCuts(); G.mode = 'play'; G.demoFly('monster', 58, 1.3); G.demoFly('monster', 61, 1.39); }],
   ['20_样张_方块符号', (G) => { G.gallery('tiles'); }],
   ['21_样张_宠物15个', (G) => { G.gallery('pets'); }],
   ['22_样张_宠物黑影', (G) => { G.gallery('sil'); }],

@@ -12,12 +12,13 @@ function setClock(t) { now = t; }
 function setSizes(cell, mini) { if (cell !== sizes.cell || mini !== sizes.mini) { sizes = { cell, mini }; clearCache(); } }
 function clearCache() { for (const k in cache) delete cache[k]; cacheN = 0; }
 // 测试用的画图记录（G.drawLog）：每画一个零件记 { what, x, y, w, h, ... }
-function setLog(arr) { log = arr; }
+let logTiles = false;
+function setLog(arr, o) { log = arr; logTiles = !!(o && o.tiles); } // 方块零件每帧画几十块，默认不记（要查再开 tiles）
 function rec(what, x, y, w, h, extra) {
-  if (!log) return;
+  if (!log || (what === 'tile' && !logTiles)) return;
   const o = { what, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10, t: Math.round(now * 1000) };
   if (extra) Object.assign(o, extra);
-  log.push(o); if (log.length > 8000) log.splice(0, 2000);
+  log.push(o); if (log.length > 60000) log.splice(0, 10000);
 }
 function rrp(c, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));

@@ -20,7 +20,7 @@ const TESTS = [
   ['rules_dan', 'node'], ['rules_dan_save', 'node'], ['econ_ledger', 'node', ['40']], ['a3_measure', 'node', ['40', '--wide']],
   // 开画面的（Playwright，测的是 preview.html）
   // 段 4 画面地基（段 4 细设计第四节 T401–T421）
-  ['colorscan', 'tool'], ['seg4_save', 'node'], ['seg4_drag', 'pw'], ['seg4_skills', 'pw'], ['seg4_counter', 'pw'], ['seg4_ring', 'pw'], ['seg4_clear', 'pw'],
+  ['colorscan', 'tool'], ['seg4_save', 'node'], ['seg4_drag', 'pw'], ['seg4_skills', 'pw'], ['seg4_counter', 'pw'], ['seg4_ring', 'pw'], ['seg4_clear', 'pw'], ['seg4_rules', 'node'],
   ['wx-play', 'pw'], ['newplayer', 'pw'], ['revive', 'pw'], ['chapter_pick', 'pw'], ['gnaw_cancel', 'pw'], ['rush_sound', 'pw'], ['rush_speed', 'pw'], ['logpages_real', 'pw'], ['logimg', 'node'], ['wx-smoke', 'pw'], ['wx-copy', 'node'], ['wx-full', 'node'], ['softlock', 'node'],
 ];
 const only = process.argv.filter((a) => !a.startsWith('--')).slice(2);

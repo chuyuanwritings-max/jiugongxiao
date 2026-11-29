@@ -35,11 +35,19 @@ const SAVE = { petTutDone: true, tutorialDone: true, petStage: 20, introSeen: { 
     ok(fl.drop !== undefined && fl.flash !== undefined && fl.flash - fl.drop <= 117, 'T408 放块到开始闪 ' + (fl.flash - fl.drop) + ' 毫秒（≤ 100 + 一帧）');
     ok(after === before + 1, 'T408 消除动画放到一半时拖第二块放下：放得下（手数 ' + before + ' → ' + after + '）');
   }
+  // ---- T411 画面：正好填满 → 描一圈 +「叮」 ----
+  await start(13); await page.waitForTimeout(700);
+  const sn = await page.evaluate(() => { const G = window.__game, g = G.g; for (let k = 0; k < 81; k++) { g.board[k] = 0; g.mon[k] = null; } for (let c = 3; c <= 5; c++) { g.board[27 + c] = 1; g.board[45 + c] = 1; } g.board[38] = 1; g.board[42] = 1; g.hand[0] = G.core.PIECES['3h']; G.clearSoundLog(); G.drawLog.length = 0; return { from: G.slotCenter(0), to: G.fingerFor(g.hand[0], 4, 3) }; });
+  await drag(sn); await page.waitForTimeout(500);
+  const pr = await page.evaluate(() => ({ ding: window.__game.soundLog().includes('ding'), praise: window.__game.drawLog.some((x) => x.what === 'praise') }));
+  ok(pr.ding && pr.praise, 'T411 正好填满：描了一圈、放了「叮」');
   // ---- 冲锋关 ≤ 600 毫秒 ----
   await start(6); await page.waitForTimeout(1500);
   const mv = await page.evaluate(() => { const G = window.__game, g = G.g; for (let i = 0; i < 3; i++) { const at = g.hand[i] && g.rushGap[i]; if (at && g.rushOK(i, at.r, at.c)) return { from: G.slotCenter(i), to: G.fingerFor(g.hand[i], at.r, at.c) }; } return null; });
   await drag(mv);
   const rs = await page.evaluate(() => { const G = window.__game, now = G.clock; return G.clearing.filter((c) => c.sp && c.sp < 1).map((c) => c.t - now + 0.26 * c.sp); });
+  await page.waitForTimeout(400); const rushPraise = await page.evaluate(() => window.__game.drawLog.some((x) => x.what === 'praise'));
+  ok(!rushPraise, 'T411 冲锋关不夸');
   ok(rs.length && Math.max(...rs) <= 0.6 + 1e-6, 'T407 冲锋关一块消掉的时间表乘 0.6：最长 ' + Math.round(Math.max(...rs) * 1000) + ' 毫秒（≤ 600）');
   // ---- T402：头目亮出要跳的地方 ----
   await start(9); await page.waitForTimeout(1600);

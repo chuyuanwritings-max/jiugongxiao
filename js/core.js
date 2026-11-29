@@ -242,4 +242,15 @@ function evalBoard(board) {
 // 0.9.25 收拾：盘面上每一格是什么，用名字不用数字（Fable 代码体检第 6 步）
 // 段 1：机关匣（2）、铁石（5）拆了，编号空着不重排（留底、试玩记录里存的是数字；规则细设计附录 D 丙）
 const CELL = { EMPTY: 0, BLOCK: 1, MON: 3, BOSS: 4, METAL: 6, DIRT: 7, BRICK: 8 }; // 空 / 方块 / 小墨怪 / 头目 / 金属 / 土堆 / 冲锋关铜砖
-module.exports = { CELL, BLOCKS_CLEAR, unitFull, unitBlockedBy, goalLeft, rng, PIECES, IDS, UNITS, boxOf, canPlace, placements, anyPlacement, placeAndClear, solvable, dealHand, createGame, evalBoard };
+// 段 4（细设计第三节第 12 项、附录 A-4）：正好填满——放下的这块有 3 格以上，而且放下以后它四周上下左右一格空的都没有（挨着的全是别的块、墨怪、障碍或盘边）。
+// board = 放之前的盘面；只是告诉画面「这一下漂亮」，不给能量、不给丹
+function snugFit(board, p, r, c) {
+  if (!p || !p.cells || p.cells.length < 3) return false;
+  const placed = new Set(p.cells.map(([dr, dc]) => (r + dr) * 9 + c + dc));
+  for (const k of placed) {
+    const rr = Math.floor(k / 9), cc = k % 9;
+    for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const a = rr + dr, b = cc + dc; if (a < 0 || a > 8 || b < 0 || b > 8) continue; const j = a * 9 + b; if (!placed.has(j) && !board[j]) return false; }
+  }
+  return true;
+}
+module.exports = { snugFit, CELL, BLOCKS_CLEAR, unitFull, unitBlockedBy, goalLeft, rng, PIECES, IDS, UNITS, boxOf, canPlace, placements, anyPlacement, placeAndClear, solvable, dealHand, createGame, evalBoard };

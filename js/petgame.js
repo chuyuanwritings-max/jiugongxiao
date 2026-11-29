@@ -736,13 +736,14 @@ function createPetGame(opts) {
     const b = g.board.slice();
     const ev0 = {};
     const placed = p.cells.map(([dr, dc]) => (r + dr) * 9 + c + dc);
+    const snug = !st.rush && core.snugFit(g.board, p, r, c); // 段 4：正好填满（冲锋关块块都正好填满，不夸）
     placed.forEach((k) => { b[k] = 1; g.color[k] = ci; });
     if (p.mud !== undefined && placed[p.mud] !== undefined) g.color[placed[p.mud]] = -3; // 泥巴格落盘：普通块，颜色记 -3（和墨块 -2 一个路数；画法段 4）
     // 0.9.20（Cc 定 A）：爆竹鼠啃过的块上留着一个点着的小爆竹，放下去，上下左右挨着的土堆全打开（段 1 规则 2：变一格土色普通块，和这块一起检查满没满）
     if (p.gnawed) { [...new Set(placed.flatMap(p.blast8 ? near8 : near4))].filter((x) => b[x] === CELL.DIRT).forEach((x) => openCell(b, x, PETS.baozhu.color, ev0)); if (p.blast8) ev0.blast8 = true; } // 鼠王：周围 8 格（斜角也算）
     if (i === 4) g.crumb = null; else g.hand[i] = null;
     g.moves++;
-    const ev = Object.assign(ev0, { piece: p, r, c, placed, units: [], cells: [], collected: [], bigHits: [], petActs: [], energy: {}, sparks: [], fire: null, gained: p.cells.length, win: false });
+    const ev = Object.assign(ev0, { piece: p, r, c, placed, snug, units: [], cells: [], collected: [], bigHits: [], petActs: [], energy: {}, sparks: [], fire: null, gained: p.cells.length, win: false });
     // 1. 照常消
     const units = [];
     const placedSet = new Set(placed);

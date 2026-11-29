@@ -734,7 +734,6 @@ function juice(ev) {
   scheduleClear(ev.cells, placed.length ? placed : ev.cells, ev._colors || colorAt, monAt, sp, triple);
   // 90 闪：消除和弦（第几声照连消数：第 1–5 声五声往上，第 6 声起扫上去；冲锋关一块升一级）；一下消 5 处以上 / 过关那一手加低音大钟
   const lv = g.rush && ev.rushStep !== undefined ? ev.rushStep : Math.max(0, (ev.streak || 1) - 1);
-  P.sound(lv >= 5 ? 'sweep' : 'clear' + lv, 0); // 先记一笔（测试看连消声），真正响在 90 毫秒
   timeline.push({ t: clock + 0.09 * sp, fn: () => { P.sound(lv >= 5 ? 'sweep' : 'clear' + lv, 0.75); if (units.length >= 5 || ev.win) setTimeout(() => P.sound('dong', 0.8), 60); } });
   // 330 结果：从落点往两边碎，同时三下波浪震（「嘣嘣嘣」）；三排以上整屏再淡淡闪两下奶白光
   timeline.push({ t: clock + 0.33 * sp, fn: () => hapticWave(ev.win || ev.beat >= 5 ? CLEAR_WAVE.big : ev.beat >= 4 ? CLEAR_WAVE.combo : CLEAR_WAVE.line) });
@@ -1140,6 +1139,7 @@ function drawBoard(showGhost) {
   // 0.9.21 冲锋关宠物修之前：那个空里先多画一块铜砖，铜雀一啄就碎
   if (rushPatch && g.rush && clock < rushPatch.until && g.board[rushPatch.k] === CELL.EMPTY) rushBrick(cellX(rushPatch.k % 9), cellY(Math.floor(rushPatch.k / 9)), cell);
   drawClearing(); // 段 4：正在消的格子（先闪两下，再从落点往两边碎）
+  drawPraise(); // 段 4：正好填满的夸奖
   if (petFx.bigFlash && clock > petFx.bigFlash && clock - petFx.bigFlash < 0.32) { const a = clock - petFx.bigFlash; if (a % 0.16 < 0.08) { ctx.fillStyle = PAL.a(PAL.BASE.cream, 0.18); ctx.fillRect(0, 0, W, H); } } // 三排以上：整屏淡淡闪两下奶白光
   // 光阵（救命清格、狐火）：从那里一圈圈亮开
   rings.forEach((rg) => {
@@ -2596,6 +2596,32 @@ function bossJumpFx(bj, t0, colors) {
   timeline.push({ t: land, fn: () => { flash = Math.max(flash, 0.15); shake = Math.max(shake, 9); P.sound('stomp', 0.8); haptic('heavy'); } });
   (bj.crushed || []).forEach((k) => clearing.push({ k, ci: colors[k], t: land + (inner.includes(k) ? 0 : TIMING.stompRing / 1000), sp: 1 })); // 从里往外一圈圈碎（第 206 条）
 }
+// 正好填满的夸奖（R-075）：一道喷漆沿着这块的外沿描一圈（奶白起笔、五行亮色收笔，220 毫秒）→ 三个角上各炸一颗小爆炸星 →「叮」→ 右下角的宠物高兴地跳一下。一共不到 0.6 秒，不放字
+// 这一下要是同时消了排，描圈和「闪两下」同时放，不另外加时间。冲锋关不夸（块块都正好填满）
+function praise(ev) {
+  const cells = ev.placed || [], set = new Set(cells), s = L.cell, edges = [];
+  if (!cells.length) return;
+  let sx = 0, sy = 0; cells.forEach((k) => { sx += cellX(k % 9) + s / 2; sy += cellY(Math.floor(k / 9)) + s / 2; }); const cx = sx / cells.length, cy = sy / cells.length;
+  cells.forEach((k) => { const r = Math.floor(k / 9), c = k % 9, x = cellX(c), y = cellY(r);
+    if (!set.has(k - 9) || r === 0) edges.push([{ x, y }, { x: x + s, y }]); if (!set.has(k + 1) || c === 8) edges.push([{ x: x + s, y }, { x: x + s, y: y + s }]);
+    if (!set.has(k + 9) || r === 8) edges.push([{ x: x + s, y: y + s }, { x, y: y + s }]); if (!set.has(k - 1) || c === 0) edges.push([{ x, y: y + s }, { x, y }]); });
+  const ang = (e) => { const a = Math.atan2((e[0].y + e[1].y) / 2 - cy, (e[0].x + e[1].x) / 2 - cx) + Math.PI * 0.75; return ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); };
+  edges.sort((a, b) => ang(a) - ang(b));
+  const rows = cells.map((k) => Math.floor(k / 9)), top = Math.min(...rows), bot = Math.max(...rows), tc = cells.filter((k) => Math.floor(k / 9) === top).map((k) => k % 9), bc = cells.filter((k) => Math.floor(k / 9) === bot).map((k) => k % 9);
+  const corners = [{ x: cellX(Math.min(...tc)), y: cellY(top) }, { x: cellX(Math.max(...tc)) + s, y: cellY(top) }, { x: cellX(Math.max(...bc)) + s, y: cellY(bot) + s }];
+  petFx.praise = { edges, corners, t: clock, tone: toneOf((ev._colors || colorAt)[cells[0]] !== undefined ? g.color[cells[0]] : 0) };
+  timeline.push({ t: clock + TIMING.praiseStroke / 1000, fn: () => { P.sound('ding', 0.6); petFx.hopT = clock + 0.05; } });
+  D.rec('praise', cx - 5, cy - 5, 10, 10);
+}
+function drawPraise() {
+  const pr = petFx.praise; if (!pr) return;
+  const a = clock - pr.t, st = TIMING.praiseStroke / 1000; if (a > TIMING.praiseTotal / 1000) { petFx.praise = null; return; }
+  const n = pr.edges.length, upto = Math.min(1, a / st) * n, fade = a > 0.45 ? 1 - (a - 0.45) / 0.15 : 1;
+  ctx.globalAlpha = Math.max(0, fade);
+  pr.edges.forEach((e, i) => { if (i >= upto) return; const k = Math.min(1, upto - i); D.stroke(ctx, [e[0], { x: e[0].x + (e[1].x - e[0].x) * k, y: e[0].y + (e[1].y - e[0].y) * k }], 5, i / n < 0.35 ? PAL.BASE.cream : pr.tone.lit, 1); });
+  if (a > st) pr.corners.forEach((c, i) => { const b = a - st - i * 0.04; if (b > 0 && b < 0.3) D.star(ctx, c.x, c.y, L.cell * (0.18 + 0.2 * Math.sin(Math.min(1, b / 0.15) * Math.PI / 2)), pr.tone); });
+  ctx.globalAlpha = 1;
+}
 function spitMud(e, t0) {
   petFx.spitAt = petFx.spitAt || {}; petFx.spitAt[e.from] = t0;
   const tf = t0 + TIMING.spitLean / 1000;
@@ -2619,6 +2645,7 @@ function juicePets(ev, colorsBefore) {
   (ev.crawlClear || []).forEach((cc) => timeline.push({ t: clock + 0.45, fn: () => { const monAt = {}; cc.collected.filter((c) => c.what === 'monster').forEach((c) => { monAt[c.k] = { t: c.t || 'ink' }; }); scheduleClear(cc.cells, (ev.crawl || []).map((e) => e.to).filter((k) => cc.cells.includes(k)).concat(cc.cells.slice(0, 1)), colorsBefore, monAt, 1, false); P.sound('clear' + Math.min(4, Math.max(0, (g.streak || 1) - 1)), 0.7); if (monK.size) setTimeout(() => P.sound('pop', 0.55), 250); shake = Math.max(shake, 5); flash = Math.max(flash, 0.15); haptic('medium'); } })); // 墨怪爬进去凑满：当场消
   if (ev.bossJumpPlan !== undefined) timeline.push({ t: clock + 0.15, fn: () => { P.sound('skitter', 0.5); haptic('medium'); } });
   juicePK(ev);
+  if (ev.snug && !g.rush) praise(ev); // 段 4：正好填满的夸奖
   // 段 4：消一排，一点光从那排正中间飞到能量环（第 7 步 ringFlights）；原来「同色的块化成光点飞到宠物身上」拿掉
   if (ev.lit) { ev.lit.forEach((k, j) => setTimeout(() => P.sound('chain' + Math.min(12, g.evLit.size - ev.lit.length + j + 1), 0.6), j * 80)); }
   const burst = (k, col, n, sp) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let i = 0; i < n; i++) { const a2 = Math.random() * Math.PI * 2, v = (sp || 100) * (0.6 + Math.random() * 0.8); addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 90, t: clock, life: 0.55, s: 3 + Math.random() * 4, col }); } };
@@ -2638,7 +2665,7 @@ function juicePets(ev, colorsBefore) {
     timeline.push({ t: clock + 0.1, fn: () => P.sound('combo2', 0.5) });
   }
   if (ev.bossJump) bossJumpFx(ev.bossJump, clock, colorsBefore);
-  if (ev.bigHits.length) {
+  if (ev.bigHits.some((h) => !h.fire || (ev.skill && ev.skill.kind === 'fire'))) { // R-135：火苗烧的那一下不算挨打，头目不抖
     petFx.bossHit = clock; shake = Math.max(shake, 6); P.sound('thump', 0.75); haptic('medium'); // 头目挨打「嘭」
     // 碎掉的那颗红心飞出去
     const k0 = g.bigCells[0], x = cellX(k0 % 9) + L.cell, y = cellY(Math.floor(k0 / 9)) - 4;

@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = '64d766450008';</script>
+<script>window.__BUILD = '61c37097739a';</script>
 <script>
 // 游戏修改器：只有本机修改器服务打开、链接带 ?edit 时才加载（这段只在网页里，微信包里没有）
 if (/[?&]edit\b/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.write('<script src="/__editor/editor.js"><\/script>');
@@ -1784,7 +1784,7 @@ function paintBrick(c, s) { // 冲锋关的砖：黄铜色，两行错开的砖�
 function paintTile(c, kind, s, state) {
   const art = TILE_ART[kind];
   if (art && art.img) { c.drawImage(art.img, 0, 0, s, s); return; }
-  if (kind[0] === 'b') { const e = +kind.slice(1) || 0; paintBlock(c, state === 'dim' ? GREY : PAL.elem(e), s, state, e); return; }
+  if (/^b\d$/.test(kind)) { const e = +kind[1]; paintBlock(c, state === 'dim' ? GREY : PAL.elem(e), s, state, e); return; }
   if (kind === 'old') { paintBlock(c, state === 'dim' ? GREY : OLD, s, state, undefined); return; }
   if (kind === 'ink') { if (state === 'dim') paintBlock(c, GREY, s, '', undefined); else paintInk(c, s, state); return; }
   if (kind === 'metal') { paintMetal(c, s, state === 'lit'); return; }
@@ -1820,13 +1820,22 @@ function star(ctx, cx, cy, r, tn, hollow) {
   rec('star', cx - r, cy - r, r * 2, r * 2, { hollow: !!hollow });
   if (r < 0.5) return;
   tn = tn || PAL.TONES.jin;
+  if (!hollow && mk) { // 实心星提前画好存起来（同屏碎片多的时候保证 60 帧）：按 4 像素一档缓存
+    const R = Math.max(4, Math.ceil(r / 4) * 4), key = 'star|' + tn.lit + '|' + R;
+    let cv = cache[key];
+    if (!cv) { if (cacheN > 300) clearCache(); const px = Math.ceil((R * 2 + 4) * DPR); cv = mk(px, px); const c = cv.getContext('2d'); c.scale(px / (R * 2 + 4), px / (R * 2 + 4)); paintStar(c, R + 2, R + 2, R, tn); cache[key] = cv; cacheN++; }
+    const sz = (r / R) * (R * 2 + 4); ctx.drawImage(cv, cx - sz / 2, cy - sz / 2, sz, sz); return;
+  }
   if (hollow) {
     starPath(ctx, cx, cy, r); ctx.lineJoin = 'round'; ctx.strokeStyle = tn.edge; ctx.lineWidth = Math.max(3, r * 0.22); ctx.stroke();
     starPath(ctx, cx, cy, r); ctx.strokeStyle = tn.lit; ctx.lineWidth = Math.max(1.5, r * 0.11); ctx.stroke(); ctx.lineJoin = 'miter';
     return;
   }
-  starPath(ctx, cx, cy, r); ctx.fillStyle = tn.lit; ctx.fill(); ctx.strokeStyle = tn.edge; ctx.lineWidth = Math.max(1, r * 0.1); ctx.stroke();
-  if (r > 5) { ctx.strokeStyle = CREAM; ctx.lineWidth = Math.max(1, r * 0.12); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - r * 0.3, cy - r * 0.05); ctx.lineTo(cx - r * 0.08, cy - r * 0.32); ctx.stroke(); ctx.lineCap = 'butt'; }
+  paintStar(ctx, cx, cy, r, tn);
+}
+function paintStar(c, cx, cy, r, tn) {
+  starPath(c, cx, cy, r); c.fillStyle = tn.lit; c.fill(); c.strokeStyle = tn.edge; c.lineWidth = Math.max(1, r * 0.1); c.stroke();
+  if (r > 5) { c.strokeStyle = CREAM; c.lineWidth = Math.max(1, r * 0.12); c.lineCap = 'round'; c.beginPath(); c.moveTo(cx - r * 0.3, cy - r * 0.05); c.lineTo(cx - r * 0.08, cy - r * 0.32); c.stroke(); c.lineCap = 'butt'; }
 }
 // ---------- 符号 2：箭头（粗短、三角头、方尾）----------
 function arrow(ctx, cx, cy, len, ang, tn) {
@@ -1854,7 +1863,7 @@ function foot(ctx, cx, cy, size, ang, tn, alpha) {
   const one = (fx, fy) => {
     ctx.fillStyle = tn.lit; ctx.strokeStyle = tn.edge; ctx.lineWidth = Math.max(1, size * 0.035);
     ctx.beginPath(); ctx.ellipse(fx, fy, size * 0.11, size * 0.15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    for (let t = -1; t <= 1; t++) { ctx.beginPath(); ctx.arc(fx + t * size * 0.085, fy - size * 0.21 - (t ? 0 : size * 0.025), size * 0.045, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    for (let t = -1; t <= 1; t++) { ctx.beginPath(); ctx.arc(fx + t * size * 0.085, fy - size * 0.2 - (t ? 0 : size * 0.03), size * 0.052, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
   };
   one(-size * 0.16, size * 0.13); one(size * 0.16, -size * 0.1);
   ctx.restore();
@@ -2520,6 +2529,7 @@ const scr = P.setup(onTouch);
 T.rec('o', VERSION, Math.round(scr.width), Math.round(scr.height), Math.round(Date.now() / 1000)); // 试玩记录：开游戏
 let ctx = scr.ctx; // let：过场要借现成的画法（petIcon、inkMonster）画到离屏画布上，见 withCtx
 const { width: W, height: H, dpr } = scr;
+D.init({ makeCanvas: P.makeCanvas, dpr }); ART.init({ makeCanvas: P.makeCanvas, dpr, loadImage: P.loadImage }); // 段 4：零件、宠物画到离屏小画布上缓存
 function withCtx(c2, fn) { const keep = ctx; ctx = c2; try { fn(); } finally { ctx = keep; } }
 const L = {};
 // 微信右上角的胶囊按钮（「···」和关闭）永远盖在最上面。地图页的设置齿轮和「›」、宠物园的丹数原来正好在它底下（看不见、点了是关游戏）：
@@ -2610,7 +2620,9 @@ let last = t0;
 let clock = 0; // 秒，画面用
 let stopUntil = 0; // 顿帧
 let shake = 0;
-let fx = []; // 特效粒子
+let fx = []; // 特效粒子（段 4：只用三样涂鸦零件拼——爆炸星 star、喷漆点 spray、涂鸦线跟着飞的东西画；碎片 shard 是爆炸星炸出来的小块）
+const FX_MAX = 120; // 同屏碎片最多 120 个，多了就不再生（T419）
+function addFx(o) { if (fx.length < FX_MAX) fx.push(o); }
 let texts = []; // 跳字
 let clearing = []; // 正在碎掉的块 { k, t }
 let handSeen = [null, null, null, null], handAt = [0, 0, 0, 0]; // 托盘每格上次画的是哪块、什么时候换上的（滑上来的动画）
@@ -3095,15 +3107,15 @@ function juice(ev) {
     const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2;
     for (let n = 0; n < (ev.beat >= 4 ? 4 : 3); n++) {
       const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * (80 + ev.beat * 40);
-      fx.push({ kind: 'shard', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, t: clock, life: 0.5 + Math.random() * 0.3, s: 3 + Math.random() * 4 });
+      addFx({ kind: 'shard', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, t: clock, life: 0.5 + Math.random() * 0.3, s: 3 + Math.random() * 4 });
     }
-    if (Math.random() < 0.5) fx.push({ kind: 'steam', x, y, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 40, t: clock, life: 0.7 + Math.random() * 0.4, s: L.cell * 0.4 });
+    if (Math.random() < 0.5) addFx({ kind: 'steam', x, y, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 40, t: clock, life: 0.7 + Math.random() * 0.4, s: L.cell * 0.4 });
   });
   if (ev.beat >= 4) {
     // 齿轮崩飞
     for (let n = 0; n < 4 + ev.combo * 2; n++) {
       const a = Math.random() * Math.PI * 2, sp = 150 + Math.random() * 200;
-      fx.push({ kind: 'gear', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, t: clock, life: 0.9, s: 6 + Math.random() * 8, a: Math.random() * 6 });
+      addFx({ kind: 'gear', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, t: clock, life: 0.9, s: 6 + Math.random() * 8, a: Math.random() * 6 });
     }
   }
   if (ev.beat >= 5) {
@@ -3642,8 +3654,8 @@ function drawFx() {
     const a = 1 - (clock - f.t) / f.life;
     ctx.globalAlpha = Math.max(0, a);
     if (f.kind === 'shard') { ctx.fillStyle = f.col || (a > 0.6 ? COL.brassLight : COL.brass); ctx.fillRect(f.x, f.y, f.s, f.s); }
-    else if (f.kind === 'steam') { ctx.fillStyle = COL.steam; ctx.beginPath(); ctx.arc(f.x, f.y, f.s * (1.6 - a), 0, Math.PI * 2); ctx.fill(); }
-    else if (f.kind === 'gear') gearIcon(f.x, f.y, f.s, f.a, COL.copper);
+    else if (f.kind === 'steam' || f.kind === 'spray') D.spray(ctx, f.x, f.y, f.s * (1.3 - a * 0.3), f.col || PAL.BASE.cream, f.seed || 1);
+    else if (f.kind === 'gear' || f.kind === 'star') D.star(ctx, f.x, f.y, f.s * (0.6 + (1 - a) * 0.6), f.tone || PAL.brass);
     ctx.globalAlpha = 1;
   });
   texts.forEach((t) => {
@@ -3688,7 +3700,7 @@ function reviveFx() {
   gone.forEach((k, j) => {
     clearing.push({ k, t: clock + j * 0.04 });
     const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2;
-    for (let n = 0; n < 5; n++) { const a2 = Math.random() * Math.PI * 2, v = 80 + Math.random() * 140; fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 120, t: clock + j * 0.04, life: 0.6, s: 3 + Math.random() * 4 }); }
+    for (let n = 0; n < 5; n++) { const a2 = Math.random() * Math.PI * 2, v = 80 + Math.random() * 140; addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 120, t: clock + j * 0.04, life: 0.6, s: 3 + Math.random() * 4 }); }
   });
   if (gone.length) { rings.push({ t: clock, big: true }); flash = Math.max(flash, 0.35); shake = Math.max(shake, 8); P.sound('combo3', 0.8); haptic('heavy'); }
   handSeen = [null, null, null, null]; // 换过的块也滑上来
@@ -4811,7 +4823,7 @@ function drawPetCaption() {
 function juiceOpening(ev) {
   const t0 = clock + 0.5;
   (ev.crawl || []).forEach((e) => { monSlide[e.to] = { from: e.from, t: t0 }; timeline.push({ t: t0, fn: () => P.sound('skitter', 0.5) }); });
-  (ev.moss || []).forEach((e) => timeline.push({ t: t0 + 0.2, fn: () => { const x = cellX(e.k % 9) + L.cell / 2, y = cellY(Math.floor(e.k / 9)) + L.cell / 2; for (let n = 0; n < 6; n++) { const a2 = Math.random() * Math.PI * 2, v = 30 + Math.random() * 40; fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 40, t: clock, life: 0.5, s: 3, col: PAL.TONES.mu.shade }); } } }));
+  (ev.moss || []).forEach((e) => timeline.push({ t: t0 + 0.2, fn: () => { const x = cellX(e.k % 9) + L.cell / 2, y = cellY(Math.floor(e.k / 9)) + L.cell / 2; for (let n = 0; n < 6; n++) { const a2 = Math.random() * Math.PI * 2, v = 30 + Math.random() * 40; addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 40, t: clock, life: 0.5, s: 3, col: PAL.TONES.mu.shade }); } } }));
   (ev.mudSpit || []).forEach((e, j) => { petInk.push({ from: { x: cellX(e.from % 9) + L.cell / 2, y: cellY(Math.floor(e.from / 9)) + L.cell / 2 }, toSlot: e.slot, t: t0 + j * 0.1, mud: true }); timeline.push({ t: t0 + 0.35 + j * 0.1, fn: () => { P.sound('crunch', 0.5); haptic('light'); handSeen[e.slot] = null; } }); });
   if (ev.bossJump) { timeline.push({ t: t0, fn: () => { flash = 0.2; shake = Math.max(shake, 9); P.sound('dong', 0.75); haptic('heavy'); } }); const tl = ev.bossJump.to; (ev.bossJump.crushed || []).forEach((k) => { const d = Math.abs(Math.floor(k / 9) - Math.floor(tl / 9)) + Math.abs((k % 9) - (tl % 9)); clearing.push({ k, t: t0 + 0.05 + d * 0.04 }); }); }
   if (ev.blockedFull && ev.blockedFull.length) timeline.push({ t: t0, fn: () => { P.sound('deny', 0.5); haptic('light'); petFx.blockedAt = { cells: [].concat(...ev.blockedFull.map((b) => b.at)), t: clock }; } }); // 摆满被堵：障碍那格闪一下（闪法段 4）
@@ -4823,9 +4835,9 @@ function juicePets(ev, colorsBefore) {
   // 0.9.17：墨怪爬（从原来那格蹦过去）、冒脚印、金属被啄碎、冲锋关补格子
   (ev.crawl || []).forEach((e, j) => { monSlide[e.to] = { from: e.from, t: clock + 0.12 + j * 0.05 }; timeline.push({ t: clock + 0.12 + j * 0.05, fn: () => P.sound('skitter', 0.4) }); });
   if (ev.footprint && ev.footprint.length) timeline.push({ t: clock + 0.2, fn: () => P.sound('skitter', 0.22) });
-  (ev.metal || []).forEach((k) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let n = 0; n < 12; n++) { const a2 = Math.random() * Math.PI * 2, v = 90 + Math.random() * 140; fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 110, t: clock, life: 0.6, s: 3 + Math.random() * 4, col: PAL.brass.lit }); } shake = Math.max(shake, 5); P.sound('shing', 0.55); haptic('medium'); });
+  (ev.metal || []).forEach((k) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let n = 0; n < 12; n++) { const a2 = Math.random() * Math.PI * 2, v = 90 + Math.random() * 140; addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 110, t: clock, life: 0.6, s: 3 + Math.random() * 4, col: PAL.brass.lit }); } shake = Math.max(shake, 5); P.sound('shing', 0.55); haptic('medium'); });
   (ev.refill || []).forEach((k, j) => { cellIn[k] = clock + 0.3 + j * 0.006; });
-  (ev.blast || []).forEach((k) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let n = 0; n < 16; n++) { const a2 = Math.random() * Math.PI * 2, v = 100 + Math.random() * 160; fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 140, t: clock, life: 0.7, s: 3 + Math.random() * 5, col: Math.random() < 0.5 ? PAL.TONES.jin.base : PAL.brass.lit }); } rings.push({ t: clock, big: false, at: { x, y } }); flash = Math.max(flash, 0.2); shake = Math.max(shake, 7); P.sound('bolt', 0.8); P.sound('thump', 0.5); haptic('heavy'); }); // 小爆竹炸塌土堆
+  (ev.blast || []).forEach((k) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let n = 0; n < 16; n++) { const a2 = Math.random() * Math.PI * 2, v = 100 + Math.random() * 160; addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 140, t: clock, life: 0.7, s: 3 + Math.random() * 5, col: Math.random() < 0.5 ? PAL.TONES.jin.base : PAL.brass.lit }); } rings.push({ t: clock, big: false, at: { x, y } }); flash = Math.max(flash, 0.2); shake = Math.max(shake, 7); P.sound('bolt', 0.8); P.sound('thump', 0.5); haptic('heavy'); }); // 小爆竹炸塌土堆
   (ev.mudSpit || []).forEach((e, j) => { petInk.push({ from: { x: cellX(e.from % 9) + L.cell / 2, y: cellY(Math.floor(e.from / 9)) + L.cell / 2 }, toSlot: e.slot, t: clock + 0.2 + j * 0.1, mud: true }); timeline.push({ t: clock + 0.55 + j * 0.1, fn: () => { P.sound('crunch', 0.5); haptic('light'); handSeen[e.slot] = null; } }); });
   if (ev.rushFix && !ev.rushBoard) playRushFix(ev.rushFix, clock + 0.25); // 0.9.22 每放一块，宠物都从右下角飞出去修一下剩下的
   if (ev.rushBurst) { ev.rushBurst.forEach((k) => clearing.push({ k, t: clock + 0.06 + ((k % 9) + Math.floor(k / 9)) * 0.008 })); timeline.push({ t: clock + 0.08, fn: () => { P.sound('dong', 0.75); flash = Math.max(flash, 0.25); shake = Math.max(shake, 8); haptic('heavy'); } }); } // 0.9.21 三块塞完：剩下的铜砖整盘炸开
@@ -4839,7 +4851,7 @@ function juicePets(ev, colorsBefore) {
     sp.cells.slice(0, 9).forEach((k, j) => flyers.push({ what: 'spark', pet: sp.id, col: blk(PG.PETS[sp.id].color)[1], x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2, t: clock + 0.05 + j * 0.03, to }));
   });
   if (ev.lit) { ev.lit.forEach((k, j) => setTimeout(() => P.sound('chain' + Math.min(12, g.evLit.size - ev.lit.length + j + 1), 0.6), j * 80)); }
-  const burst = (k, col, n, sp) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let i = 0; i < n; i++) { const a2 = Math.random() * Math.PI * 2, v = (sp || 100) * (0.6 + Math.random() * 0.8); fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 90, t: clock, life: 0.55, s: 3 + Math.random() * 4, col }); } };
+  const burst = (k, col, n, sp) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let i = 0; i < n; i++) { const a2 = Math.random() * Math.PI * 2, v = (sp || 100) * (0.6 + Math.random() * 0.8); addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 90, t: clock, life: 0.55, s: 3 + Math.random() * 4, col }); } };
   const mark = (tab, k) => { petFx[tab] = petFx[tab] || {}; petFx[tab][k] = clock; };
   (ev.shellCrack || []).forEach((h) => { mark('shellHit', h.k); burst(h.k, PAL.grey, 10 * h.n + (h.left === 0 ? 12 : 0), h.left === 0 ? 220 : 160); burst(h.k, PAL.BASE.cream, 4, 120); P.sound(h.left === 0 ? 'combo2' : 'tap', 0.9); shake = Math.max(shake, h.left === 0 ? 6 : 4); haptic('medium'); }); // 甲掉一层：铁片飞出去；最后一层碎掉更响更大
   (ev.colorMiss || []).forEach((k) => { mark('colorMiss', k); P.sound('tap', 0.4); });
@@ -4848,7 +4860,7 @@ function juicePets(ev, colorsBefore) {
   (ev.bombs || []).forEach((e) => { burst(e.k, PAL.brass.lit, 16, 200); e.cells.forEach((k) => burst(k, PAL.panel, 4, 60)); flash = Math.max(flash, 0.25); shake = Math.max(shake, 8); P.sound('combo4', 0.7); haptic('heavy'); });
   (ev.spawns || []).forEach((e, j) => { monIn[e.to] = clock + j * 0.08; burst(e.to, PAL.panelOn, 6, 80); P.sound('select', 0.4); });
   (ev.armorBounce || []).forEach((k) => { petFx.armorBounce = petFx.armorBounce || {}; petFx.armorBounce[k] = clock; P.sound('tap', 0.7); });
-  (ev.armorBreak || []).forEach((k) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let n = 0; n < 8; n++) { const a2 = Math.random() * Math.PI * 2, sp = 80 + Math.random() * 120; fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp - 100, t: clock + 0.4, life: 0.6, s: 4 + Math.random() * 4 }); } });
+  (ev.armorBreak || []).forEach((k) => { const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let n = 0; n < 8; n++) { const a2 = Math.random() * Math.PI * 2, sp = 80 + Math.random() * 120; addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp - 100, t: clock + 0.4, life: 0.6, s: 4 + Math.random() * 4 }); } });
   if (ev.bossSpit !== undefined) {
     // 大墨怪往那一格吐一团墨（墨团划弧线飞过去）
     const from = { x: cellX(g.bigCells[0] % 9) + L.cell, y: cellY(Math.floor(g.bigCells[0] / 9)) + L.cell };
@@ -4861,7 +4873,7 @@ function juicePets(ev, colorsBefore) {
     petFx.bossHit = clock; shake = Math.max(shake, 6); P.sound('thump', 0.75); haptic('medium'); // 头目挨打「嘭」
     // 碎掉的那颗红心飞出去
     const k0 = g.bigCells[0], x = cellX(k0 % 9) + L.cell, y = cellY(Math.floor(k0 / 9)) - 4;
-    for (let n = 0; n < 8; n++) { const a2 = Math.random() * Math.PI * 2, sp = 90 + Math.random() * 120; fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp - 120, t: clock, life: 0.6, s: 4 + Math.random() * 3 }); }
+    for (let n = 0; n < 8; n++) { const a2 = Math.random() * Math.PI * 2, sp = 90 + Math.random() * 120; addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp - 120, t: clock, life: 0.6, s: 4 + Math.random() * 3 }); }
   }
   // 宠物一只只出手：头像跳一下 → 一道光连到棋盘 → 效果
   let t = clock + 0.3;
@@ -4894,7 +4906,7 @@ function juicePets(ev, colorsBefore) {
       const reach = t + jump + j * per;
       const bite = style === 'spin' ? spinEnd : reach; // 蚕：一路补满，补完整排一起消
       ghosts.push({ k, t: bite, appear: inkCells.has(k) ? reach : 0, ci: colorsBefore[k] === undefined ? 0 : colorsBefore[k], ink: inkCells.has(k), rock: g.board[k] === CELL.EMPTY && (ev.rocks || []).includes(k), mon: monAt[k] || null });
-      if (j % 2 === 0 && style !== 'spin') timeline.push({ t: bite, fn: () => { P.sound(style === 'fly' ? 'tap' : 'pick', 0.5); const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let c2 = 0; c2 < 4; c2++) { const a2 = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 90; fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp - 60, t: clock, life: 0.45, s: 3 + Math.random() * 3 }); } } });
+      if (j % 2 === 0 && style !== 'spin') timeline.push({ t: bite, fn: () => { P.sound(style === 'fly' ? 'tap' : 'pick', 0.5); const x = cellX(k % 9) + L.cell / 2, y = cellY(Math.floor(k / 9)) + L.cell / 2; for (let c2 = 0; c2 < 4; c2++) { const a2 = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 90; addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp - 60, t: clock, life: 0.45, s: 3 + Math.random() * 3 }); } } });
     });
     timeline.push({ t, fn: () => { P.sound(style === 'spit' ? 'combo2' : 'select', 0.6); if (act.rescue) flash = 0.3; } });
     if (style === 'spin') timeline.push({ t: spinEnd, fn: () => { P.sound('line', 0.7); flash = 0.12; } });
@@ -4910,7 +4922,7 @@ let rushPatch = null, rushMud = null;
 function playRushFix(fix, t0) {
   if (!fix || !g || !g.team || !g.team.length) return;
   const from = petPos(0), hitT = t0 + 0.26;
-  const shards = (x, y, cols) => { for (let n = 0; n < 9; n++) { const a2 = Math.random() * Math.PI * 2, v = 80 + Math.random() * 120; fx.push({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 90, t: clock, life: 0.5, s: 3 + Math.random() * 3, col: cols[n % cols.length] }); } };
+  const shards = (x, y, cols) => { for (let n = 0; n < 9; n++) { const a2 = Math.random() * Math.PI * 2, v = 80 + Math.random() * 120; addFx({ kind: 'shard', x, y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 90, t: clock, life: 0.5, s: 3 + Math.random() * 3, col: cols[n % cols.length] }); } };
   // 段 3 规则 9：五种修法。啄 / 烧 / 补都是飞到盘上那一格（补的那格画面先不画空，正式画法段 4、6）；转是跳到手上那块（先不画转歪）
   if (fix.kind === 'peck' || fix.kind === 'fire' || fix.kind === 'silk') {
     const k = fix.k, pt = { x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 };
@@ -4931,13 +4943,13 @@ let drainInk = []; // 墨怪冲宠物喷的墨团（0.9.8）
 // 怪和宠物 PK 的画面（0.9.8，照 ../九宫消_宠物系统重做_20261125.md 第十三节）：技能块炸开、克住了、打不动、偷能量、下一波
 function juicePK(ev) {
   const at = (k) => ({ x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 });
-  const burst = (k, col, n, sp, delay) => { const c = at(k); for (let i = 0; i < n; i++) { const a2 = Math.random() * Math.PI * 2, v = (sp || 100) * (0.6 + Math.random() * 0.8); fx.push({ kind: 'shard', x: c.x, y: c.y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 90, t: clock + (delay || 0), life: 0.55, s: 3 + Math.random() * 4, col }); } };
+  const burst = (k, col, n, sp, delay) => { const c = at(k); for (let i = 0; i < n; i++) { const a2 = Math.random() * Math.PI * 2, v = (sp || 100) * (0.6 + Math.random() * 0.8); addFx({ kind: 'shard', x: c.x, y: c.y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 90, t: clock + (delay || 0), life: 0.55, s: 3 + Math.random() * 4, col }); } };
   if (ev.skill) {
     // 0.9.12 四种本事各演各的：啄 = 一格一格「笃」；啃手上 = 托盘那块掉渣；吐丝 = 绿丝绕成一团；火星 = 一团火
     const sk = ev.skill, col = blk(PG.PETS[sk.pet].color)[1];
     if (sk.hand !== undefined) {
       const c = slotCenter(sk.hand);
-      for (let n = 0; n < 12; n++) { const a2 = Math.random() * Math.PI * 2, v = 60 + Math.random() * 90; fx.push({ kind: 'shard', x: c.x, y: c.y - 10, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 80, t: clock, life: 0.6, s: 3 + Math.random() * 3, col }); }
+      for (let n = 0; n < 12; n++) { const a2 = Math.random() * Math.PI * 2, v = 60 + Math.random() * 90; addFx({ kind: 'shard', x: c.x, y: c.y - 10, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 80, t: clock, life: 0.6, s: 3 + Math.random() * 3, col }); }
       P.sound('crunch', 0.8); haptic('medium'); // 啃「咔嚓」
     } else {
       const kind = sk.kind;
@@ -5509,6 +5521,43 @@ function fixSave() {
   if (save.switchTeach !== undefined && !(obj(save.switchTeach) && save.pets[save.switchTeach.id] && save.petOrder.length > 1)) delete save.switchTeach; // 段 3：教换宠物的记号坏了 / 那只没了就不教
 }
 
+// ---------- 段 4 核对用的样张页（只给 Kira 截图核对，测试里 G.gallery('tiles' | 'pets' | 'foes') 打开；游戏里进不来）----------
+let galleryName = null;
+function drawGallery() {
+  CH = PAL.chapter(0); drawBg(); D.setSizes(40, 22);
+  const nm = galleryName, row = (y) => y;
+  if (nm === 'tiles') {
+    // 1 五色方块并排：本色 / 这一排会消（亮）/ 不行（灰）；托盘小格
+    for (let e = 0; e < 5; e++) { const x = 20 + e * 52; D.tile(ctx, 'b' + e, x, row(20), 40, ''); D.tile(ctx, 'b' + e, x, 66, 40, 'lit'); D.tile(ctx, 'b' + e, x, 112, 40, 'dim'); D.tile(ctx, 'b' + e, x + 9, 160, 22, ''); }
+    // 2 金色方块、金属、黄铜砖并排；土色方块、土堆、泥巴格并排；坑、预放的旧块
+    [['b0', 'metal', 'brick'], ['b1', 'dirt', 'ink'], ['pit', 'old']].forEach((r, n) => r.forEach((k, m) => D.tile(ctx, k, 20 + m * 52, 200 + n * 50, 40, '')));
+    // 3 四个符号 + 涂鸦零件
+    D.star(ctx, 200, 222, 18, PAL.TONES.jin); D.star(ctx, 246, 222, 18, PAL.TONES.tu, true); D.star(ctx, 290, 222, 12, PAL.foe); D.star(ctx, 330, 222, 8, PAL.TONES.shui);
+    D.arrow(ctx, 220, 272, 34, 0, PAL.TONES.jin); D.arrow(ctx, 280, 272, 34, Math.PI / 2, PAL.TONES.jin); D.arcArrow(ctx, 330, 272, 16, -Math.PI * 0.9, -Math.PI * 0.2, PAL.TONES.shui);
+    D.foot(ctx, 220, 330, 36, 0, PAL.foe); D.foot(ctx, 300, 340, 80, Math.PI / 2, PAL.foe);
+    D.counter.reset('g1', 7); D.counter.draw(ctx, 'g1', 20, 360, 34, (c2, x, y, sz) => monFace('ink', x, y, sz * 0.4));
+    D.counter.reset('g2', 9); D.counter.draw(ctx, 'g2', 20, 404, 34, (c2, x, y, sz) => bossFace('spit', x, y, sz * 0.38));
+    D.counter.reset('g3', 24); D.counter.draw(ctx, 'g3', 20, 448, 34, (c2, x, y, sz) => D.tile(ctx, 'b0', x - sz * 0.35, y - sz * 0.35, sz * 0.7));
+    D.spray(ctx, 200, 420, 18, PAL.TONES.mu.lit, 3); D.stroke(ctx, [{ x: 240, y: 400 }, { x: 270, y: 420 }, { x: 300, y: 410 }, { x: 330, y: 440 }, { x: 360, y: 430 }], 6, PAL.TONES.huo.lit, 1);
+    // 黄铜刻度环：差一格满 / 刚攒满
+    D.ring.draw(ctx, 80, 560, 34, 8, 7, PAL.TONES.jin); D.ring.draw(ctx, 180, 560, 34, 11, 11, PAL.TONES.huo, { flash: true }); D.ring.draw(ctx, 280, 560, 34, 3, 1, PAL.TONES.shui);
+    drawSkillPiece({ special: 'skill', pet: 'tongque', kind: 'peck' }, 40, 640, 40, 1, 'lit'); drawSkillPiece({ special: 'skill', pet: 'baozhu', kind: 'gnaw' }, 100, 640, 40, 1, 'lit'); drawSkillPiece({ special: 'skill', pet: 'baozhu', kind: 'gnaw' }, 160, 640, 40, 1, 'dim', true);
+    drawSkillPiece({ special: 'skill', pet: 'modou', kind: 'silk' }, 220, 640, 40, 1, ''); drawSkillPiece({ special: 'skill', pet: 'huli', kind: 'fire' }, 280, 640, 40, 1, ''); drawSkillPiece({ special: 'skill', pet: 'lvgui', kind: 'turn' }, 340, 640, 40, 1, '');
+    const q = { cells: [[0, 0], [0, 1], [0, 2]], w: 3, h: 1, gnawed: 1 }; drawPiece(q, 90, 700, 40, 1, 1);
+  } else if (nm === 'pets' || nm === 'sil') {
+    // 15 个宠物样子排成 5 行 3 列（sil = 全涂成黑影）；最右一列是 24 像素的小样
+    const ids = [['tongque', 'jinchique', 'dapeng'], ['baozhu', 'baozhuwang', 'dilong'], ['modou', 'canjian', 'hudie'], ['huli', 'sanweihu', 'jiuweihu'], ['lvgui', 'dagui', 'xuanwu']];
+    const cw = Math.min(96, (W - 60) / 3.4);
+    ids.forEach((r, n) => r.forEach((id, m) => { const x = 14 + m * (cw + 6) + cw / 2, y = 30 + n * (cw + 18) + cw / 2; ctx.fillStyle = PAL.panel; ctx.fillRect(x - cw / 2, y - cw / 2, cw, cw); ART.drawPet(ctx, id, x, y, cw, nm === 'sil' ? 'sil' : 'idle'); ART.drawPet(ctx, id, W - 30 - (2 - m) * 0, y - cw * 0.3 + m * 26, 24, nm === 'sil' ? 'sil' : 'idle'); }));
+  } else if (nm === 'foes') {
+    // 墨怪和五只宠物放一起：敌我一眼分得出吗
+    ['ink', 'moss', 'sticky'].forEach((k, n) => monFace(k, 50 + n * 80, 80, 26));
+    bossFace('spit', 110, 200, 52); bossFace('mud', 270, 200, 52);
+    ['tongque', 'baozhu', 'modou', 'huli', 'lvgui'].forEach((id, n) => ART.drawPet(ctx, id, 40 + n * 72, 330, 64, 'idle'));
+    ['ink', 'moss', 'sticky'].forEach((k, n) => monFace(k, 60 + n * 120, 420, 16, { scared: true }));
+  }
+}
+
 // ---------- 主循环 ----------
 let lastModeRec = null;
 let frameBad = 0; // 连着几帧画到一半出错
@@ -5552,6 +5601,8 @@ function frameBody() {
     drawSettings();
   } else if (mode === 'logpages') {
     drawLogPages();
+  } else if (mode === 'gallery') {
+    drawGallery();
   } else if (mode === 'camp') {
     drawCamp();
   } else if (mode === 'map') {
@@ -5634,6 +5685,7 @@ P.exposeForTest('__game', {
   reset() { save = freshSave(); persist(); newPetLevel(0); },
   setSave(o) { Object.assign(save, o); persist(); },
   get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipCuts() { while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
+  gallery(nm) { CUT.clear(); galleryName = nm; mode = 'gallery'; }, // 段 4：核对用的样张页
   soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get drag() { return drag; },
 });
 

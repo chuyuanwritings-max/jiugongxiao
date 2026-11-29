@@ -17,6 +17,10 @@ const SCENES = [
   ['09_第12关土堆', (G) => { G.newPetLevel(11); G.skipCuts(); G.mode = 'play'; }],
   ['10_第14关粘墨怪', (G) => { G.newPetLevel(13); G.skipCuts(); G.mode = 'play'; }],
   ['11_第20关头目', (G) => { G.newPetLevel(19); G.skipCuts(); G.mode = 'play'; }],
+  ['20_样张_方块符号', (G) => { G.gallery('tiles'); }],
+  ['21_样张_宠物15个', (G) => { G.gallery('pets'); }],
+  ['22_样张_宠物黑影', (G) => { G.gallery('sil'); }],
+  ['23_样张_墨怪和宠物', (G) => { G.gallery('foes'); }],
   ['12_结算', (G) => { G.newPetLevel(3); G.skipCuts(); G.mode = 'play'; const g = G.g; g.over = true; g.won = true; g.reason = 'win'; G.endGame(); G.skipCuts(); }],
 ];
 (async () => {

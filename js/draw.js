@@ -97,7 +97,7 @@ function paintBrick(c, s) { // 冲锋关的砖：黄铜色，两行错开的砖�
 function paintTile(c, kind, s, state) {
   const art = TILE_ART[kind];
   if (art && art.img) { c.drawImage(art.img, 0, 0, s, s); return; }
-  if (kind[0] === 'b') { const e = +kind.slice(1) || 0; paintBlock(c, state === 'dim' ? GREY : PAL.elem(e), s, state, e); return; }
+  if (/^b\d$/.test(kind)) { const e = +kind[1]; paintBlock(c, state === 'dim' ? GREY : PAL.elem(e), s, state, e); return; }
   if (kind === 'old') { paintBlock(c, state === 'dim' ? GREY : OLD, s, state, undefined); return; }
   if (kind === 'ink') { if (state === 'dim') paintBlock(c, GREY, s, '', undefined); else paintInk(c, s, state); return; }
   if (kind === 'metal') { paintMetal(c, s, state === 'lit'); return; }
@@ -133,13 +133,22 @@ function star(ctx, cx, cy, r, tn, hollow) {
   rec('star', cx - r, cy - r, r * 2, r * 2, { hollow: !!hollow });
   if (r < 0.5) return;
   tn = tn || PAL.TONES.jin;
+  if (!hollow && mk) { // 实心星提前画好存起来（同屏碎片多的时候保证 60 帧）：按 4 像素一档缓存
+    const R = Math.max(4, Math.ceil(r / 4) * 4), key = 'star|' + tn.lit + '|' + R;
+    let cv = cache[key];
+    if (!cv) { if (cacheN > 300) clearCache(); const px = Math.ceil((R * 2 + 4) * DPR); cv = mk(px, px); const c = cv.getContext('2d'); c.scale(px / (R * 2 + 4), px / (R * 2 + 4)); paintStar(c, R + 2, R + 2, R, tn); cache[key] = cv; cacheN++; }
+    const sz = (r / R) * (R * 2 + 4); ctx.drawImage(cv, cx - sz / 2, cy - sz / 2, sz, sz); return;
+  }
   if (hollow) {
     starPath(ctx, cx, cy, r); ctx.lineJoin = 'round'; ctx.strokeStyle = tn.edge; ctx.lineWidth = Math.max(3, r * 0.22); ctx.stroke();
     starPath(ctx, cx, cy, r); ctx.strokeStyle = tn.lit; ctx.lineWidth = Math.max(1.5, r * 0.11); ctx.stroke(); ctx.lineJoin = 'miter';
     return;
   }
-  starPath(ctx, cx, cy, r); ctx.fillStyle = tn.lit; ctx.fill(); ctx.strokeStyle = tn.edge; ctx.lineWidth = Math.max(1, r * 0.1); ctx.stroke();
-  if (r > 5) { ctx.strokeStyle = CREAM; ctx.lineWidth = Math.max(1, r * 0.12); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - r * 0.3, cy - r * 0.05); ctx.lineTo(cx - r * 0.08, cy - r * 0.32); ctx.stroke(); ctx.lineCap = 'butt'; }
+  paintStar(ctx, cx, cy, r, tn);
+}
+function paintStar(c, cx, cy, r, tn) {
+  starPath(c, cx, cy, r); c.fillStyle = tn.lit; c.fill(); c.strokeStyle = tn.edge; c.lineWidth = Math.max(1, r * 0.1); c.stroke();
+  if (r > 5) { c.strokeStyle = CREAM; c.lineWidth = Math.max(1, r * 0.12); c.lineCap = 'round'; c.beginPath(); c.moveTo(cx - r * 0.3, cy - r * 0.05); c.lineTo(cx - r * 0.08, cy - r * 0.32); c.stroke(); c.lineCap = 'butt'; }
 }
 // ---------- 符号 2：箭头（粗短、三角头、方尾）----------
 function arrow(ctx, cx, cy, len, ang, tn) {
@@ -167,7 +176,7 @@ function foot(ctx, cx, cy, size, ang, tn, alpha) {
   const one = (fx, fy) => {
     ctx.fillStyle = tn.lit; ctx.strokeStyle = tn.edge; ctx.lineWidth = Math.max(1, size * 0.035);
     ctx.beginPath(); ctx.ellipse(fx, fy, size * 0.11, size * 0.15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    for (let t = -1; t <= 1; t++) { ctx.beginPath(); ctx.arc(fx + t * size * 0.085, fy - size * 0.21 - (t ? 0 : size * 0.025), size * 0.045, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    for (let t = -1; t <= 1; t++) { ctx.beginPath(); ctx.arc(fx + t * size * 0.085, fy - size * 0.2 - (t ? 0 : size * 0.03), size * 0.052, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
   };
   one(-size * 0.16, size * 0.13); one(size * 0.16, -size * 0.1);
   ctx.restore();

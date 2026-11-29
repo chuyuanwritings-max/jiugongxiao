@@ -9,9 +9,9 @@ const VPS = [[375, 667], [390, 844], [412, 915]];
 const DRAG = [
   ['50_拖着五格竖条到最下一排', '(G) => { G.newPetLevel(13); G.skipCuts(); G.mode = "play"; const g = G.g; g.hand[0] = G.core.PIECES["5v"]; for (let k = 0; k < 81; k++) if (Math.floor(k / 9) >= 4 && k % 9 === 4) { g.board[k] = 0; g.mon[k] = null; } const f = G.fingerFor(g.hand[0], 4, 4); G.simDrag({ slot: 0, x: f.x, y: f.y }); }'],
   ['51_拖着羽毛对最右下角', '(G) => { G.newPetLevel(13); G.skipCuts(); G.mode = "play"; const g = G.g; g.board[80] = 1; g.color[80] = 2; g.board[79] = 1; g.mon[80] = null; g.hand[3] = Object.assign({}, G.PG.SKILL_PIECE, { pet: "tongque", kind: "peck", n: 2, uses: 1, lv: 6, special: "skill" }); const f = G.fingerFor(g.hand[3], 8, 8); G.simDrag({ slot: 3, x: f.x, y: f.y }); }'],
-  ['52_能量环刚攒满', '(G) => { G.newPetLevel(13); G.skipCuts(); G.mode = "play"; const g = G.g, pt = g.team[0]; pt.energy = 0; G.ringFullDemo(1.52); }'],
+  ['52_能量环刚攒满', '(G) => { G.newPetLevel(13); G.skipCuts(); G.mode = "play"; const g = G.g, pt = g.team[0]; pt.energy = 0; G.ringFullDemo(1.22); }'], // 每个画面等 1.3 秒才截：1.22 秒攒满，截图落在攒满后 80 毫秒、整圈闪的「亮」那一拍
   ['53_墨怪飞向计数器的半路', '(G) => { G.newPetLevel(2); G.skipCuts(); G.mode = "play"; G.demoFly("monster", 58, 1.3); G.demoFly("monster", 61, 1.39); }'],
-  ['54_关牌飞到一半', '(G) => { G.openCamp(); G.freeze(true); G.redraw(); G.openCard(Math.min(G.save.petStage, 19), G.LY.peek("camp.strip"), "camp"); G.startCard.t = G.clock - 0.24; G.redraw(); }'],
+  ['54_关牌飞到一半', '(G) => { G.openCamp(); setTimeout(() => { G.openCard(Math.min(G.save.petStage, 19), G.LY.peek("camp.strip"), "camp"); G.startCard.t = G.clock - 0.24; G.freeze(true); G.redraw(); }, 800); }'], // 先让宠物园自己淡入完（钟冻住时换页那层暗退不掉），再飞关牌、冻在第 240 毫秒
 ];
 (async () => {
   const browser = await chromium.launch({ args: ['--mute-audio'] });

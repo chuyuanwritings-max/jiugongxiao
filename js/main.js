@@ -325,6 +325,7 @@ function btnIcon(id) {
 const BTN_ICON = { tomap: 'map', again: 'retry', revive: 'tvClear', play: 'play', map: 'map', settings: 'gear', lend: 'petPlus', introOk: 'play', home: 'home', double: 'x2', album: 'picture', album2: 'picture', album3: 'picture', tocamp: 'pet', toGarden: 'pet', startGo: 'play', single: 'play', shareClose: 'x', share: 'share', setVibe: 'vibe', setSound: 'sound', setReset: 'reset', setBack: 'back', reroll: 'tvSwap', next: 'play', homePlay: 'play', feedG: 'feed', evolveG: 'evolve', endless: 'play', dailyAd: 'tv', cont: 'play', classic: 'play', chPrev: 'prev', chNext: 'next', chGarden: 'pet', campPlay: 'play', campBack: 'back', camp: 'pet', back: 'back' };
 // 代码画的图标（cx, cy 中心，s 大小，col 颜色）
 function drawIcon(name, cx, cy, s, col) {
+  D.rec('icon', cx - s / 2, cy - s / 2, s, s, { name, fly: true }); // 段 5 T540：画的是哪个图标（关着的开关不许再用带斜杠的那个）
   ctx.save(); ctx.translate(cx, cy); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, s * 0.12); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const tri = (dir) => { ctx.beginPath(); ctx.moveTo(-s * 0.28 * dir, -s * 0.36); ctx.lineTo(s * 0.38 * dir, 0); ctx.lineTo(-s * 0.28 * dir, s * 0.36); ctx.closePath(); ctx.fill(); };
   const chev = (dir) => { ctx.beginPath(); ctx.moveTo(s * 0.12 * dir, -s * 0.34); ctx.lineTo(-s * 0.2 * dir, 0); ctx.lineTo(s * 0.12 * dir, s * 0.34); ctx.stroke(); };
@@ -334,7 +335,7 @@ function drawIcon(name, cx, cy, s, col) {
   else if (name === 'retry') { ctx.beginPath(); ctx.arc(0, 0, s * 0.3, -Math.PI * 0.3, Math.PI * 1.45); ctx.stroke(); ctx.beginPath(); ctx.moveTo(s * 0.32, -s * 0.38); ctx.lineTo(s * 0.3, -s * 0.06); ctx.lineTo(s * 0.02, -s * 0.16); ctx.fill(); }
   else if (name === 'map') { ctx.beginPath(); ctx.moveTo(-s * 0.4, -s * 0.28); ctx.lineTo(-s * 0.13, -s * 0.36); ctx.lineTo(s * 0.13, -s * 0.28); ctx.lineTo(s * 0.4, -s * 0.36); ctx.lineTo(s * 0.4, s * 0.28); ctx.lineTo(s * 0.13, s * 0.36); ctx.lineTo(-s * 0.13, s * 0.28); ctx.lineTo(-s * 0.4, s * 0.36); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-s * 0.13, -s * 0.36); ctx.lineTo(-s * 0.13, s * 0.28); ctx.moveTo(s * 0.13, -s * 0.28); ctx.lineTo(s * 0.13, s * 0.36); ctx.stroke(); }
   else if (name === 'home') { ctx.beginPath(); ctx.moveTo(-s * 0.38, 0); ctx.lineTo(0, -s * 0.36); ctx.lineTo(s * 0.38, 0); ctx.stroke(); ctx.strokeRect(-s * 0.24, -s * 0.04, s * 0.48, s * 0.38); }
-  else if (name === 'gear') { ctx.restore(); gearIcon(cx, cy, s * 0.26, clock * 0.4, col); return; }
+  else if (name === 'gear') { ctx.restore(); gearIcon(cx, cy, s * 0.26, clock * 0.4, col); D.rec('icon', cx - s / 2, cy - s / 2, s, s, { name }); return; }
   else if (name === 'tv') tv();
   else if (name === 'tvClear') { ctx.translate(-s * 0.32, 0); tv(); ctx.translate(s * 0.72, 0); ctx.strokeStyle = col; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) ctx.strokeRect(-s * 0.2 + (i % 2) * s * 0.12, -s * 0.24 + i * s * 0.12, s * 0.22, s * 0.22); }
   else if (name === 'tvSwap') { ctx.translate(-s * 0.3, 0); tv(); ctx.translate(s * 0.68, 0); ctx.beginPath(); ctx.arc(0, 0, s * 0.2, -Math.PI * 0.3, Math.PI * 1.4); ctx.stroke(); }
@@ -1650,25 +1651,6 @@ function levelMons(st) {
   return out;
 }
 const lvWant = (i) => (i < 4 ? 1 : i < 8 ? 2 : i < 12 ? 3 : i < 16 ? 4 : i < 22 ? 5 : i < 26 ? 6 : 7); // 打到第 i 关，宠物几级最顺（和测量脚本一个估法）
-// 底栏：一排图标 + 小字（学经典数独首页那一排），代替并排的彩色大按钮
-function iconBar(items, y, r) { // r：布局表里的框（游戏修改器拖过就跟着走）
-  const x0 = r ? r.x : 16, w = (r ? r.w : W - 32) / items.length;
-  items.forEach((it, n) => {
-    const cx = x0 + w * n + w / 2, pressed = downBtn === it.id;
-    ctx.save(); if (pressed) { ctx.globalAlpha = 0.6; }
-    it.icon(cx, y + 18);
-    text(it.label, cx, y + 44, 11, COL.dim, 'center', 'normal');
-    ctx.restore();
-    if (it.dot) { ctx.fillStyle = TH.hot; ctx.beginPath(); ctx.arc(cx + 16, y + 6, 5, 0, Math.PI * 2); ctx.fill(); }
-    buttons.push({ id: it.id, x: cx - w / 2, y, w, h: 56, fn: it.fn });
-  });
-}
-const ICON = {
-  camp: (cx, cy) => petIcon(save.activePet || 'tongque', cx, cy, 26, 0, 0), // 段 4：葫芦拿掉，宠物园画出战的那只
-  album: (cx, cy) => { ctx.strokeStyle = COL.dim; ctx.lineWidth = 2; rr(cx - 12, cy - 10, 24, 20, 4); ctx.stroke(); ctx.fillStyle = COL.dim; ctx.beginPath(); ctx.moveTo(cx - 8, cy + 6); ctx.lineTo(cx - 2, cy - 2); ctx.lineTo(cx + 3, cy + 3); ctx.lineTo(cx + 6, cy); ctx.lineTo(cx + 9, cy + 6); ctx.fill(); },
-  classic: (cx, cy) => { for (let n = 0; n < 9; n++) { ctx.fillStyle = n === 4 ? TH.brass : COL.dim; ctx.fillRect(cx - 11 + (n % 3) * 8, cy - 11 + Math.floor(n / 3) * 8, 6, 6); } },
-  settings: (cx, cy) => gearIcon(cx, cy, 9, clock * 0.4, COL.dim),
-};
 // ---------- 段 5 第 9 步：章页（细设计三-5，R-080、R-081、R-084、R-085；R-005 换验法）----------
 // 左上角胶囊那一行：回主菜单、设置并排。内容顶居中：五行轮（占位，金土木火水五个小块；打到的那一章大一号亮着，打过的亮，没到的灰；点亮着的块换到那一章，正式的段 6 做）。
 // 九个关卡格上下拉满（一格最高是宽的 1.15 倍，多出来的上下平分）；头目格一整行；贴底一条宠物园入口（画自己有的宠物，丹够升级时亮边一明一暗、宠物头上浮一颗丹）。
@@ -2112,60 +2094,43 @@ function drawIntro() {
 function drawHome() {
   CH = PAL.chapter(Math.floor(Math.min(save.petStage, PLV.length - 1) / 10)); // 段 4：主菜单、宠物园用打到的那一章的染色
   drawBg();
-  const cy = PAGE_TOP + 150;
-  if (homeArtImg) {
-    // 主视觉铺满整屏（上三成留给标题），上下各压一层渐暗，字和按钮看得清
-    // 图整体往下挪一截（图里机关雀飞在上面，标题不压在它身上），顶上空出来的一条用夜空色接上、渐变盖住接缝
-    // 0.8.4：整张底图（缩放 + 顶上夜空 + 上下渐暗）只画一次，存进离屏画布，以后每帧原样贴上（每帧缩放一张 1080×1920 的大图会卡）
-    if (!homeArtCache) {
-      homeArtCache = P.makeCanvas(Math.round(W * dpr), Math.round(H * dpr));
-      withCtx(homeArtCache.getContext('2d'), () => {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const sc = Math.max(W / homeArtImg.width, H / homeArtImg.height), dw = homeArtImg.width * sc, dh = homeArtImg.height * sc;
-        const off = Math.round(H * 0.09) + PAGE_TOP;
-        ctx.fillStyle = PAL.BASE.dark; ctx.fillRect(0, 0, W, off + 2);
-        ctx.drawImage(homeArtImg, (W - dw) / 2, (H - dh) / 2 + off, dw, dh);
-        const gt = ctx.createLinearGradient(0, off - 4, 0, off + H * 0.16); gt.addColorStop(0, PAL.a(PAL.BASE.dark, 1)); gt.addColorStop(0.35, PAL.a(PAL.BASE.dark, 0.75)); gt.addColorStop(1, PAL.a(PAL.BASE.dark, 0));
-        ctx.fillStyle = gt; ctx.fillRect(0, off - 4, W, H * 0.16 + 4);
-        const gb = ctx.createLinearGradient(0, H * 0.7, 0, H); gb.addColorStop(0, PAL.a(PAL.BASE.line, 0)); gb.addColorStop(1, PAL.a(PAL.BASE.line, 0.85));
-        ctx.fillStyle = gb; ctx.fillRect(0, H * 0.7, W, H * 0.3);
-      });
-    }
-    ctx.drawImage(homeArtCache, 0, 0, W, H);
-    const rTi = LY.rect('home.title'), kt = LY.k('home.title', rTi);
-    textW('九宫捉妖', rTi.x + rTi.w / 2, rTi.y + rTi.h * 0.35, Math.round(40 * kt), COL.brassLight); // 11-28 改名（Cc 定，小琦起的） // 0.9.24 游戏名字一定留着（Cc：「主页上面得有游戏名字啊，大哥，那个文字你不能删啊」）
-    text('汐娘的机关工坊', rTi.x + rTi.w / 2, rTi.y + rTi.h * 0.82, Math.round(13 * kt), COL.dim, 'center', 'normal');
-    drawHomeButtons(cy);
-    return;
+  const S = LY.frame('screen');
+  if (homeArtImg) ctx.drawImage(homeArtBg(), S.x, S.y, S.w, S.h); // MJ 那张主视觉铺满（现在的）
+  else { // 没有主视觉图：九宫格徽记（正中间一格亮着），宠物绕着转
+    const B = LY.frame('body'), s = 34 * LY.u(), cx = B.x + B.w / 2, cy = B.y + B.h * 0.42, x0 = cx - s * 1.5 - 4, y0 = cy - s * 1.5 - 4;
+    ctx.fillStyle = COL.copper; rr(x0 - 10, y0 - 10, s * 3 + 28, s * 3 + 28, 14); ctx.fill();
+    for (let n = 0; n < 9; n++) { const x = x0 + (n % 3) * (s + 4), y = y0 + Math.floor(n / 3) * (s + 4); if (n === 4) block(x, y, s, 1, 0, Math.sin(clock * 3) > 0); else { ctx.fillStyle = n % 2 ? COL.cellC : COL.cellA; ctx.fillRect(x, y, s, s); } }
   }
-  // 九宫格徽记：黄铜框，正中间一格亮着
-  const s = 34, x0 = W / 2 - s * 1.5 - 4, y0 = cy - s * 1.5 - 4;
-  ctx.fillStyle = COL.ink; rr(x0 - 10, y0 - 8, s * 3 + 28, s * 3 + 28, 14); ctx.fill();
-  ctx.fillStyle = COL.copper; rr(x0 - 10, y0 - 10, s * 3 + 28, s * 3 + 28, 14); ctx.fill();
-  for (let n = 0; n < 9; n++) {
-    const x = x0 + (n % 3) * (s + 4), y = y0 + Math.floor(n / 3) * (s + 4);
-    if (n === 4) block(x, y, s, 1, 0, Math.sin(clock * 3) > 0);
-    else { ctx.fillStyle = n % 2 ? COL.cellC : COL.cellA; ctx.fillRect(x, y, s, s); }
-  }
-  // 宠物绕着转
-  save.petOrder.slice(0, 4).forEach((id, n, arr) => {
-    const a = clock * 0.6 + (n / arr.length) * Math.PI * 2;
-    petIcon(id, W / 2 + Math.cos(a) * 110, cy + Math.sin(a) * 70, 40, 0, 0);
-  });
-  textW('九宫捉妖', W / 2, cy + 116, 40, COL.brassLight);
-  text('汐娘的机关工坊', W / 2, cy + 156, 16, COL.dim, 'center', 'normal');
-  drawHomeButtons(cy);
+  // 段 5 第 10 步（细设计三-6，R-008）：左上角胶囊那一行放设置（主菜单没有回去）；游戏名在内容顶下面（小字那一行不留位置，正式的涂鸦 logo 换图时用同一个框）
+  sysButton('homeSettings', LY.rect('home.settings'), 'gear', () => { settingsFrom = 'home'; mode = 'settings'; });
+  const rTi = LY.rect('home.title'), kt = LY.k('home.title', rTi);
+  textW('九宫捉妖', rTi.x + rTi.w / 2, rTi.y + rTi.h / 2, Math.round(40 * kt), COL.brassLight); // 11-28 改名（Cc 定，小琦起的）；0.9.24 游戏名字一定留着（Cc：「主页上面得有游戏名字啊，大哥，那个文字你不能删啊」）
+  drawHomeButtons();
 }
-function drawHomeButtons(cy) {
-  const rM = LY.rect('home.main'), rBr = LY.rect('home.bar'); // 主按钮贴着底栏上面，在拇指区（游戏修改器里能拖）
-  const cur = Math.min(save.petStage, PLV.length - 1);
-  button('homePlay', rM.x, rM.y, rM.w, rM.h, save.petStage ? '继续 · ' + petLevelName(cur) : '开始', { size: 20, fn: () => { const rr0 = P.load(RUN_KEY); if (rr0 && typeof rr0.idx === 'number' && resumeRun(rr0.idx)) return; chapView = null; chapSel = null; mode = 'map'; } }); // 段 3 规则 11：有打到一半的就直接回那一盘
-  // 0.8：只留一个金色大按钮，其余收成底栏图标（学经典数独首页）
-  iconBar([
-    // 营地、画册、经典拼画三个入口去掉了（0.9.7，Cc 11-25：「像是自己给自己搞复杂的乱七八糟的东西」）
-    { id: 'homeSettings', label: '设置', icon: ICON.settings, fn: () => { settingsAsk = 0; settingsFrom = 'home'; mode = 'settings'; } },
-  ], rBr.y, rBr);
-  textW('试玩版 ' + VERSION, W / 2, H - 22, 13, COL.dim, 'center', 'normal'); // 0.9.24 主页一定看得到版本号（Cc：「主页没有版本号，这不行啊」）
+// 主视觉整张底图（缩放 + 顶上夜空 + 上下渐暗）只画一次，存进离屏画布，以后每帧原样贴上（0.8.4：每帧缩放一张 1080×1920 的大图会卡）
+function homeArtBg() {
+  if (homeArtCache) return homeArtCache;
+  homeArtCache = P.makeCanvas(Math.round(W * dpr), Math.round(H * dpr));
+  withCtx(homeArtCache.getContext('2d'), () => {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const sc = Math.max(W / homeArtImg.width, H / homeArtImg.height), dw = homeArtImg.width * sc, dh = homeArtImg.height * sc;
+    const off = Math.round(H * 0.09) + contentTop() - 30; // 图整体往下挪一截（图里机关雀飞在上面，标题不压在它身上），顶上空出来的一条用夜空色接上
+    ctx.fillStyle = PAL.BASE.dark; ctx.fillRect(0, 0, W, off + 2);
+    ctx.drawImage(homeArtImg, (W - dw) / 2, (H - dh) / 2 + off, dw, dh);
+    const gt = ctx.createLinearGradient(0, off - 4, 0, off + H * 0.16); gt.addColorStop(0, PAL.a(PAL.BASE.dark, 1)); gt.addColorStop(0.35, PAL.a(PAL.BASE.dark, 0.75)); gt.addColorStop(1, PAL.a(PAL.BASE.dark, 0));
+    ctx.fillStyle = gt; ctx.fillRect(0, off - 4, W, H * 0.16 + 4);
+    const gb = ctx.createLinearGradient(0, H * 0.7, 0, H); gb.addColorStop(0, PAL.a(PAL.BASE.line, 0)); gb.addColorStop(1, PAL.a(PAL.BASE.line, 0.85));
+    ctx.fillStyle = gb; ctx.fillRect(0, H * 0.7, W, H * 0.3);
+  });
+  return homeArtCache;
+}
+// ▶：贴底往上 96、居中，黄铜亮边一明一暗；有打到一半的一盘就接着打，没有就去章页（段 3 规则 11）。版本号贴内容底往上 8（不再伸进底部横杠）
+function drawHomeButtons() {
+  const rM = LY.rect('home.play'), cur = Math.min(save.petStage, PLV.length - 1);
+  button('homePlay', rM.x, rM.y, rM.w, rM.h, save.petStage ? '继续 · ' + petLevelName(cur) : '开始', { size: 20, fn: () => { const rr0 = P.load(RUN_KEY); if (rr0 && typeof rr0.idx === 'number' && resumeRun(rr0.idx)) return; chapView = null; chapSel = null; mode = 'map'; } });
+  ctx.strokeStyle = PAL.a(PAL.brass.lit, 0.3 + breathe() * 0.6); ctx.lineWidth = 2.5; rr(rM.x - 3, rM.y - 3, rM.w + 6, rM.h + 6, Math.min(TH.rBtn, rM.h / 2) + 3); ctx.stroke();
+  const rV = LY.rect('home.version');
+  textW('试玩版 ' + VERSION, rV.x + rV.w / 2, rV.y + rV.h / 2, 13, COL.dim, 'center', 'normal'); // 0.9.24 主页一定看得到版本号（Cc：「主页没有版本号，这不行啊」）
 }
 
 // ---------- 设置：声音、振动、重新开始（Cc 11-24：「没有设置页，没法让我重新开始……退不回主菜单」） ----------
@@ -3519,7 +3484,7 @@ function frameRescue() {
 function frameBody() {
   const now = P.now();
   if (P.bgm.playing() !== null && !['play', 'intro', 'start', 'over', 'ad', 'cut'].includes(mode)) P.bgm.stop(); // 离开关卡（地图、宠物园、主菜单）：音乐停
-  if (mode !== lastModeRec) { if (mode !== 'cut' && lastModeRec !== 'cut' && !(mode === 'start' && startCard && startCard.from) && !(lastModeRec === 'start' && cardFlewBack)) transAt = clock; cardFlewBack = false; // 段 5：飞成关牌 / 飞回去本身就是换页的动画，不再整屏淡入 T.rec('m', mode); lastModeRec = mode; if (mode === 'play' && g && g.pets && !g._recL) { g._recL = true; const pt = g.team[0]; T.rec('L', g.stage && g.stage.evolve ? 'evo' : petIdx + 1, pt ? pt.id : '', pt ? pt.lv : 0, ((save.loss || {})[petIdx] || 0) + 1); } // 真进了关里才算开一关（开机时垫底摆好的盘不算）
+  if (mode !== lastModeRec) { if (mode !== 'cut' && lastModeRec !== 'cut' && !(mode === 'start' && startCard && startCard.from) && !(lastModeRec === 'start' && cardFlewBack)) transAt = clock; cardFlewBack = false; T.rec('m', mode); lastModeRec = mode; if (mode === 'play' && g && g.pets && !g._recL) { g._recL = true; const pt = g.team[0]; T.rec('L', g.stage && g.stage.evolve ? 'evo' : petIdx + 1, pt ? pt.id : '', pt ? pt.lv : 0, ((save.loss || {})[petIdx] || 0) + 1); } // 真进了关里才算开一关（开机时垫底摆好的盘不算） // 段 5：飞成关牌 / 飞回去本身就是换页的动画，不再整屏淡入
   if (mode === 'over' || mode === 'settings') T.prepare({ ver: VERSION, log: save.playLog || [] }); } // 到结算、设置页先把记录压好，点复制时马上能用
   const dt = frozen ? 0 : Math.min(0.05, (now - last) / 1000); // 段 5：测试冻住钟（T507 挪框跟着走要两帧画得一模一样）
   last = now;
@@ -3651,6 +3616,7 @@ P.exposeForTest('__game', {
   soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, openCard, closeCard, cardSettle() { if (startCard) startCard.t = clock - 2; }, readRun, writeRun,
   demoWin(i, full) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; g.moves = full ? 1 : Math.min(g.moves, 1); g.over = true; g.won = true; g.reason = 'win'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock; }, // 段 5：截图、测试用，摆一个刚赢的结算
   demoLose(i, pre) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; if (pre) (0, eval)(pre.replace(/G\.g/g, 'window.__game.g')); g.over = true; g.won = false; g.reason = g.rush ? 'time' : 'stuck'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock - 0.4; },
+  get version() { return VERSION; }, pid: () => UP.pid(),
   get chapView() { return chapView; }, resetMap() { chapView = null; mapSeen = null; mapAnim = null; chapSlide = null; }, get chTint() { return CH.bgTop; },
   campSelect(id) { gardenSel = id; bubbleAt = clock - 1; }, campGuideDemo() { const id = save.petOrder[0]; if (id) guide = { step: 'demo', who: id, t: clock - 2, lv0: save.pets[id].lv }; }, get guide() { return guide; }, get lvScene() { return lvScene; }, get gardenSel() { return gardenSel; }, get garden() { return garden; },
   get safe() { return SAFE; }, W, H, LY, levelInfo: LVI.levelInfo, get startCard() { return startCard; }, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },

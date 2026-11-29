@@ -78,8 +78,6 @@ const DEFS = {
 // ---- 还没重排的页先原样留着（0.9.1 的旧算法：位置按宽、高各自的比例挪）。段 5 每排完一页，就把那一页的旧零件删掉；全删光以后这一段也删 ----
 const REF1 = { W: 390, top: 34, bottom: 844 };
 const OLD = {
-  'home.main': { name: '继续大按钮', screen: 'home', x: 45, y: 664, w: 300, h: 60, ax: 'c', ay: 'b' },
-  'home.bar': { name: '底栏图标（设置）', screen: 'home', x: 16, y: 752, w: 358, h: 56, ax: 's', ay: 'b' },
 };
 Object.keys(OLD).forEach((id) => { OLD[id].v1 = true; });
 let M1 = { W: 390, top: 34, bottom: 844 };

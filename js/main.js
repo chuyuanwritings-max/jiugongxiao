@@ -293,7 +293,7 @@ const TOOL_IDS = new Set(['setTester', 'setSendLog', 'setCopyLog', 'setPrivacy',
 const wordsOff = () => !allowWords && mode !== 'logpages';
 function textW(...a) { const was = allowWords; allowWords = true; text(...a); allowWords = was; } // 不管「不用字」开关都要写出来的字：游戏名、版本号
 function text(s, x, y, size, col, align, weight, stroke) {
-  if (wordsOff() && HAS_WORDS.test(String(s))) return;
+  if (s === '' || (wordsOff() && HAS_WORDS.test(String(s)))) return;
   D.rec('text', x, y, 0, size, { s: String(s), mode }); // 段 4 T413：关里画过的每一段字
   const big = size >= 30, edge = stroke === undefined ? big : stroke;
   const sz = edge || big ? size : snapSize(size);
@@ -764,7 +764,7 @@ function juice(ev) {
   // 330 结果：从落点往两边碎，同时三下波浪震（「嘣嘣嘣」）；三排以上整屏再淡淡闪两下奶白光
   timeline.push({ t: clock + 0.33 * sp, fn: () => hapticWave(ev.win || ev.beat >= 5 ? CLEAR_WAVE.big : ev.beat >= 4 ? CLEAR_WAVE.combo : CLEAR_WAVE.line) });
   if (triple) petFx.bigFlash = clock + 0.33 * sp;
-  if (ev.win) timeline.push({ t: clock + 0.5 * sp, fn: () => { P.sound('win', 0.8); flash = Math.max(flash, 0.3); } });
+  if (ev.win) timeline.push({ t: clock + 0.5 * sp, fn: () => { P.sound('win', 0.8); winSndAt = clock; flash = Math.max(flash, 0.3); } });
   // 「+18」「×2」这些飘字拿掉（分数段 2 已砍，游戏里不放字）
 }
 // 排好每一格什么时候碎：离落点（切比雪夫距离）每远一格晚 45 毫秒；一次消除最长 1 秒（超了就把「每格晚多少」压短）；冲锋关整张表乘 0.6
@@ -3021,124 +3021,141 @@ function showPet() {
   mode = 'over';
   if (musicTimer) { clearTimeout(musicTimer); musicTimer = null; }
   if (r.won && st.goal && st.goal.boss) P.bgm.outro(Math.floor(petIdx / 10) + 1); else P.bgm.stop(); // 打完头目收一句安静尾声
-  if (r.evolved) { P.sound('win', 0.9); flash = 0.7; } else if (!g.won) { P.sound('lose', 0.6); say('堵住了'); }
+  if (!g.won) { P.sound('lose', 0.6); say('堵住了'); }
   // 段 3 规则 2（Cc 11-27，全量设计 145）：结算页先只讲这一关。过章、新宠物出场挪到结算页「继续」之后（afterWinFlow）。东西上面已经入账了，跳过也不丢
-  if (r.evolved) CUT.evolve(r.evolved.from, r.evolved.to);
+  // 段 5：「进化了」的旧板子走不到了（进化在宠物园），删掉
   playCuts();
 }
 // 段 3 规则 2：结算页「继续」以后照 flowAfterWin 剩下的步子走：过章过场 → 新宠物出场 → 记下「教换宠物」（下一关的进关卡片上演）→ 回宠物园（Cc 11-24「每一关过完必定回营地」，再从宠物园去下一关的关牌）
 // 出场动画、教换宠物的手指是占位的画法，正式的在段 6（R-097）
 function afterWinFlow() {
   const r = result, steps = (r && r.flow) || [];
+  // 段 5（R-184，Cc 11-30 定 A）：第 1 关打完还没有宠物——只这一次，结算完直接出第 2 关的关牌，不进空园子；第 2 关拿到小铜雀起每关回宠物园
+  if (!save.petOrder.length && PLV[petIdx + 1]) { T.rec('b', 'skipEmptyCamp'); newPetLevel(petIdx + 1); playCuts(); return; }
   if (steps.includes('chapterClear')) CUT.chapterClear(Math.floor(petIdx / 10));
   if (steps.includes('petEntrance') && r.gift) { CUT.petIntro(r.gift); entranceShown.push(r.gift); }
   if (steps.includes('switchTeach') && r.gift) { save.switchTeach = { id: r.gift, step: 0 }; persist(); }
   openCamp();
   playCuts();
 }
-// 输了以后右边那个小按钮：丹够升级就是「宠物园」（发金光 + 丹），不然是「地图」（0.9.16，Cc：「卡在第十关，退不回园子里去喂宠物了」）
-function lossSideBtn(x, y, w, h) {
+// 输了以后右边那个小按钮：丹够升级就是「宠物园」（亮边一明一暗 + 一颗丹），不然是「章页」（0.9.16，Cc：「卡在第十关，退不回园子里去喂宠物了」）
+function lossSideBtn(r) {
   if (canLevelAny()) {
-    button('toGarden', x, y, w, h, '宠物园', { size: 16, bg: COL.wood, hot: true, fn: () => { clearRun(); openCamp(); } });
-    ctx.strokeStyle = PAL.a(PAL.brass.lit, (0.5 + Math.sin(clock * 6) * 0.4)); ctx.lineWidth = 3; rr(x - 3, y - 3, w + 6, h + 6, 12); ctx.stroke();
-    danOrb(x + 14, y + h / 2, 8);
-  } else button('tomap', x, y, w, h, '地图', { size: 17, bg: COL.woodDark, fn: () => { clearRun(); mode = 'map'; } }); // 段 3：输了回地图 = 放弃这一盘
+    button('toGarden', r.x, r.y, r.w, r.h, '宠物园', { size: 16, bg: COL.wood, hot: true, fn: () => { clearRun(); openCamp(); } });
+    ctx.strokeStyle = PAL.a(PAL.brass.lit, 0.35 + breathe() * 0.55); ctx.lineWidth = 3; rr(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 12); ctx.stroke();
+    danOrb(r.x + 14, r.y + r.h / 2, 8);
+  } else button('tomap', r.x, r.y, r.w, r.h, '地图', { size: 17, bg: COL.woodDark, fn: () => { clearRun(); mode = 'map'; } }); // 段 3：输了回地图 = 放弃这一盘
+}
+// ---------- 段 5 第 5 步：结算（细设计三-3，R-083、R-084）----------
+// 赢：一块板三样——3 个大丹槽（新亮的金、这关以前就拿过的暗金、没亮的灰；难关叠 2、头目叠 3）→ 丹从槽里一颗颗飞进「丹袋」计数器，每颗撞一下数加 1 → 一个按钮回宠物园（画出战的那只；丹够给谁升级时亮边一明一暗）。
+// 赢的那一下（板出来之前 0.6 秒）：盘面暗下来，出战的宠物跳到盘面正中、喷漆沿着它描一圈（顶替被盖住的「过关！」）。随时可以点按钮，东西早就入账了。
+// 输：出战的宠物低着头掉一滴眼泪；「还差」计数器；「再试一次」大按钮；下面一排两个小按钮（左：救命或请帮手，右：回章页或宠物园）。冲锋关输了只有「再试一次」和右边那个。
+// 不放：新宠物（第 145 条）、抓到几只、「×N」、经验条、进度条、字
+let overFx = null; // { r, before, coins: [{ from, t0, n, done }], hits }
+let winSndAt = -9; // 过关的声音什么时候放过（赢的那一手已经放了就不再放）
+function overCoinsFor(r, slotPos, center) {
+  const pay = r.pay || {}, per = pay.perSlot || 1, nNew = (pay.lit || []).filter((x) => x === 'new').length;
+  const fromSlots = Math.min(nNew * per, pay.slotPay || 0), coins = [];
+  let k = 0;
+  (pay.lit || []).forEach((st, s) => { if (st !== 'new') return; for (let j = 0; j < per && k < fromSlots; j++) coins.push({ from: slotPos[s], n: k++ }); });
+  for (let j = 0; j < (pay.total || 0) - fromSlots; j++) coins.push({ from: center, n: k++, extra: true }); // 第一次拿满多的那 1 颗、今天重打给的丹：从板子正中冒出来
+  return coins;
 }
 function drawPetOver() {
-  const age = clock - overAt;
-  const r = result;
-  const wait = r.won ? 1.0 : 0.35;
-  ctx.fillStyle = PAL.a(PAL.BASE.line, Math.min(r.won ? 0.6 : 0.85, age * 2)); ctx.fillRect(0, 0, W, H);
-  if (r.won && age < wait) { text(r.evolved ? '进化！' : '过关！', W / 2, L.by + L.board * 0.45, Math.round(64 * Math.min(1, 0.6 + age * 3)), COL.brassLight); return; }
+  const age = clock - overAt, r = result, won = r.won, u = LY.u();
+  const scr0 = LY.frame('screen'), bf = LY.frame('board');
+  ctx.fillStyle = PAL.a(PAL.BASE.line, Math.min(won ? 0.62 : 0.85, age * 2)); ctx.fillRect(scr0.x, scr0.y, scr0.w, scr0.h);
+  const pid = g.team[0] && g.team[0].id;
+  if (won) { // 赢的那一下：宠物从宠物格跳到盘面正中、喷漆描一圈（600 毫秒）
+    if (!r._win) { r._win = true; if (clock - winSndAt > 2) { P.sound('win', 0.8); winSndAt = clock; } }
+    const k = Math.min(1, age / (TIMING.winMoment / 1000)), cx = bf.x + bf.w / 2, cy = bf.y + bf.h * 0.45, from = pid ? ringCenter() : { x: cx, y: cy };
+    const e = 1 - Math.pow(1 - Math.min(1, k / 0.6), 2), px = from.x + (cx - from.x) * e, py = from.y + (cy - from.y) * e - Math.sin(e * Math.PI) * bf.h * 0.18, sz = 64 * u * (0.7 + 0.3 * e);
+    const fade = age < 0.85 ? 1 : Math.max(0, 1 - (age - 0.85) / 0.3);
+    if (fade > 0) {
+      ctx.save(); ctx.globalAlpha = fade;
+      if (pid) petIcon(pid, px, py, sz, 0, k >= 0.6 ? Math.max(0, Math.sin((k - 0.6) / 0.4 * Math.PI)) * 0.5 : 0); else D.star(ctx, px, py, sz * 0.5 * e, PAL.TONES.jin);
+      const pr = Math.max(0, Math.min(1, (age - 0.3) / (TIMING.praiseStroke / 1000))), pts = []; for (let n = 0; n <= 18; n++) { const a = -Math.PI / 2 + (n / 18) * Math.PI * 2.1; pts.push({ x: cx + Math.cos(a) * sz * 0.72, y: cy + Math.sin(a) * sz * 0.72 }); }
+      if (pr > 0) { D.stroke(ctx, pts, 6 * u, pid ? petTone(pid).lit : PAL.brass.lit, pr); D.rec('spray', cx - sz * 0.72, cy - sz * 0.72, sz * 1.44, sz * 1.44, { fly: true }); }
+      ctx.restore();
+      D.rec('winPet', px - sz / 2, py - sz / 2, sz, sz, { fly: true });
+    }
+  }
+  const wait = won ? 0.6 : 0.35, ra = Math.max(0, Math.min(1, (age - wait) / (TIMING.overRise / 1000)));
   if (age < wait) return;
-  const pw = Math.min(W - 40, 340), ph = (r.evolved ? 380 : !r.won ? 340 : 300) + (r.won && r.pay && r.pay.slots ? 70 : 0), px = (W - pw) / 2, py = Math.max(L.top + 10, (H - ph) / 2 - 30); // 0.9.13：没新宠物时面板收矮，不留大片空白
-  panel(px, py, pw, ph);
-  let y = py + 40;
-  if (r.evolved) {
-    text(PG.PETS[r.evolved.from].name + ' 进化了！', W / 2, y, 26, COL.brassLight);
-    petIcon(r.evolved.to, W / 2, y + 74, 80, save.pets[r.evolved.to].lv, Math.sin(clock * 3) * 0.08);
-    text(PG.PETS[r.evolved.to].name + ' ' + save.pets[r.evolved.to].lv + ' 级', W / 2, y + 140, 16, COL.text, 'center', 'normal');
-    y += 160;
-  } else if (r.won) {
-    text(petLevelName() + ' 完成！', W / 2, y, 26, COL.brassLight);
-    y += 44;
-    // 段 2：3 个丹槽一个个亮（新亮的金、这关以前就拿过的暗金、没亮的灰；难关每槽叠 2 颗、头目叠 3 颗），下面一个总数。不画分数、不画「新纪录」（正式画法段 5）
-    const pay = r.pay;
-    if (pay && pay.slots) {
-      const per = pay.perSlot || 1;
-      for (let n = 0; n < 3; n++) {
-        const ta = (age - wait - 0.15 - n * 0.28) / 0.3, on = pay.lit[n] !== 'off' && ta > 0;
-        const sc = on ? Math.min(1, ta) * (1 + 0.35 * Math.max(0, 1 - Math.abs(ta - 1) * 3)) : 1;
-        if (on && !r['_st' + n]) { r['_st' + n] = true; P.sound('chain' + (4 + n * 2), 0.7); haptic('light'); } // 声音先原样用星的，段 5 再配
-        danSlot(W / 2 + (n - 1) * 48, y + 10, 13 * Math.max(0.3, sc), per, on ? pay.lit[n] : 'off');
-      }
-      y += 70;
-    }
-  } else {
-    text(r.near ? '差一点！' : '堵住了', W / 2, y, 30, COL.text);
-    if (wordsOff()) { // 0.9.20 无字：出战的宠物低着头掉一滴眼泪；差一点的话旁边一个快满的进度条
-      const pid = g.team[0] && g.team[0].id; if (pid) { ctx.globalAlpha = 0.75; petIcon(pid, W / 2, y + 2, 46, 0, 0); ctx.globalAlpha = 1; }
-      const ty = y - 4 + ((clock * 30) % 22); ctx.fillStyle = PAL.TONES.mu.lit; ctx.beginPath(); ctx.moveTo(W / 2 + 20, ty - 6); ctx.quadraticCurveTo(W / 2 + 26, ty + 2, W / 2 + 20, ty + 4); ctx.quadraticCurveTo(W / 2 + 14, ty + 2, W / 2 + 20, ty - 6); ctx.fill();
-      if (r.near) { const bw2 = 120, bx2 = W / 2 - bw2 / 2, fr = Math.min(1, g.progressFrac()); ctx.fillStyle = COL.ink; rr(bx2 - 2, y + 30, bw2 + 4, 12, 6); ctx.fill(); ctx.fillStyle = COL.hot; rr(bx2, y + 32, bw2 * fr, 8, 4); ctx.fill(); }
-    }
-    y += 40;
-    const left = g.goalLeft(), keys = Object.keys(g.stage.goal), cw = 70, x0 = W / 2 - (cw * keys.length) / 2;
-    text('还差', W / 2, y, 15, COL.dim, 'center', 'normal');
-    keys.forEach((key, n) => {
-      const cx = x0 + cw * n + cw / 2;
-      if (key === 'score') text(left.score + ' 分', cx, y + 34, 22, COL.text);
-      else if (left[key]) { const id = 'over_' + key; D.counter.reset(id, left[key]); D.counter.draw(ctx, id, cx - 34, y + 18, 32, counterIcon(key)); } // 段 4：算筹换成计数器
-    });
-    y += 70;
+  const re = 1 - Math.pow(1 - ra, 3);
+  const P0 = LY.rect('over.panel', won ? null : 'lose');
+  D.rec('layer', P0.x, P0.y, P0.w, P0.h, { name: 'over' });
+  ctx.save(); ctx.globalAlpha = re; ctx.translate(0, (1 - re) * (P0.h * 0.5));
+  panel(P0.x, P0.y, P0.w, P0.h);
+  if (won) drawWinPanel(r, age - wait - TIMING.overRise / 1000, u);
+  else drawLosePanel(r, u);
+  ctx.restore();
+  if (PLAYTEST) { // 试玩版：一关打完就点得到的两个按钮（贴内容底，左边让开笔）
+    const rT = LY.rect('over.test'), nLog = (save.playLog || []).length;
+    button('overSendLog', rT.x, rT.y, rT.w * 0.66 - 4, rT.h, copyMsg && clock - copyMsg.t < (copyMsg.dur || 2.5) ? copyMsg.text : '把试玩记录发给 Cc（' + nLog + ' 局）', { size: 14, hot: true, fn: sendPlayLog });
+    button('overCopyLog', rT.x + rT.w * 0.66 + 4, rT.y, rT.w * 0.34 - 4, rT.h, '复制文字', { kind: 'sub', size: 13, fn: copyPlayLog });
   }
-  // 抓到的怪收进葫芦
-  // 0.9.13：不写句子，只画图标 + 数字（葫芦 = 抓到几只墨怪，金珠 = 掉了几颗丹），数字从 0 滚上去（Cc：「直接做一个墨怪被收进葫芦里的动画，然后在葫芦旁边写一个小数字」）
-  const danGot = r.pay ? r.pay.total : 0; // 段 2：这一局一共拿到几颗（槽 + 第一次拿满 + 今天重打）
-  if (r.caught || danGot) {
-    const k = Math.min(1, Math.max(0, (age - wait - 0.2) / 0.7)), items = [];
-    if (r.caught) items.push({ ic: 'gourd', n: Math.round(r.caught * k) });
-    if (danGot) items.push({ ic: 'dan', n: Math.round(danGot * k) });
-    items.forEach((it, j) => {
-      const cx2 = W / 2 + (j - (items.length - 1) / 2) * 110, bob = k < 1 ? 0 : Math.sin(clock * 3 + j) * 2;
-      if (it.ic === 'gourd') monFace('ink', cx2 - 20, y + 16 + bob, 11); else danOrb(cx2 - 20, y + 16 + bob, 13); // 段 4：葫芦拿掉，画抓到的墨怪本身
-      text('×' + it.n, cx2 + 14, y + 17, 22, it.ic === 'dan' ? COL.brassLight : COL.text, 'left');
-    });
-    y += 44;
+}
+function drawWinPanel(r, t, u) {
+  const pay = r.pay || { lit: ['off', 'off', 'off'], perSlot: 1, total: 0 }, per = pay.perSlot || 1;
+  const rS = LY.rect('over.slots'), rad = 15 * u, gap = 52 * u, cy = rS.y + rS.h / 2 + (per - 1) * rad * 0.31, cx = rS.x + rS.w / 2;
+  const slotPos = [0, 1, 2].map((n) => ({ x: cx + (n - 1) * gap, y: cy - (per - 1) * rad * 0.62 }));
+  for (let n = 0; n < 3; n++) { // 丹槽一个个亮（各隔 280 毫秒），一声比一声高
+    const ta = (t - n * TIMING.slotGap / 1000) / 0.3, on = pay.lit[n] !== 'off' && ta > 0;
+    const sc = on ? Math.min(1, ta) * (1 + 0.35 * Math.max(0, 1 - Math.abs(ta - 1) * 3)) : 1;
+    if (on && !r['_st' + n]) { r['_st' + n] = true; P.sound(SOUND_OF['slotOn' + (n + 1)] || 'chain' + (4 + n * 2), 0.7); haptic('light'); }
+    danSlot(cx + (n - 1) * gap, cy, rad * Math.max(0.3, sc), per, on ? pay.lit[n] : 'off');
+    D.rec('dan', cx + (n - 1) * gap - rad, cy - rad, rad * 2, rad * 2, { k: n, on: on ? 1 : 0 });
   }
-  const bw = pw - 48, bx = px + 24, by = py + ph - 128;
-  if (r.won) {
-    // 过关一律回营地（Cc 11-24：「别给我直接进入下一关的选项，每一关过完了之后必定回营地」）：炼丹、喂宠物、换出战，再从营地去闯下一关
-    button('tocamp', bx, by + 20, bw, 64, '回宠物园', { size: 28, fn: () => afterWinFlow() });
-    // 够升级了：按钮外一圈金光，左边一颗丹带个向上的箭头（0.9.16：玩家不知道该回去喂）
-    if (canLevelAny()) {
-      const gy = by + 20 + 32, a2 = 0.5 + Math.sin(clock * 6) * 0.4;
-      ctx.strokeStyle = PAL.a(PAL.brass.lit, a2); ctx.lineWidth = 4; rr(bx - 4, by + 16, bw + 8, 72, 16); ctx.stroke();
-      danOrb(bx + 30, gy, 11);
-      const ay = gy - 4 - Math.abs(Math.sin(clock * 5)) * 5; ctx.fillStyle = COL.hot; ctx.beginPath(); ctx.moveTo(bx + 44, ay - 10); ctx.lineTo(bx + 52, ay); ctx.lineTo(bx + 36, ay); ctx.fill(); ctx.fillRect(bx + 41, ay, 6, 9);
-    }
-  } else {
-    button('again', bx, by, bw, 58, '再试一次', { size: 24, fn: () => { clearRun(); newPetLevel(petIdx); } }); // 段 3：输了点「再试一次」= 放弃这一盘
-    const lost2 = save.loss && save.loss[petIdx] >= 2;
-    // 0.9.12：连输两次，带的不是对口的 → 请对口的来帮忙，最少按 3 级算（Cc 11-25 定三层网的第一层，看得见、在教她带谁）
-    // 段 3 规则 10：只在「盘上有带着的这只打不开的障碍、自己又有打得开的那只」时出（名单认五只，带小龟也给）；没有障碍的关不给
-    const helper = lost2 && g.team[0] ? PG.helperFor(g.stage, g.team[0].id, save.petOrder) : null;
-    const bestId = helper ? ownedOf(helper) : null;
-    if (g.rush) lossSideBtn(bx, by + 70, bw, 44); // 0.9.24 冲锋关慢了输：只有「再试一次」，不给救命
-    else if (bestId) {
-      text('这关的障碍' + PG.PETS[g.team[0].id].name + '打不开。', W / 2, by - 14, 14, COL.dim, 'center', 'normal'); // 段 3：原来说「怪不怕」，其实说的是障碍（无字画法段 5、6）
-      button('lend', bx, by + 70, bw * 0.6 - 6, 44, '请' + PG.PETS[bestId].name + '来帮忙', { size: 15, bg: COL.wood, hot: true, fn: () => newPetLevel(petIdx, false, 3, bestId) });
-      lossSideBtn(bx + bw * 0.6 + 6, by + 70, bw * 0.4 - 6, 44);
-    } else if (g.adsUsed < C.adMax) {
-      button('revive', bx, by + 70, bw * 0.6 - 6, 44, '清最挤的 3 个大格', { size: 15, bg: COL.copper, ad: true, fn: () => continueAfterAd(() => { reviveFx(); g._ended = false; mode = 'play'; result = null; stats.starts.push(P.now()); }) });
-      lossSideBtn(bx + bw * 0.6 + 6, by + 70, bw * 0.4 - 6, 44);
-    } else lossSideBtn(bx, by + 70, bw, 44);
+  // 丹袋：丹 + 你现在一共几颗；数不会自己变，丹飞过来撞上才加
+  const rB = LY.rect('over.bag'), before = (save.dan || 0) - (pay.total || 0);
+  if (!overFx || overFx.r !== r) { overFx = { r, before, coins: null, hits: 0 }; D.counter.reset('over_bag', before); }
+  D.counter.draw(ctx, 'over_bag', rB.x + rB.w / 2 - rB.h * 1.125, rB.y, rB.h, counterIcon('dan'));
+  const lastLit = Math.max(0, pay.lit.reduce((a, x, n) => (x !== 'off' ? n : a), 0));
+  const t0 = lastLit * TIMING.slotGap / 1000 + 0.3 + 0.2; // 亮完以后 200 毫秒开始飞
+  if (!overFx.coins) overFx.coins = overCoinsFor(r, slotPos, { x: cx, y: rB.y - 10 }).map((c) => Object.assign(c, { t0: t0 + c.n * TIMING.danGap / 1000 + (c.extra ? 0.25 : 0) }));
+  const bp = D.counter.pos.over_bag, to = bp ? { x: bp.cx, y: bp.cy } : { x: cx, y: rB.y };
+  overFx.coins.forEach((c) => {
+    const a = (t - c.t0) / ((TIMING.flyPop + TIMING.flyTravel) / 1000);
+    if (a >= 1) { if (!c.done) { c.done = true; overFx.hits++; D.counter.hit('over_bag', overFx.before + overFx.hits); P.sound(SOUND_OF.danIn ? SOUND_OF.danIn + Math.min(10, overFx.hits) : 'feed' + Math.min(10, overFx.hits), 0.45); haptic('light'); } return; }
+    if (a < 0) return;
+    const e = a * a, mx = (c.from.x + to.x) / 2, my = Math.min(c.from.y, to.y) - 40 * u, x = (1 - e) * (1 - e) * c.from.x + 2 * (1 - e) * e * mx + e * e * to.x, y = (1 - e) * (1 - e) * c.from.y + 2 * (1 - e) * e * my + e * e * to.y;
+    danOrb(x, y, 8 * u * (a < 0.15 ? 1 + a * 2 : 1));
+  });
+  // 回宠物园：按钮上画出战的那只（第 1 关打完还没宠物：直接去第 2 关的关牌，画 ▶，R-184）
+  const rG = LY.rect('over.go'), can = canLevelAny(), allIn = overFx.coins.every((c) => c.done);
+  const gid = g.team[0] && ownedOf(g.team[0].id), toCard = !save.petOrder.length; // 画这一关出战的那只（送的新宠物不在板上露面，第 145 条）
+  button('tocamp', rG.x, rG.y, rG.w, rG.h, toCard ? '开打' : '', { size: 28, fn: () => afterWinFlow() });
+  const hop = can && allIn ? Math.abs(Math.sin(clock * 4)) * 4 : 0, bx = rG.x + rG.w / 2, by = rG.y + rG.h / 2 - hop;
+  if (gid) petIcon(gid, bx, by, rG.h * 0.8, 0, 0);
+  else if (!toCard) { ctx.strokeStyle = PAL.TONES.mu.shade; ctx.lineWidth = 3; ctx.lineCap = 'round'; for (let n = -1; n <= 1; n++) { ctx.beginPath(); ctx.moveTo(bx - 14 + n * 9, by + 12); ctx.lineTo(bx - 14 + n * 9 + n * 3, by - 2 - Math.abs(n) * -4); ctx.stroke(); } ctx.lineCap = 'butt'; danOrb(bx + 14, by + 4, 9); } // 这一关没带宠物（第 2 关）：画园子（几根草）+ 一颗丹，不画刚送的那只
+  if (can && allIn) { ctx.strokeStyle = PAL.a(PAL.brass.lit, 0.35 + breathe() * 0.55); ctx.lineWidth = 3; rr(rG.x - 3, rG.y - 3, rG.w + 6, rG.h + 6, 18); ctx.stroke(); } // 丹够升级：亮边一明一暗
+}
+function drawLosePanel(r, u) {
+  const pid = g.team[0] && g.team[0].id, rP = LY.rect('over.pet');
+  if (pid) { // 出战的宠物低着头，掉一滴眼泪
+    ctx.save(); ctx.globalAlpha *= 0.8; ctx.translate(rP.x + rP.w / 2, rP.y + rP.h / 2 + 4); ctx.rotate(0.12); petIcon(pid, 0, 0, rP.h * 0.8, 0, 0); ctx.restore();
+    const tx = rP.x + rP.w * 0.78, ty = rP.y + rP.h * 0.35 + ((clock * 30) % (rP.h * 0.4)); ctx.fillStyle = PAL.TONES.mu.lit; ctx.beginPath(); ctx.moveTo(tx, ty - 6); ctx.quadraticCurveTo(tx + 6, ty + 2, tx, ty + 4); ctx.quadraticCurveTo(tx - 6, ty + 2, tx, ty - 6); ctx.fill();
   }
-  if (PLAYTEST) { // 面板底下，一关打完就点得到
-    const nLog = (save.playLog || []).length;
-    const ly = Math.min(H - 56, py + ph + 14);
-    button('overSendLog', bx, ly, bw * 0.66 - 4, 44, copyMsg && clock - copyMsg.t < (copyMsg.dur || 2.5) ? copyMsg.text : '把记录发给 Cc（' + nLog + ' 局）', { size: 14, hot: true, fn: sendPlayLog });
-    button('overCopyLog', bx + bw * 0.66 + 4, ly, bw * 0.34 - 4, 44, '复制文字', { kind: 'sub', size: 13, fn: copyPlayLog });
+  // 还差：任务的那样东西 + 还差几个
+  const rL = LY.rect('over.left'), left = g.goalLeft(), key = goalKeysOf()[0];
+  if (key) { const id = 'over_left'; D.counter.reset(id, left[key] || 0); D.counter.draw(ctx, id, rL.x + rL.w / 2 - rL.h * 1.125, rL.y, rL.h, counterIcon(key)); }
+  const rA = LY.rect('over.again');
+  button('again', rA.x, rA.y, rA.w, rA.h, '再试一次', { size: 24, fn: () => { clearRun(); newPetLevel(petIdx); } }); // 段 3：输了点「再试一次」= 放弃这一盘
+  // 0.9.12 / 段 3 规则 10：连输两次、盘上有带着的这只打不开的障碍、自己又有打得开的那只 → 请它来帮忙（最少按 3 级）
+  const lost2 = save.loss && save.loss[petIdx] >= 2;
+  const helper = lost2 && g.team[0] && !g.rush ? PG.helperFor(g.stage, g.team[0].id, save.petOrder) : null;
+  const bestId = helper ? ownedOf(helper) : null, canRevive = !g.rush && g.adsUsed < C.adMax;
+  const side1 = !g.rush && (bestId || canRevive);
+  if (side1) {
+    const r1 = LY.rect('over.side1');
+    if (bestId) { // 请帮手：按钮上画「那只宠物 + 它打得开的障碍」，不写字
+      button('lend', r1.x, r1.y, r1.w, r1.h, '', { kind: 'sub', hot: true, fn: () => newPetLevel(petIdx, false, 3, bestId) });
+      petIcon(bestId, r1.x + r1.w * 0.36, r1.y + r1.h / 2, r1.h * 0.8, 0, 0);
+      const ob = OPENS[baseOf(bestId)]; if (ob) D.tile(ctx, ob, r1.x + r1.w * 0.62, r1.y + r1.h / 2 - r1.h * 0.28, r1.h * 0.56, 'lit');
+    } else button('revive', r1.x, r1.y, r1.w, r1.h, '清最挤的 3 个大格', { size: 15, bg: COL.copper, ad: true, fn: () => continueAfterAd(() => { reviveFx(); g._ended = false; mode = 'play'; result = null; stats.starts.push(P.now()); }) });
   }
+  lossSideBtn(LY.rect('over.side2', side1 ? null : 'solo'));
 }
 // ---------- 营地：葫芦炼丹、喂宠物、进化 ----------
 let brewing = null; // { until, n }
@@ -3508,6 +3525,7 @@ function frameBody() {
     ctx.restore();
     if (flash > 0) { ctx.fillStyle = PAL.a(PAL.BASE.cream, flash); ctx.fillRect(0, 0, W, H); }
     { const rp = rushPlayPulse(); if (rp > 0.01) { const gc = rushGlow(); ctx.fillStyle = PAL.a(gc, 0.05 + rp * 0.15); ctx.fillRect(0, 0, W, H); ctx.save(); ctx.strokeStyle = PAL.a(gc, 0.25 * rp); ctx.lineWidth = 16 + rp * 14; ctx.strokeRect(L.bx - 7, L.by - 7, L.board + 14, L.board + 14); ctx.strokeStyle = PAL.a(gc, 0.35 + rp * 0.65); ctx.lineWidth = 5 + rp * 7; ctx.strokeRect(L.bx - 7, L.by - 7, L.board + 14, L.board + 14); ctx.restore(); } }
+    if (mode === 'over' || mode === 'start') buttons = buttons.filter((b) => b.id === 'snap' || (mode === 'over' && b.id === 'map')); // 段 5：盖在关里上面的板 / 牌：底下关里的按钮不再点得到（结算时左上角回章页照旧能点）
     if (mode === 'over' || (mode === 'ad' && result)) drawOver();
     if (mode === 'intro') drawIntro();
     if (mode === 'start') { const rb = rushCardBeat(); ctx.save(); if (rb) ctx.translate(rb.x * 1.4, rb.y * 1.4); drawStartCard(); ctx.restore(); if (rb) { ctx.fillStyle = PAL.a(rushGlow(startCard.i), 0.06 + rb.pulse * 0.1); ctx.fillRect(0, 0, W, H); } }
@@ -3585,5 +3603,7 @@ P.exposeForTest('__game', {
   rects() { return { L: Object.assign({}, L), buttons: buttons.map((b) => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h })), counters: JSON.parse(JSON.stringify(D.counter.pos)), layout: JSON.parse(JSON.stringify(LY.used)), ring: hasPetSlot() ? Object.assign(ringCenter(), { r: ringR() }) : null, slot3: hasPetSlot() ? Object.assign(slotCenter(3), { w: SLOT3W() - 8, h: L.trayH - 12 }) : null }; }, // 段 4 T414：登记过位置的零件
   setFrameTimes(on) { frameTimes = on ? [] : null; }, get frameTimes() { return frameTimes; },
   setDrawLog(on, o) { drawLogArr = on ? [] : null; D.setLog(drawLogArr, o); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
-  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get safe() { return SAFE; }, W, H, LY, levelInfo: LVI.levelInfo, get startCard() { return startCard; }, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
+  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, demoWin(i, full) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; g.moves = full ? 1 : Math.min(g.moves, 1); g.over = true; g.won = true; g.reason = 'win'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock; }, // 段 5：截图、测试用，摆一个刚赢的结算
+  demoLose(i, pre) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; if (pre) (0, eval)(pre.replace(/G\.g/g, 'window.__game.g')); g.over = true; g.won = false; g.reason = g.rush ? 'time' : 'stuck'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock - 0.4; },
+  get safe() { return SAFE; }, W, H, LY, levelInfo: LVI.levelInfo, get startCard() { return startCard; }, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
 });

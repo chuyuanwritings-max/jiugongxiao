@@ -1204,7 +1204,9 @@ function drawTray() {
     ctx.strokeStyle = g.hand[3] ? tn.lit : COL.woodLine; ctx.lineWidth = g.hand[3] ? 2.5 : 1.5; rr(c3.x - w3 / 2, c3.y - h3 / 2, w3, h3, 10); ctx.stroke();
     drawRing(pt);
     const rc = ringCenter(), rr0 = ringR(), hop = petHop();
-    if (!g.hand[3] && !petOut(pt.id)) ART.drawPet(ctx, pt.id, rc.x, rc.y - hop * rr0 * 0.5, rr0 * 1.45, hop > 0 ? 'hop' : 'idle', hop);
+    // 进关那 0.9 秒宠物正从左边跑进来（画在最上层），环里先空着，不然同屏两只
+    const entering = (mode === 'play' || mode === 'start') && clock - enterAt < 0.8 && clock - enterAt > -0.2;
+    if (!g.hand[3] && !petOut(pt.id) && !entering) ART.drawPet(ctx, pt.id, rc.x, rc.y - hop * rr0 * 0.5, rr0 * 1.45, hop > 0 ? 'hop' : 'idle', hop);
     if (!g.hand[3]) buttons.push({ id: 'petSlot', x: c3.x - w3 / 2, y: c3.y - h3 / 2, w: w3, h: h3, fn: () => { petFx.hopT = clock; P.sound('chirp', 0.4); } }); // 点宠物：先只让它跳一下（壁画等段 6）
   }
   for (let i = 0; i < 4; i++) {

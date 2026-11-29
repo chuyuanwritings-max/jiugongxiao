@@ -67,29 +67,14 @@ const DEFS = {
   'set.back': { name: '回去', screen: 'settings', frame: 'sys', n: 1, tap: 1 },
   'set.sound': { name: '声音', screen: 'settings', frame: 'body', ax: 'cl', ay: 't', x: 8, y: 24, w: 72, h: 72, tap: 1 },
   'set.vibe': { name: '震动', screen: 'settings', frame: 'body', ax: 'cr', ay: 't', x: 8, y: 24, w: 72, h: 72, tap: 1 },
-  'set.privacy': { name: '隐私指引', screen: 'settings', frame: 'body', ax: 'c', ay: 't', x: 0, y: 120, w: 200, h: 44, tap: 1 },
+  'set.privacy': { name: '隐私指引', screen: 'settings', frame: 'body', ax: 'c', ay: 't', x: 0, y: 110, w: 200, h: 44, tap: 1 },
+  'set.wipe': { name: '按住重新开始时要清掉的东西', screen: 'settings', frame: 'body', ax: 's', ay: 't', x: 30, r: 30, y: 158, h: 30, when: 'holding' },
   'set.reset': { name: '重新开始（按住 2 秒）', screen: 'settings', frame: 'body', ax: 'c', ay: 't', x: 0, y: 196, w: 72, h: 72, tap: 1 },
   'set.tester': { name: '测试员模式', screen: 'settings', frame: 'body', ax: 'c', ay: 'b', x: 0, y: 192, w: 320, h: 48, fixed: true, sideMin: 30, tap: 1, when: 'playtest' },
   'set.send': { name: '把试玩记录发给 Cc', screen: 'settings', frame: 'body', ax: 'c', ay: 'b', x: 0, y: 136, w: 320, h: 48, fixed: true, sideMin: 30, tap: 1, when: 'playtest' },
   'set.copy': { name: '复制文字', screen: 'settings', frame: 'body', ax: 'c', ay: 'b', x: 0, y: 84, w: 320, h: 44, fixed: true, sideMin: 30, tap: 1, when: 'playtest' },
   'set.pid': { name: '编号和屏幕的数（两行小字）', screen: 'settings', frame: 'body', ax: 'c', ay: 'b', x: 0, y: 56, w: 320, h: 26, fixed: true, sideMin: 30, when: 'playtest' },
 };
-
-// ---- 还没重排的页先原样留着（0.9.1 的旧算法：位置按宽、高各自的比例挪）。段 5 每排完一页，就把那一页的旧零件删掉；全删光以后这一段也删 ----
-const REF1 = { W: 390, top: 34, bottom: 844 };
-const OLD = {
-};
-Object.keys(OLD).forEach((id) => { OLD[id].v1 = true; });
-let M1 = { W: 390, top: 34, bottom: 844 };
-function setMetrics(W, top, bottom) { M1 = { W, top, bottom }; }
-function rectV1(id) {
-  const d = OLD[id], T = { sx: M1.W / REF1.W, sy: (M1.bottom - M1.top) / (REF1.bottom - REF1.top) }; T.s = Math.min(T.sx, T.sy);
-  let x, w;
-  if (d.ax === 's') { x = d.x * T.sx; w = M1.W - (REF1.W - d.w) * T.sx; } else { w = d.w * T.s; if (d.ax === 'l') x = d.x * T.sx; else if (d.ax === 'r') x = M1.W - (REF1.W - d.x - d.w) * T.sx - w; else x = M1.W / 2 + (d.x + d.w / 2 - REF1.W / 2) * T.sx - w / 2; }
-  const h = d.h * T.s, mid = (M1.top + M1.bottom) / 2;
-  let y; if (d.ay === 't') y = M1.top + (d.y - REF1.top) * T.sy; else if (d.ay === 'b') y = M1.bottom - (REF1.bottom - d.y - d.h) * T.sy - h; else y = mid + (d.y + d.h / 2 - (REF1.top + REF1.bottom) / 2) * T.sy - h / 2;
-  const r = { x, y, w, h }; used[id] = Object.assign({}, r, { screen: d.screen, layer: 0, tap: false, frame: 'v1' }); return r;
-}
 
 let data = {};
 try { const d0 = require('./layout_data.js') || {}; data = d0.version === VERSION ? d0.elements || {} : {}; } catch (e) { data = {}; }
@@ -126,7 +111,6 @@ function def(id, variant) {
 }
 // 设计稿的数 → 这台手机上的框（逻辑像素）。variant：'rush'、'lose'、'tall'、'solo' 这类同一个零件的另一种排法
 function rect(id, variant) {
-  if (OLD[id]) return rectV1(id);
   const d = def(id, variant), r = peek(id, variant);
   used[id] = Object.assign({}, r, { screen: d.screen, layer: d.layer || 0, tap: !!d.tap, frame: d.frame, lock: !!d.lock, box: !!d.box, variant: variant || null });
   return r;
@@ -183,4 +167,4 @@ function getData() { return data; }
 // 旧编辑器还在叫 transform()：给一个不出错的样子（新的换算走 toDesign）
 function transform() { return { sx: 1, sy: 1, s: 1, W: M.W, top: body().y, bottom: body().y + body().h, mid: body().y + body().h / 2, ref: { W: 390, top: 91, bottom: 810 } }; }
 
-module.exports = { VERSION, DEFS, OLD, setMetrics, rect, peek, def, k, u, place, toDesign, setSafe, setRelease, setFrame, setDyn, frame, frames, body, sys, capsule, nudge, beginFrame, used, setData, getData, transform, get M() { return M; } };
+module.exports = { VERSION, DEFS, rect, peek, def, k, u, place, toDesign, setSafe, setRelease, setFrame, setDyn, frame, frames, body, sys, capsule, nudge, beginFrame, used, setData, getData, transform, get M() { return M; } };

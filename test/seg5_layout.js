@@ -8,7 +8,7 @@ const L5 = require('./seg5_lib.js');
 const { ok, done } = L5.counter();
 const quick = process.argv.includes('--quick');
 // 已经照段 5 重排过的画面（sceneName）。每排完一页加进来；全部排完就是七页
-const DONE = ['play', 'start', 'over', 'camp', 'map', 'home'];
+const DONE = ['play', 'start', 'over', 'camp', 'map', 'home', 'settings'];
 // T508：画页面的 11 个函数
 const PAGE_FNS = ['drawStageHud', 'drawDanSlots', 'drawRushHud', 'drawStartCard', 'drawPetOver', 'drawCamp', 'drawChapter', 'chapterCell', 'drawHome', 'drawHomeButtons', 'drawSettings'];
 const FN_DONE = { drawStageHud: 'play', drawDanSlots: 'play', drawRushHud: 'play', drawStartCard: 'start', drawPetOver: 'over', drawCamp: 'camp', drawChapter: 'map', chapterCell: 'map', drawHome: 'home', drawHomeButtons: 'home', drawSettings: 'settings' };
@@ -17,7 +17,7 @@ const TEXT_OK = /^(九宫捉妖|试玩版 [\d.]+|\d{1,2}|隐私指引|测试员�
 const COLLECT = () => {
   const G = window.__game, LY = G.LY, used = G.LY.used, out = [], mode = G.mode === 'intro' ? 'play' : G.mode;
   Object.keys(used).forEach((id) => {
-    const u = used[id], d = LY.DEFS[id] || (LY.OLD && LY.OLD[id]) || {};
+    const u = used[id], d = LY.DEFS[id] || {};
     if (!(u.screen === mode || u.screen === '*')) return;
     let F = null;
     if (d.frame === 'sys') { const c = LY.capsule(); F = { x: 0, y: c.top - 6, w: c.left, h: c.bottom - c.top + 12 }; }

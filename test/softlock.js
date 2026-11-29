@@ -11,7 +11,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('✓ ' + m); } else { fail++
 const section = (name, fn) => { try { fn(); } catch (e) { fail++; console.log('✗ ' + name + '：抛出异常 ' + (e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e)); } };
 const SEEN = { pet: 1, gem: 1, wave: 1, monster: 1, gempiece: 1, box: 1, rock: 1, boss: 1, baozhu: 1, shell: 1, jumper: 1, modou: 1, eat: 1, boss2: 1, sanweihu: 1, color: 1, moss: 1, bomb: 1, split: 1, boss3: 1, steal: 1 };
 // 现在这一版的存档：打到第 12 关（过了 11 关），手里是第 2 关送的铜雀、第 5 关送的一尾狐（段 3 起）、第 10 关送的小穿山甲，出场都看过了。ch1new 表示「已经是新版存档」，不会被清回第 1 关
-const OLD = (extra) => JSON.stringify(Object.assign({ ch1new: 1, petTutDone: true, tutorialDone: true, petStage: 11, pets: { tongque: { lv: 4, exp: 1 }, baozhu: { lv: 2, exp: 1 }, huli: { lv: 1, exp: 1 } }, petOrder: ['tongque', 'baozhu', 'huli'], petSeen: { tongque: true, baozhu: true, huli: true }, activePet: 'tongque', dan: 5, introSeen: SEEN, cutSeen: { chapter0: true, chapter1: true, chapter2: true } }, extra || {}));
+const OLD = (extra) => JSON.stringify(Object.assign({ ch1new: 1, feedTaught: true, petTutDone: true, tutorialDone: true, petStage: 11, pets: { tongque: { lv: 4, exp: 1 }, baozhu: { lv: 2, exp: 1 }, huli: { lv: 1, exp: 1 } }, petOrder: ['tongque', 'baozhu', 'huli'], petSeen: { tongque: true, baozhu: true, huli: true }, activePet: 'tongque', dan: 5, introSeen: SEEN, cutSeen: { chapter0: true, chapter1: true, chapter2: true } }, extra || {}));
 // 进第 i 关（0 起）、过掉卡片和说明卡，停在能拖块的时候
 function enter(E, i, helpLv, helpId) {
   const { G, run, tap, btn, touch } = E;
@@ -459,6 +459,7 @@ section('老存档', () => {
         G.openCamp(); run(20); const first = G.save.petOrder[0]; if (first) { tap(btn('gpet_' + first)); run(10); if (btn('feedG')) tap(btn('feedG')); run(40); }
         for (let n = 0; n < 900 && btn('evoTap') === undefined && G.save.pets[first] === undefined && first; n++) run(1); // 喂到 5 级会当场进化：等动画能点
         for (let n = 0; n < 3 && btn('evoTap'); n++) { tap(btn('evoTap')); run(5); }
+        for (let n = 0; n < 600 && G.guide && G.guide.step !== 'strip'; n++) { if (btn('guideOk')) tap(btn('guideOk')); else if (G.guide.step === 'pet' && btn('gpet_' + G.guide.who)) tap(btn('gpet_' + G.guide.who)); else if (G.guide.step === 'up' && btn('feedG')) tap(btn('feedG')); run(2); } // 段 5：没喂过丹的老存档会出宠物园引导：照手指走完
         tap(btn('campPlay')); run(10); if (G.save.petStage < NL && G.mode !== 'start' && G.mode !== 'play' && G.mode !== 'cut') throw new Error('宠物园点预告条没出关牌：' + G.mode); // 段 5：预告条直接开下一关的关牌（有打到一半的就接着打）
       }
       for (let n = 0; n < 40 && G.mode !== 'play' && G.save.petStage < NL; n++) { if (G.mode === 'cut') { touch('down', 100, 300); run(1); touch('up', 100, 300); } else if (G.mode === 'start') tap(btn('startGo')); else if (G.mode === 'intro') tap(btn('introOk')); run(8); }

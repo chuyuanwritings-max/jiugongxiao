@@ -28,11 +28,12 @@ const inR = (a, r, e) => a.x >= r.x - (e || 1) && a.y >= r.y - (e || 1) && a.x +
   await L5.click(page, 'feedG'); await page.waitForTimeout(400);
   const a1 = await page.evaluate(() => ({ lv: window.__game.save.pets.tongque ? window.__game.save.pets.tongque.lv : -1, dan: window.__game.save.dan }));
   ok(a0.btn && a0.shown === a0.cost && a1.lv === a0.lv + 1 && a1.dan === a0.dan - a0.cost, tag + ' T527 丹够：按钮上的数 = 升这一级要的丹（' + a0.shown + '），点了升一级（' + a0.lv + ' → ' + a1.lv + '）、丹少 ' + a0.cost);
+  await page.waitForTimeout(3000); // 等升级小场面演完（演的时候点别处只会跳到最后）
   // 丹不够
   await L5.setState(page, L5.STATES.find((s) => s[0] === '宠物园_气泡丹不够'), 600);
   const b0 = await page.evaluate(() => ({ lv: window.__game.save.pets.tongque.lv, dan: window.__game.save.dan }));
   await L5.click(page, 'feedG'); await page.waitForTimeout(300);
-  const b1 = await page.evaluate(() => { const G = window.__game; G.setDrawLog(true); G.redraw(); const d = G.drawLog.slice(); G.setDrawLog(false); return { lv: G.save.pets.tongque.lv, dan: G.save.dan, sel: G.gardenSel, snd: G.soundLog().slice(-3) }; });
+  const b1 = await page.evaluate(() => { const G = window.__game; G.setDrawLog(true); G.redraw(); const d = G.drawLog.slice(); G.setDrawLog(false); return { lv: G.save.pets.tongque.lv, dan: G.save.dan, sel: G.gardenSel, snd: G.soundLog().slice(-12) }; });
   ok(b1.lv === b0.lv && b1.dan === b0.dan && b1.sel === 'tongque' && b1.snd.includes('deny'), tag + ' T527 丹不够：按钮是灰的，点了只抖一下，丹数、等级都不变' + JSON.stringify([b0, b1]));
   // T529 预告条 = 关牌前两行
   const bad29 = [];

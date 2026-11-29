@@ -44,6 +44,7 @@ RUNS.forEach((R, n) => {
       if (mode === 'map') { const b = btn('play'); if (b) tap(b); continue; }
       if (mode === 'ad') { run(10); continue; }
       if (mode === 'camp') {
+        if (btn('guideOk')) { tap(btn('guideOk')); run(5); continue; } // 段 5：第一次进宠物园的引导，演示板演完点 ▶
         const act = G.save.activePet || G.save.petOrder[0], fd = btn('feedG'), ev = btn('evolveG');
         if (ev) { seen.evolve++; tap(ev); } else if (fd && G.save.dan >= G.danToLevel(act)) tap(fd);
         else if (!fd && G.save.dan >= G.danToLevel(act)) { const b = btn('gpet_' + act); if (b) tap(b); else tap(btn('campPlay') || btn('campBack')); } else tap(btn('campPlay') || btn('campBack'));

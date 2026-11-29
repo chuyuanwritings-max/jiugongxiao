@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = '09b90c2a72bb';</script>
+<script>window.__BUILD = '5d620d7d8940';</script>
 <script>
 // 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
 window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
@@ -3202,6 +3202,7 @@ function onTouchBody(type, id, x, y, live) {
     T.input(); lastTouchMs = P.now();
     if (!soundsWarm && P.warmSounds) { soundsWarm = true; setTimeout(() => P.warmSounds(NEW_SOUNDS), 400); }
     if (drag) return; // 只认一根手指
+    if (mode === 'camp' && lvScene) { lvSkip(); if (!(hitButton(x, y) && hitButton(x, y).id === 'snap')) return; } // 升级小场面：0.9 秒以后点一下跳到最后，别的不动（笔照样能点）
     if (downTouch === id) { downBtn = null; downTouch = null; } // 同一根手指又按下：上一次的按钮早松了
     const b = crumbAt(x, y) && mode === 'play' && !g.over ? null : hitButton(x, y); // 段 4：小土块的 44×44 和宠物格重叠的地方归小土块
     if (b) { downBtn = b.id; downTouch = id; return; }
@@ -5766,7 +5767,7 @@ function drawLosePanel(r, u) {
 // ---------- 营地：葫芦炼丹、喂宠物、进化 ----------
 let brewing = null; // { until, n }
 let campFrom = 'map';
-function openCamp() { campFrom = mode === 'home' ? 'home' : 'map'; mode = 'camp'; }
+function openCamp() { campFrom = mode === 'home' ? 'home' : 'map'; mode = 'camp'; gardenSel = null; } // 段 5：每次进园子气泡先收着
 // 宠物园（0.9.13 起；段 5 第 6 步重排，细设计三-4，R-081、R-082、R-174、R-084）：
 // 左上角胶囊那一行「回去」（从哪来回哪去）；右上角胶囊下面是丹袋（丹 + 一共几颗，计数器，不压胶囊 R-174）；中间园子上下拉满，宠物走来走去、脚下一串小珠是等级，
 // 丹够给它升级的宠物头顶浮一颗丹；点宠物冒气泡：只有「升级」按钮（上面是计数器「丹 + 要几颗」，丹够是亮的黄铜、不够是灰的、点了只抖一下）和旁边一个小动画演这一级多了什么；
@@ -5791,7 +5792,7 @@ function drawCamp() {
   CH = PAL.chapter(Math.floor(Math.min(save.petStage, PLV.length - 1) / 10)); // 段 4：主菜单、宠物园用打到的那一章的染色
   drawBg();
   const u = LY.u();
-  sysButton('campBack', LY.rect('camp.back'), 'back', () => { gardenSel = null; mode = campFrom; });
+  sysButton('campBack', LY.rect('camp.back'), 'back', () => { if (guideBlocks('campBack') || lvScene) return; gardenSel = null; mode = campFrom; });
   // 丹袋：数不会自己变（喂丹时每飞走一颗少 1）；没在喂的时候和存档对齐
   const rB = LY.rect('camp.bag');
   if (!D.counter.state.bag || (!danOrbs.length && D.counter.state.bag.n !== save.dan)) D.counter.reset('bag', save.dan);
@@ -5836,7 +5837,7 @@ function drawCamp() {
     ctx.save(); ctx.translate(p.x, p.y - hop - (sq ? sq.up * sz : 0)); ctx.scale(p.face * (1 + pop * 0.25) * (sq ? sq.sx : 1), (1 + pop * 0.25) * (sq ? sq.sy : 1)); ART.drawPet(ctx, id, 0, 0, sz * 1.12, pop > 0 ? 'hop' : 'idle', pop); ctx.restore();
     D.rec('pet', p.x - sz / 2, p.y - hop - sz / 2, sz, sz, { id });
     // 脚下一串小珠是等级（不写数字）；升级小场面里新的那颗从头顶落下来
-    const shownLv = lvScene && lvScene.id === id && !lvScene.beadIn ? Math.max(1, rec.lv - 1) : rec.lv;
+    const shownLv = lvPend[id] !== undefined ? lvPend[id] : rec.lv; // 升级了还没演到「新的那颗珠子落下来」：先照旧画
     ctx.fillStyle = PAL.a(PAL.BASE.line, 0.7); rr(p.x - 22, p.y + sz * 0.46, 44, 18, 9); ctx.fill();
     lvPips(p.x, p.y + sz * 0.46 + 9, shownLv, sz);
     // 丹够给它升级（或能长大）：头顶一颗丹轻轻上下浮（取代小红点）
@@ -5901,7 +5902,7 @@ function drawCampStrip(u) {
   const c = { x: r.x + r.w - 46 * u, y: r.y, w: 46 * u, h: r.h }; // 黄铜 ▶ 小角
   ctx.fillStyle = PAL.brass.base; rr(c.x + 4, c.y + 6, c.w - 10, c.h - 12, 10); ctx.fill(); drawIcon('play', c.x + c.w / 2 - 1, c.y + c.h / 2, c.h * 0.42, TH.onBrass);
   ctx.restore();
-  buttons.push({ id: 'campPlay', x: r.x, y: r.y, w: r.w, h: r.h, fn: () => { if (guideBlocks('campPlay')) return; gardenSel = null; if (save.petStage >= PLV.length) { chapView = null; chapSel = null; mode = 'map'; return; } openCard(cur, LY.peek('camp.strip'), 'camp'); } });
+  buttons.push({ id: 'campPlay', x: r.x, y: r.y, w: r.w, h: r.h, fn: () => { if (guideBlocks('campPlay') || lvScene) return; if (guide && guide.step === 'strip') { save.gardenTaught = true; persist(); T.rec('b', 'gardenTaught'); guide = null; } gardenSel = null; if (save.petStage >= PLV.length) { chapView = null; chapSel = null; mode = 'map'; return; } openCard(cur, LY.peek('camp.strip'), 'camp'); } });
 }
 // 喂丹：丹袋被掏一下，丹一颗颗从丹袋飞向宠物（各隔 90 毫秒，一声比一声高），丹袋的数每飞走一颗少 1
 function drawFeedOrbs(sz) {
@@ -5916,22 +5917,92 @@ function drawFeedOrbs(sz) {
   // 吃丹：嘴边一下嚼的光
   save.petOrder.forEach((id) => { const p = garden[id], e = gardenEat[id] !== undefined ? clock - gardenEat[id] : 9; if (p && e < 0.25) { ctx.fillStyle = PAL.a(PAL.BASE.cream, (0.6 - e * 2.4)); ctx.beginPath(); ctx.arc(p.x, p.y - sz * 0.15, 10 + e * 40, 0, Math.PI * 2); ctx.fill(); } });
 }
-// 最后一颗丹落肚：升级（第 8 步做成约 2 秒的小场面）
-let lvScene = null;
-function lvSquash() { return null; }
-function feedLanded(o) { if (o.up) { gardenUp[o.id] = { t: clock, from: o.lv0, to: o.lv1 }; P.sound('lvup', 0.8); setTimeout(() => P.sound('chirp', 0.5), 120); haptic('medium'); } }
-function drawLvScene() {}
-// 第一次进宠物园的引导（第 8 步重做）：先照旧——第一次攒够丹，一只手指先点宠物、气泡出来后再点升级按钮；喂过一次就不再出现
-function guideBlocks() { return false; }
-function drawCampGuide(sz) {
-  if (save.feedTaught) return;
-  const ids = save.petOrder, ready = ids.filter((id) => save.dan >= danToLevel(id) && !(PG.PETS[id].evo && save.pets[id].lv >= PG.PETS[id].evoLv));
-  const who = ready.includes(save.activePet) ? save.activePet : ready[0];
-  if (!who || !garden[who]) return;
-  let tx, ty; const fb = gardenSel === who ? buttons.find((b) => b.id === 'feedG') : null;
-  if (fb) { tx = fb.x + fb.w * 0.4; ty = fb.y + fb.h * 0.55; } else { const p = garden[who]; tx = p.x; ty = p.y; ctx.strokeStyle = PAL.a(PAL.brass.lit, (0.5 + Math.sin(clock * 6) * 0.4)); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y, sz * 0.55, 0, Math.PI * 2); ctx.stroke(); }
-  const ph = (clock % 1.2) / 1.2, tap = ph < 0.5 ? 0 : Math.sin(((ph - 0.5) / 0.5) * Math.PI);
-  drawHand(tx, ty, tap);
+// ---------- 段 5 第 8 步：升级小场面（细设计三-4 动画二，约 2.2 秒；0.9 秒以后点一下跳到最后，等级早就存好了）----------
+// 最后一颗丹落肚 → 宠物鼓一下；0–500 蹲下蓄力（压扁到 85%）、金光往它身上收、别的宠物暗下去三成；500–900 跳起来（约一个身子高）、喷漆描一圈、升级的声音 + 中震；
+// 900–1500 一颗新的等级小珠从头顶落到脚下那一串的末尾、撞一下；1500–2200 身旁演一遍「这一级多了什么」（和气泡里那个小动画一样，大一号）。喂到 5、10 级长大：照旧接进化动画（那套 5 秒多的，不另演小场面）
+let lvScene = null; // { id, t0, len, lv0, lv1, beadIn, jumped }
+const lvPend = {}; // 刚升级、画面上还没演到的那一级：{ 宠物: 画面上还是几级 }
+const LV_LEN = () => (TIMING.lvCrouch + TIMING.lvJump + TIMING.lvBead + TIMING.lvShow) / 1000;
+function lvSquash(sc) {
+  const t = clock - sc.t0, c = TIMING.lvCrouch / 1000, j = TIMING.lvJump / 1000;
+  if (t < 0) return null;
+  if (t < c) { const e = Math.sin((t / c) * Math.PI / 2); return { sx: 1 + 0.08 * e, sy: 1 - 0.15 * e, up: 0 }; }
+  if (t < c + j) { const e = (t - c) / j; return { sx: 1, sy: 1 + 0.08 * Math.sin(e * Math.PI), up: Math.sin(e * Math.PI) * 0.9 }; }
+  return null;
+}
+function feedLanded(o) {
+  if (!o.up) return;
+  if (evoAnim || !save.pets[o.id]) { delete lvPend[o.id]; gardenUp[o.id] = { t: clock, from: o.lv0, to: o.lv1 }; return; } // 长大的那一级：进化动画接手
+  lvScene = { id: o.id, t0: clock, len: LV_LEN(), lv0: o.lv0, lv1: o.lv1, beadIn: false, jumped: false };
+  D.rec('lvScene', 0, 0, 0, 0, { id: o.id, lv: o.lv1, fly: true });
+}
+function lvSkip() { if (lvScene && clock - lvScene.t0 > TIMING.lvSkipAfter / 1000) { lvScene.beadIn = true; delete lvPend[lvScene.id]; lvScene.t0 = clock - lvScene.len; } }
+function drawLvScene(sz, u) {
+  const sc = lvScene; if (!sc) return;
+  const p = garden[sc.id], t = clock - sc.t0, c = TIMING.lvCrouch / 1000, j = TIMING.lvJump / 1000, b = TIMING.lvBead / 1000;
+  if (!p || !save.pets[sc.id]) { lvScene = null; return; }
+  if (t >= sc.len) { lvScene = null; D.rec('lvEnd', 0, 0, 0, 0, { id: sc.id, fly: true }); if (guide && guide.step === 'scene') guideNext('demo'); return; }
+  if (t < c) for (let n = 0; n < 8; n++) { const a = (n / 8) * Math.PI * 2 + t * 3, rr0 = sz * (1.1 - t / c * 0.8); ctx.fillStyle = PAL.a(PAL.brass.lit, 0.3 + 0.6 * (t / c)); ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * rr0, p.y + Math.sin(a) * rr0, 3 * u, 0, Math.PI * 2); ctx.fill(); } // 金光往它身上收
+  if (t >= c && !sc.jumped) { sc.jumped = true; P.sound('lvup', 0.8); setTimeout(() => P.sound('chirp', 0.5), 120); haptic('medium'); }
+  if (t >= c && t < c + j + 0.3) { const pr = Math.min(1, (t - c) / (TIMING.praiseStroke / 1000)), pts = []; for (let n = 0; n <= 18; n++) { const a = -Math.PI / 2 + (n / 18) * Math.PI * 2.1; pts.push({ x: p.x + Math.cos(a) * sz * 0.66, y: p.y - sz * 0.3 + Math.sin(a) * sz * 0.66 }); } ctx.save(); ctx.globalAlpha *= 1 - Math.max(0, (t - c - j) / 0.3); D.stroke(ctx, pts, 6 * u, petTone(sc.id).lit, pr); ctx.restore(); } // 喷漆描一圈
+  if (t >= c + j && t < c + j + b) { // 新的那颗等级小珠从头顶落到那一串的末尾
+    const e = (t - c - j) / b, n = Math.min(10, sc.lv1), gap = Math.max(5, Math.min(8, sz * 0.12)), ex = p.x - ((n - 1) * gap) / 2 + (n - 1) * gap, ey = p.y + sz * 0.46 + 9, sy = p.y - sz * 0.7;
+    const y = sy + (ey - sy) * e * e; ctx.fillStyle = COL.brassLight; ctx.beginPath(); ctx.arc(lerp(p.x, ex, e), y, gap * 0.5, 0, Math.PI * 2); ctx.fill();
+  }
+  if (t >= c + j + b && !sc.beadIn) { sc.beadIn = true; delete lvPend[sc.id]; P.sound(SOUND_OF.bump, 0.45); haptic('light'); D.rec('hit', 0, 0, 0, 0, { id: 'bead', n: sc.lv1 }); }
+  if (t >= c + j + b) { const k = Math.min(1, (t - c - j - b) / 0.2); ctx.save(); ctx.globalAlpha *= k; const gx = p.x + (p.x > LY.peek('camp.field').x + LY.peek('camp.field').w / 2 ? -sz * 1.05 : sz * 1.05); gainDemo(sc.id, sc.lv0, gx, p.y - sz * 0.15, sz * 0.9); ctx.restore(); } // 这一级多了什么（大一号）
+}
+// ---------- 段 5 第 8 步：第一次进宠物园的引导（细设计三-4 动画三，R-082）----------
+// 有宠物、丹又够升级的第一次（照现在的数，就是第 2 关拿到小铜雀回园子那一次）：① 园子暗一点、只有那只亮着，手指点它，直到你点；② 气泡冒出来，手指挪到升级按钮上；
+// ③ 放升级小场面；④ 演示板：左边升级前、右边升级后，只演这一级变的那一样，演完一遍才出 ▶，点 ▶ 才继续；⑤ 手指挪到预告条上，你点了，引导结束（存 gardenTaught）。
+// 引导期间别的地方点了没反应（不暗示出错，只是不动），笔照样能点。以前喂过丹的老存档不出这段。手指画法、演示板的内容段 6 换正式的
+let guide = null; // { step: 'pet' | 'up' | 'scene' | 'demo' | 'strip', who, t, lv0 }
+function guideNext(step) { if (guide) { guide.step = step; guide.t = clock; } }
+function guideBlocks(id) {
+  if (!guide || id === 'snap') return false;
+  const allow = { pet: 'gpet_' + guide.who, up: 'feedG', demo: 'guideOk', strip: 'campPlay' }[guide.step];
+  return id !== allow;
+}
+function drawCampGuide(sz, F, u) {
+  if (save.gardenTaught) { guide = null; return; }
+  if (!guide) {
+    const ids = save.petOrder, ready = ids.filter((id) => save.dan >= danToLevel(id) && !(PG.PETS[id].evo && save.pets[id].lv >= PG.PETS[id].evoLv));
+    const who = ready.includes(save.activePet) ? save.activePet : ready[0];
+    if (!who || !garden[who]) return;
+    guide = { step: 'pet', who, t: clock };
+  }
+  if (!save.pets[guide.who] && guide.step !== 'demo' && guide.step !== 'strip') { const nid = PG.PETS[guide.who] && PG.PETS[guide.who].evo; if (nid && save.pets[nid]) guide.who = nid; }
+  const p = garden[guide.who], ph = (clock % 1.2) / 1.2, tap = ph < 0.5 ? 0 : Math.sin(((ph - 0.5) / 0.5) * Math.PI);
+  let tx = null, ty = null;
+  if (guide.step === 'pet' && p) { // 园子暗下去一点，只有那只亮着
+    ctx.save(); ctx.fillStyle = PAL.a(PAL.BASE.line, 0.35); ctx.beginPath(); ctx.rect(F.x, F.y, F.w, F.h); ctx.arc(p.x, p.y, sz * 0.62, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.restore();
+    if (gardenSel === guide.who) guideNext('up'); else { tx = p.x; ty = p.y; }
+  }
+  if (guide.step === 'up') { const fb = buttons.find((b) => b.id === 'feedG'); if (gardenSel !== guide.who) guideNext('pet'); else if (fb) { tx = fb.x + fb.w * 0.4; ty = fb.y + fb.h * 0.55; } }
+  if (guide.step === 'scene' && !lvScene && !danOrbs.length && clock - guide.t > 0.5) guideNext('demo');
+  if (guide.step === 'demo') drawDemoBoard(guide, u);
+  if (guide.step === 'strip') { const s = LY.peek('camp.strip'); tx = s.x + s.w * 0.5; ty = s.y + s.h * 0.55; }
+  if (tx !== null) { drawHand(tx, ty, tap); D.rec('guide', tx - 2, ty - 2, 4, 4, { step: guide.step, fly: true }); }
+}
+// 演示板（R-087 的位置，内容段 6 换正式的播放器）：园子正中两格并排——升级前 / 升级后，只演这一级变的那一样；演完一遍才出 ▶
+function drawDemoBoard(gd, u) {
+  const r = LY.rect('camp.demo'), id = gd.who, lv0 = gd.lv0 || 1, a = clock - gd.t, kind = PG.petGain(id, lv0), tn = petTone(id);
+  D.rec('layer', r.x, r.y, r.w, r.h, { name: 'demo' });
+  ctx.save(); ctx.globalAlpha *= Math.min(1, a / 0.2);
+  panel(r.x, r.y, r.w, r.h, true);
+  const half = r.w / 2, cy = r.y + r.h * 0.45, s = Math.min(half, r.h) * 0.62, after = a > 0.8; // 先亮左边（升级前），0.8 秒后右边亮（升级后）
+  [0, 1].forEach((side) => {
+    const cx = r.x + half * side + half / 2, on = side === 0 || after;
+    ctx.save(); ctx.globalAlpha *= on ? 1 : 0.25;
+    if (kind === 'ring') { const max = 6; D.ring.draw(ctx, cx, cy, s * 0.4, side ? max - 1 : max, side ? max - 1 : max, tn); }
+    else if (kind === 'evo' && PG.PETS[id] && PG.PETS[id].evo) ART.drawPet(ctx, side ? PG.PETS[id].evo : id, cx, cy, s, side ? 'sil' : 'idle');
+    else { const n = side ? 3 : 2; for (let k = 0; k < n; k++) D.star(ctx, cx + (k - (n - 1) / 2) * s * 0.36, cy, s * 0.17, tn); }
+    ctx.restore();
+  });
+  D.arrow(ctx, r.x + half, cy, 28 * u, 0, PAL.TONES.jin);
+  ctx.restore();
+  D.rec('demo', r.x, r.y, r.w, r.h, { kind });
+  if (a > 1.6) { const bw = 72 * u, bh = 40 * u; button('guideOk', r.x + r.w / 2 - bw / 2, r.y + r.h - bh - 8, bw, bh, '', { fn: () => guideNext('strip') }); drawIcon('play', r.x + r.w / 2, r.y + r.h - bh / 2 - 8, bh * 0.6, TH.onBrass); }
 }
 // 点预告条 / 章页的关卡格：开这一关的关牌（第 7 步：它自己飞到中间变成关牌）。有打到一半的存盘就直接接着打（段 3 规则 11）
 let zoomFill = null; // 这一关有打到一半的存盘：点预告条 / 格子，它直接放大铺满整屏，接着打 { from, t }
@@ -5948,11 +6019,12 @@ function drawZoomFill() {
 }
 function feedFx(id) {
   const before = save.dan, lv0 = save.pets[id].lv;
+  if (guide && guide.step === 'up') { guide.lv0 = lv0; guideNext('scene'); } // 引导第 3 步：放升级小场面
   levelUpPet(id);
   if (save.dan < before && !save.feedTaught) { save.feedTaught = true; persist(); T.rec('b', 'feedTaught'); }
   const nid = save.pets[id] ? id : PG.PETS[id].evo; // 0.9.17：喂到 5 级会直接进化，原来那只的名字就没了
   if (nid !== id && gardenSel === id) gardenSel = nid;
-  if (save.dan < before) { const n = Math.min(12, before - save.dan), lv1 = save.pets[nid] ? save.pets[nid].lv : lv0; for (let i = 0; i < n; i++) danOrbs.push({ id: nid, k: i, t: clock + i * (TIMING.danGap / 1000), last: i === n - 1, up: lv1 > lv0, lv0, lv1 }); petMsg = null; } // 段 5：丹从丹袋一颗颗飞（丹袋每飞走一颗少 1）；升级的话由最后一颗丹落进嘴里那一下演
+  if (save.dan < before) { const n = Math.min(12, before - save.dan), lv1 = save.pets[nid] ? save.pets[nid].lv : lv0; if (nid === id && lv1 > lv0) lvPend[id] = lv0; for (let i = 0; i < n; i++) danOrbs.push({ id: nid, k: i, t: clock + i * (TIMING.danGap / 1000), last: i === n - 1, up: lv1 > lv0, lv0, lv1 }); petMsg = null; } // 段 5：丹从丹袋一颗颗飞（丹袋每飞走一颗少 1）；升级的话由最后一颗丹落进嘴里那一下演
 }
 // 升一级要几颗丹（0.9.3：一下升一级，学 AFK Arena 的「升级」按钮；不再一颗一颗喂）。段 2：价表和扣丹在 economy，丹袋里的丹玩家挑给谁
 const danToLevel = (id) => EC.cost(save.pets[id]);
@@ -6054,6 +6126,7 @@ function fixSave() {
   for (let i = 0; i < save.petStage && i < PLV.length; i++) { const gf = PLV[i].gift; if (gf && !ownedOf(gf)) { save.pets[gf] = EC.newPet(); save.petOrder.push(gf); save.petSeen[gf] = false; } } // 段 3：老存档补发的（打过第 5、13、17 关的）排队演出场
   if (!save.activePet || !save.pets[save.activePet]) save.activePet = save.petOrder[0] || null;
   if (!obj(save.slots)) save.slots = {};
+  if (save.feedTaught && !save.gardenTaught) save.gardenTaught = true; // 段 5（附录 A-8）：以前喂过丹的老存档不再出宠物园引导
   if (save.switchTeach !== undefined && !(obj(save.switchTeach) && save.pets[save.switchTeach.id] && save.petOrder.length > 1)) delete save.switchTeach; // 段 3：教换宠物的记号坏了 / 那只没了就不教
 }
 
@@ -6257,7 +6330,7 @@ P.exposeForTest('__game', {
   soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, openCard, closeCard, cardSettle() { if (startCard) startCard.t = clock - 2; }, readRun, writeRun,
   demoWin(i, full) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; g.moves = full ? 1 : Math.min(g.moves, 1); g.over = true; g.won = true; g.reason = 'win'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock; }, // 段 5：截图、测试用，摆一个刚赢的结算
   demoLose(i, pre) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; if (pre) (0, eval)(pre.replace(/G\.g/g, 'window.__game.g')); g.over = true; g.won = false; g.reason = g.rush ? 'time' : 'stuck'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock - 0.4; },
-  campSelect(id) { gardenSel = id; bubbleAt = clock - 1; }, get gardenSel() { return gardenSel; }, get garden() { return garden; },
+  campSelect(id) { gardenSel = id; bubbleAt = clock - 1; }, campGuideDemo() { const id = save.petOrder[0]; if (id) guide = { step: 'demo', who: id, t: clock - 2, lv0: save.pets[id].lv }; }, get guide() { return guide; }, get lvScene() { return lvScene; }, get gardenSel() { return gardenSel; }, get garden() { return garden; },
   get safe() { return SAFE; }, W, H, LY, levelInfo: LVI.levelInfo, get startCard() { return startCard; }, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
 });
 

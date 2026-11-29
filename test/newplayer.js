@@ -52,7 +52,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('✓ ' + m); } else { fail++
     if (s.mode === 'camp') {
       // 像真人：先把丹喂给出战的那只（够就点「升级」），能进化就进化，然后「出发」
       // 0.9.13 宠物园：先点出战的那只（冒气泡），够丹就点丹图标升级、能进化就进化，然后「出发」
-      const b = await page.evaluate(() => { const G = window.__game; const bs = G.buttons(); const act = G.save.activePet || G.save.petOrder[0]; const ev = bs.find((x) => x.id === 'evolveG'); const fd = bs.find((x) => x.id === 'feedG') && G.save.dan >= G.danToLevel(act) ? 'feedG' : null; const open = bs.find((x) => x.id === 'gpet_' + act) && !bs.find((x) => x.id === 'feedG' || x.id === 'evolveG') && (G.save.dan >= G.danToLevel(act) || (G.PG.PETS[act].evo && G.save.pets[act].lv >= G.PG.PETS[act].evoLv)) ? 'gpet_' + act : null; return (ev && ev.id) || fd || open || 'campPlay'; });
+      const b = await page.evaluate(() => { const G = window.__game; const bs = G.buttons(); if (bs.find((x) => x.id === 'guideOk')) return 'guideOk'; /* 段 5：引导的演示板演完点 ▶ */ const act = G.save.activePet || G.save.petOrder[0]; const ev = bs.find((x) => x.id === 'evolveG'); const fd = bs.find((x) => x.id === 'feedG') && G.save.dan >= G.danToLevel(act) ? 'feedG' : null; const open = bs.find((x) => x.id === 'gpet_' + act) && !bs.find((x) => x.id === 'feedG' || x.id === 'evolveG') && (G.save.dan >= G.danToLevel(act) || (G.PG.PETS[act].evo && G.save.pets[act].lv >= G.PG.PETS[act].evoLv)) ? 'gpet_' + act : null; return (ev && ev.id) || fd || open || 'campPlay'; });
       if (b === 'feedG') seen.fed++;
       if (b) await clickBtn(b); await page.waitForTimeout(250); continue;
     }

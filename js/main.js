@@ -10,7 +10,7 @@ const EC = require('./economy.js'); // 段 2：丹的算术全在这里（槽、
 const FLOW = require('./flow.js'); // 段 3 规则 2：过关以后走哪几步（结算 → 过章 → 新宠物出场 → 教换宠物 → 下一关）
 const LY = require('./layout.js');
 const T = require('./telemetry.js'); // 全流程试玩记录（0.9.12）
-const VERSION = '0.9.24'; // 0.9.1 游戏修改器的布局表：能拖的元素在哪
+const VERSION = '0.9.25'; // 0.9.1 游戏修改器的布局表：能拖的元素在哪
 
 const COL = C.color;
 const KEY = 'luoshu_save_v1';

@@ -19,8 +19,8 @@ const SAVE = { petTutDone: true, tutorialDone: true, petStage: 20, introSeen: { 
     // ---- T403：每一种方块、技能块拿起来，最下沿离手指几格 ----
     const kinds = await page.evaluate(() => Object.keys(window.__game.core.PIECES));
     const gaps = [];
-    for (const id of kinds.concat(['skill'])) {
-      const pos = await page.evaluate((id) => { const G = window.__game, g = G.g; g.over = false; if (id === 'skill') { g.hand[3] = Object.assign({}, G.PG.SKILL_PIECE, { pet: 'tongque', kind: 'peck', n: 1, uses: 1, lv: 3, special: 'skill' }); return { slot: 3, from: G.slotCenter(3), cell: G.L.cell }; } g.hand[0] = G.core.PIECES[id]; return { slot: 0, from: G.slotCenter(0), cell: G.L.cell }; }, id);
+    for (const id of kinds.concat(['skill', 'crumb'])) {
+      const pos = await page.evaluate((id) => { const G = window.__game, g = G.g; g.over = false; if (id === 'crumb') { g.crumb = { id: 'crumb', cat: 0, cells: [[0, 0]], h: 1, w: 1, crumb: true }; const c3 = G.slotCenter(3), w3 = (window.innerWidth - 16) * 0.24 - 8, h3 = G.L.trayH - 12; return { slot: 4, from: { x: c3.x - w3 / 2 + 24, y: c3.y - h3 / 2 + 24 }, cell: G.L.cell }; } if (id === 'skill') { g.hand[3] = Object.assign({}, G.PG.SKILL_PIECE, { pet: 'tongque', kind: 'peck', n: 1, uses: 1, lv: 3, special: 'skill' }); return { slot: 3, from: G.slotCenter(3), cell: G.L.cell }; } g.hand[0] = G.core.PIECES[id]; return { slot: 0, from: G.slotCenter(0), cell: G.L.cell }; }, id);
       await page.mouse.move(off.x + pos.from.x, off.y + pos.from.y); await page.mouse.down();
       for (let k = 1; k <= 4; k++) await page.mouse.move(off.x + pos.from.x - k * 6, off.y + pos.from.y - k * 25);
       await page.waitForTimeout(160);
@@ -29,7 +29,7 @@ const SAVE = { petTutDone: true, tutorialDone: true, petStage: 20, introSeen: { 
       gaps.push({ id, gap: rec ? (rec.fingerY - (rec.y + rec.h)) / pos.cell : -9, settled: rec && rec.settled });
     }
     const worst = gaps.reduce((a, b) => (b.gap < a.gap ? b : a));
-    ok(gaps.every((x) => x.gap >= 1.5 && x.settled), w + '×' + h + ' T403：' + gaps.length + ' 种块（含技能块）拿起来最下沿都在手指上方 ≥ 1.5 格（最少的 ' + worst.id + ' ' + worst.gap.toFixed(2) + ' 格）');
+    ok(gaps.every((x) => x.gap >= 1.5 && x.settled), w + '×' + h + ' T403：' + gaps.length + ' 种块（含技能块、10 级小土块）拿起来最下沿都在手指上方 ≥ 1.5 格（最少的 ' + worst.id + ' ' + worst.gap.toFixed(2) + ' 格）');
     ok(gaps.every((x) => Math.abs(x.gap - 1.6) < 0.08), w + '×' + h + ' 所有能拖的一条公式：都是 1.6 格（' + [...new Set(gaps.map((x) => x.gap.toFixed(2)))].join('、') + '）');
     // ---- T404：每种块 × 盘上每一格：手指离屏幕底 ≥ 24 像素；穿山甲、小龟：手上每种块的每一格 ----
     const reach = await page.evaluate(() => {

@@ -17,6 +17,12 @@ const SCENES = [
   ['09_第12关土堆', (G) => { G.newPetLevel(11); G.skipCuts(); G.mode = 'play'; }],
   ['10_第14关粘墨怪', (G) => { G.newPetLevel(13); G.skipCuts(); G.mode = 'play'; }],
   ['11_第20关头目', (G) => { G.newPetLevel(19); G.skipCuts(); G.mode = 'play'; }],
+  // 段 4 加的画面（细设计第四节）：用 simDrag 摆一个「正拖着」的样子
+  ['30_拖着五格竖条到最下一排', (G) => { G.newPetLevel(13); G.skipCuts(); G.mode = 'play'; const g = G.g; g.hand[0] = G.core.PIECES['5v']; for (let k = 0; k < 81; k++) if (Math.floor(k / 9) >= 4 && k % 9 === 4) { g.board[k] = 0; g.mon[k] = null; } const f = G.fingerFor(g.hand[0], 4, 4); G.simDrag({ slot: 0, x: f.x, y: f.y }); }],
+  ['31_拖着羽毛对最右下角', (G) => { G.newPetLevel(13); G.skipCuts(); G.mode = 'play'; const g = G.g; g.board[80] = 1; g.color[80] = 2; g.board[79] = 1; g.mon[80] = null; g.hand[3] = Object.assign({}, G.PG.SKILL_PIECE, { pet: 'tongque', kind: 'peck', n: 2, uses: 1, lv: 6, special: 'skill' }); const f = G.fingerFor(g.hand[3], 8, 8); G.simDrag({ slot: 3, x: f.x, y: f.y }); }],
+  ['32_夹子夹着最下一格', (G) => { G.newPetLevel(13); G.skipCuts(); G.mode = 'play'; const g = G.g; g.hand[3] = Object.assign({}, G.PG.SKILL_PIECE, { pet: 'baozhu', kind: 'gnaw', n: 2, uses: 2, lv: 4, special: 'skill' }); g.hand[1] = G.core.PIECES['5v']; const f = G.fingerForHand(1, 4); G.simDrag({ slot: 3, x: f.enter.x, y: f.enter.y }); G.skillTarget(G.drag); G.drag.x = f.x; G.drag.y = f.y; G.drag.hlT = -9; }],
+  ['33_水珠转着一块', (G) => { G.setSave({ pets: { tongque: { lv: 3, exp: 0 }, lvgui: { lv: 6, exp: 0 } }, petOrder: ['tongque', 'lvgui'], activePet: 'lvgui' }); G.newPetLevel(17); G.skipCuts(); G.mode = 'play'; const g = G.g; g.hand[3] = Object.assign({}, G.PG.SKILL_PIECE, { pet: 'dagui', kind: 'turn', n: 1, uses: 1, lv: 6, special: 'skill' }); g.hand[0] = G.core.PIECES.L4a; const f = G.fingerForHand(0, 1); G.simDrag({ slot: 3, x: f.enter.x, y: f.enter.y }); G.skillTarget(G.drag); G.drag.x = f.x; G.drag.y = f.y; G.skillTarget(G.drag); G.drag.hlT = -9; }],
+  ['34_小土块在宠物格里', (G) => { G.setSave({ pets: { dilong: { lv: 10, exp: 0 } }, petOrder: ['dilong'], activePet: 'dilong' }); G.newPetLevel(11); G.skipCuts(); G.mode = 'play'; G.g.crumb = { id: 'crumb', cat: 0, cells: [[0, 0]], h: 1, w: 1, crumb: true }; }],
   ['20_样张_方块符号', (G) => { G.gallery('tiles'); }],
   ['21_样张_宠物15个', (G) => { G.gallery('pets'); }],
   ['22_样张_宠物黑影', (G) => { G.gallery('sil'); }],

@@ -24,6 +24,8 @@ const SCENES = [
   ['33_水珠转着一块', (G) => { G.setSave({ pets: { tongque: { lv: 3, exp: 0 }, lvgui: { lv: 6, exp: 0 } }, petOrder: ['tongque', 'lvgui'], activePet: 'lvgui' }); G.newPetLevel(17); G.skipCuts(); G.mode = 'play'; const g = G.g; g.hand[3] = Object.assign({}, G.PG.SKILL_PIECE, { pet: 'dagui', kind: 'turn', n: 1, uses: 1, lv: 6, special: 'skill' }); g.hand[0] = G.core.PIECES.L4a; const f = G.fingerForHand(0, 1); G.simDrag({ slot: 3, x: f.enter.x, y: f.enter.y }); G.skillTarget(G.drag); G.drag.x = f.x; G.drag.y = f.y; G.skillTarget(G.drag); G.drag.hlT = -9; }],
   ['34_小土块在宠物格里', (G) => { G.setSave({ pets: { dilong: { lv: 10, exp: 0 } }, petOrder: ['dilong'], activePet: 'dilong' }); G.newPetLevel(11); G.skipCuts(); G.mode = 'play'; G.g.crumb = { id: 'crumb', cat: 0, cells: [[0, 0]], h: 1, w: 1, crumb: true }; }],
   ['35_墨怪飞向计数器的半路', (G) => { G.newPetLevel(2); G.skipCuts(); G.mode = 'play'; G.demoFly('monster', 58, 1.3); G.demoFly('monster', 61, 1.39); }],
+  ['36_能量环差一格满', (G) => { G.newPetLevel(13); G.skipCuts(); G.mode = 'play'; const g = G.g; g.team[0].energy = G.PG.energyMax(g, g.team[0]) - 1; g.hand[3] = null; }],
+  ['37_能量环刚攒满', (G) => { G.newPetLevel(13); G.skipCuts(); G.mode = 'play'; const g = G.g, pt = g.team[0], max = G.PG.energyMax(g, pt); pt.energy = 0; G.ringFullDemo(1.45); }],
   ['20_样张_方块符号', (G) => { G.gallery('tiles'); }],
   ['21_样张_宠物15个', (G) => { G.gallery('pets'); }],
   ['22_样张_宠物黑影', (G) => { G.gallery('sil'); }],

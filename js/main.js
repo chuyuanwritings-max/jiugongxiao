@@ -448,7 +448,7 @@ const hasPetSlot = () => !!(g && g.pets && g.team && g.team.length);
 const SLOT3W = () => (hasPetSlot() ? (W - 16) * 0.24 : 0); // 宠物格多宽
 const slotW = () => (W - SLOT3W() - (hasPetSlot() ? 8 : 0)) / 3;
 function slotCenter(i) {
-  if (i === 3) return { x: W - 8 - SLOT3W() / 2, y: L.trayY + L.trayH / 2 };
+  if (i === 3) return { x: W - 8 - SLOT3W() / 2, y: L.trayY + L.trayH / 2 - 4 };
   return { x: slotW() * (i + 0.5), y: L.trayY + L.trayH / 2 };
 }
 // 10 级地龙啃下来的小土块：停在宠物格左上角；可点范围 44×44
@@ -1186,24 +1186,18 @@ function drawTray() {
   // 托盘
   ctx.fillStyle = COL.bg2; rr(8, L.trayY - 6, W - 16, L.trayH + 6, 14); ctx.fill();
   if (hasPetSlot()) {
-    // 宠物格：一个虚线框，空着时淡淡画出出战宠物的影子；有技能块时框亮起来
-    const c3 = slotCenter(3), w3 = SLOT3W() - 8, h3 = L.trayH - 12, pt = g.team[0], col = blk(PG.PETS[pt.id].color);
-    ctx.strokeStyle = g.hand[3] ? col[1] : COL.woodLine; ctx.lineWidth = g.hand[3] ? 3 : 2; if (!g.hand[3]) ctx.setLineDash([5, 5]);
-    rr(c3.x - w3 / 2, c3.y - h3 / 2, w3, h3, 10); ctx.stroke(); ctx.setLineDash([]);
-    // 0.9.14：宠物本身住在这一格（顶上那只拿掉了）：没技能块时画它本身，脚下一条能量；刚被偷能量就抖一下、闪红
-    const max = PG.energyMax(g, pt), dAge = petFx.drained && petFx.drained[pt.id] !== undefined ? clock - petFx.drained[pt.id] : 9;
-    const shk = dAge < 0.5 ? Math.sin(clock * 60) * 4 * (1 - dAge * 2) : 0, pop = petFx.pop[pt.id] ? Math.max(0, 0.3 - (clock - petFx.pop[pt.id])) / 0.3 : 0;
-    if (dAge < 0.5) { ctx.fillStyle = PAL.a(PAL.TONES.tu.base, (0.45 - dAge * 0.9)); rr(c3.x - w3 / 2, c3.y - h3 / 2, w3, h3, 10); ctx.fill(); }
-    if (!g.hand[3] && !petOut(pt.id)) petIcon(pt.id, c3.x + shk, c3.y - 10, Math.min(w3, h3) * 0.62, 0, pop);
-    // 0.9.20「危险」的比划（Cc 定 A 炸毛盯着）：有墨怪下一手就要走（冒脚印了），宠物一圈尖刺炸开、抖一下
-    if (g.mon && g.mon.some((m) => m && m.step !== undefined && m.step !== null)) { const rr0 = Math.min(w3, h3) * 0.36; ctx.fillStyle = PAL.a(PAL.TONES.tu.base, (0.55 + Math.sin(clock * 14) * 0.3)); for (let n = 0; n < 10; n++) { const an = (n / 10) * Math.PI * 2 + Math.sin(clock * 20) * 0.05; const bx0 = c3.x + Math.cos(an) * rr0, by0 = c3.y - 10 + Math.sin(an) * rr0; ctx.beginPath(); ctx.moveTo(bx0 + Math.cos(an + 0.25) * 2, by0 + Math.sin(an + 0.25) * 2); ctx.lineTo(bx0 + Math.cos(an) * 9, by0 + Math.sin(an) * 9); ctx.lineTo(bx0 + Math.cos(an - 0.25) * 2, by0 + Math.sin(an - 0.25) * 2); ctx.fill(); } }
-    const bw = w3 - 18, seg = (bw - (max - 1) * 2) / max, by = c3.y + h3 / 2 - 14;
-    for (let k = 0; k < max; k++) { ctx.fillStyle = COL.ink; rr(c3.x - bw / 2 + k * (seg + 2) - 1, by - 1, seg + 2, 8, 3); ctx.fill(); ctx.fillStyle = g.rush || k < Math.min(max, pt.energy) ? col[1] : COL.woodDark; rr(c3.x - bw / 2 + k * (seg + 2), by, seg, 6, 3); ctx.fill(); }
-    if (!g.hand[3]) buttons.push({ id: 'petSlot', x: c3.x - w3 / 2, y: c3.y - h3 / 2, w: w3, h: h3, fn: () => showInfo({ pet: pt.id }) });
+    // 宠物格：宠物住在里面，外面套一圈黄铜刻度环（段 4 第 7 步，R-070）。能量豆、脚下的分格条、点它冒的那行字、红色的「危险」尖刺都拿掉
+    const c3 = slotCenter(3), w3 = SLOT3W() - 8, h3 = L.trayH - 12, pt = g.team[0], tn = petTone(pt.id);
+    ctx.fillStyle = PAL.a(PAL.BASE.line, 0.25); rr(c3.x - w3 / 2, c3.y - h3 / 2, w3, h3, 10); ctx.fill();
+    ctx.strokeStyle = g.hand[3] ? tn.lit : COL.woodLine; ctx.lineWidth = g.hand[3] ? 2.5 : 1.5; rr(c3.x - w3 / 2, c3.y - h3 / 2, w3, h3, 10); ctx.stroke();
+    drawRing(pt);
+    const rc = ringCenter(), rr0 = ringR(), hop = petHop();
+    if (!g.hand[3] && !petOut(pt.id)) ART.drawPet(ctx, pt.id, rc.x, rc.y - hop * rr0 * 0.5, rr0 * 1.45, hop > 0 ? 'hop' : 'idle', hop);
+    if (!g.hand[3]) buttons.push({ id: 'petSlot', x: c3.x - w3 / 2, y: c3.y - h3 / 2, w: w3, h: h3, fn: () => { petFx.hopT = clock; P.sound('chirp', 0.4); } }); // 点宠物：先只让它跳一下（壁画等段 6）
   }
   for (let i = 0; i < 4; i++) {
     const p = g.hand[i];
-    if (p !== handSeen[i]) { handSeen[i] = p; if (p) { handAt[i] = clock + (i < 3 ? i * 0.07 : 0); if (i === 0 && mode === 'play' && g && g.moves > 0) P.sound('deal', 0.45); } } // 0.9.18 发新块：轻「唰」 // 发新块：从托盘下面一块块滑上来（0.9.13，Cc：「所有只要动了我们玩家的东西，就全都需要用动画来做」）
+    if (p !== handSeen[i]) { handSeen[i] = p; if (p) { handAt[i] = i === 3 && ringSt && ringSt.skillAt > clock ? ringSt.skillAt : clock + (i < 3 ? i * 0.07 : 0); if (i === 0 && mode === 'play' && g && g.moves > 0) P.sound('deal', 0.45); } } // 0.9.18 发新块：轻「唰」 // 发新块：从托盘下面一块块滑上来（0.9.13，Cc：「所有只要动了我们玩家的东西，就全都需要用动画来做」）
     if (!p || (drag && drag.slot === i)) continue;
     if (backAnim && backAnim.slot === i && clock - backAnim.t < 0.16) continue; // 正在飞回来
     if (petFx.bite && petFx.bite.slot === i && clock - petFx.bite.t < 0.54) continue; // 刚啃了一口：放大那块缩回来的动画在下面画
@@ -2410,7 +2404,7 @@ function drawEvoAnim() {
 function startPet(st) {
   CH = PAL.chapter(Math.floor(petIdx / 10)); // 段 4：这一章的染色
   startCommon();
-  counterReset();
+  counterReset(); ringSt = null;
   enterAt = clock + 0.15; monIn = {}; handSeen = [null, null, null, null];
   timeline = []; ghosts = []; petRuns = []; rushPatch = null; rushMud = null; beams = []; colBolts = []; petInk = []; drainInk = []; // 上一关没演完的动画清掉，免得新盘面上闪一下
   for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k];
@@ -2418,6 +2412,46 @@ function startPet(st) {
   if (st.intro && !save.introSeen[st.intro]) { introKind = st.intro; mode = 'intro'; }
 }
 function ringCenter() { const c = slotCenter(3); return { x: c.x, y: c.y + 4 }; } // 能量环的中心（宠物住在环里）
+const ringR = () => Math.min(SLOT3W(), L.trayH) * 0.40;
+// ---------- 段 4 第 7 步：黄铜刻度环（R-070，附录 A-5）----------
+// 格数 = 攒满要消几排（数值表）；没亮的格「灰暗」、亮了的格这只宠物的五行亮色。亮一格 = 消一排 → 一点光从那排飞过来（380）→ 撞上「咔」、那一格鼓一下（160）
+// 攒满：整圈闪两下（亮 120、暗 80）→ 宠物往上跳一下（260）→ 技能块从它身上冒出来 → 环从最后一格起一格格熄掉（每格 40）
+let ringSt = null; // { g, lit 画面上亮几格, pop: { k, t }, fullT, skillAt, offT, offFrom, offTo }
+function ringReset() { const pt = g && g.team && g.team[0]; ringSt = pt ? { g, lit: g.rush ? PG.energyMax(g, pt) : Math.min(PG.energyMax(g, pt), pt.energy), pop: null, fullT: -9, skillAt: -9, offT: -9, offFrom: 0, offTo: 0 } : null; }
+function petHop() { const t = clock - Math.max(petFx.hopT || -9, ringSt ? ringSt.fullT + (TIMING.ringFullOn + TIMING.ringFullOff) * 2 / 1000 : -9); return t >= 0 && t < 0.26 ? Math.sin((t / 0.26) * Math.PI) : 0; }
+function drawRing(pt) {
+  if (!ringSt || ringSt.g !== g) ringReset();
+  const max = PG.energyMax(g, pt), tn = petTone(pt.id), rc = ringCenter(), r = ringR(), st = ringSt;
+  let lit = st.lit, o = {};
+  if (g.rush) { lit = max; const rp = rushPlayPulse(); o = { flash: true }; ctx.globalAlpha = 0.6 + rp * 0.4; D.ring.draw(ctx, rc.x, rc.y, r, max, max, tn, o); ctx.globalAlpha = 1; return; } // 冲锋关：环一直全亮，跟着鼓点一闪一闪
+  const ft = clock - st.fullT, on = TIMING.ringFullOn / 1000, off = TIMING.ringFullOff / 1000;
+  if (ft >= 0 && ft < (on + off) * 2) o.flash = (ft % (on + off)) < on; // 攒满：整圈闪两下
+  else if (clock >= st.offT && st.offFrom > st.offTo) { const n = Math.floor((clock - st.offT) / (TIMING.ringOffStep / 1000)); lit = Math.max(st.offTo, st.offFrom - n); if (lit <= st.offTo) { st.offFrom = st.offTo; st.lit = st.offTo; } } // 一格格熄掉
+  else if (clock < st.offT && st.offFrom > st.offTo) lit = st.offFrom;
+  if (st.pop && clock - st.pop.t < TIMING.ringLight / 1000) o.pop = [st.pop.k, Math.sin(((clock - st.pop.t) / (TIMING.ringLight / 1000)) * Math.PI)];
+  D.ring.draw(ctx, rc.x, rc.y, r, max, lit, tn, o);
+  // 没在演、也没光在飞：画面上的格数和能量对不上（接着打、升级换了格数）就对齐
+  if (!flyers.some((f) => f.to === 'ring') && ft > 2 && clock > st.offT + 1 && st.offFrom <= st.offTo) st.lit = Math.min(max, pt.energy);
+}
+// 消一排：一点光从那排正中间飞到环上；一下消两排就飞两点光，隔 90 毫秒。这一手攒满了：最后一点光撞上以后演「攒满」
+function ringFlights(ev) {
+  const pt = g && g.team && g.team[0]; if (!pt || g.rush || !ringSt) return;
+  const n = (ev.energy && ev.energy[pt.id]) || 0, gift = (ev.petActs || []).some((a) => a.kind === 'gift'), max = PG.energyMax(g, pt);
+  const units = (ev.units || []).concat(...(ev.crawlClear || []).map((cc) => cc.units || []));
+  const at = (u) => { const cs = core.UNITS[u]; const k = cs[4]; return { x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 }; };
+  const t0 = clock + 0.33;
+  for (let i = 0; i < n; i++) {
+    const last = i === n - 1;
+    fly({ icon: 'light', tone: petTone(pt.id), from: units[i] !== undefined ? at(units[i]) : { x: L.bx + L.board / 2, y: L.by + L.board / 2 }, to: 'ring', n: 0, t0: t0 + i * (TIMING.flyGap / 1000), dur: TIMING.ringFly / 1000, onHit: () => { if (ringSt.lit < max) { ringSt.lit++; ringSt.pop = { k: ringSt.lit - 1, t: clock }; } P.sound('ringtick', 0.4); if (last && gift) ringFull(pt, max); } });
+  }
+  if (gift && !n) ringFull(pt, max); // 救命（堵死时提前给）：不飞，直接演攒满
+  if (gift) ringSt.skillAt = (n ? t0 + (n - 1) * (TIMING.flyGap / 1000) + TIMING.ringFly / 1000 : clock) + ((TIMING.ringFullOn + TIMING.ringFullOff) * 2 + 260) / 1000;
+}
+function ringFull(pt, max) {
+  ringSt.lit = max; ringSt.fullT = clock; P.sound('ringfull', 0.6); haptic('medium');
+  const dl = ((TIMING.ringFullOn + TIMING.ringFullOff) * 2 + 260) / 1000;
+  ringSt.skillAt = clock + dl; ringSt.offT = clock + dl; ringSt.offFrom = max; ringSt.offTo = Math.min(max, pt.energy);
+}
 function petPos(n) { // 0.9.14：宠物住在右下角宠物格（出手、被偷能量、光点都飞到这里）
   const c = slotCenter(3);
   return { x: c.x, y: c.y - 8 };
@@ -2606,6 +2640,7 @@ function juicePets(ev, colorsBefore) {
   // 宠物出手不打字（Cc 11-24：「直接让那只宠物从所在的位置跳出来，啃掉一些格子。这就是最直观的，不需要看字」）：
   // 宠物从头像的位置跳到棋盘上，一格一格把方块啃掉，啃完跳回去。几只宠物一只接一只上
   ev.petActs.forEach((act) => {
+    if (act.kind === 'gift') return; // 段 4：攒满给技能块由能量环那一套演（闪两下 → 宠物跳 → 技能块冒出来），不再吐一颗火球进托盘
     const n = g.team.findIndex((p) => p.id === act.id);
     const from = petPos(n);
     const inkCells = new Set((act.lines || []).flatMap((l) => l.filled || []));
@@ -2641,6 +2676,7 @@ function juicePets(ev, colorsBefore) {
   });
   timeline.push({ t, fn: () => { if (g.over && mode === 'play') endGame(); } });
   syncCounters(counterSources(ev)); // 段 4：计数器的数变了 → 有东西飞过去撞
+  ringFlights(ev); // 段 4：消一排，一点光飞到能量环
 }
 // 宠物跳出来啃格子：起跳（抛物线）→ 沿着要啃的格子一格格走、嘴一张一合 → 跳回头像的位置
 let petRuns = [];
@@ -3415,6 +3451,7 @@ P.exposeForTest('__game', {
   get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipCuts() { while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
   gallery(nm) { CUT.clear(); galleryName = nm; mode = 'gallery'; }, // 段 4：核对用的样张页
   demoFly(key, k, delay) { const at = { x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 }; fly({ icon: key === 'boss' ? 'star' : key === 'ring' ? 'light' : 'mon', kind: 'ink', from: at, to: key, n: 0, t0: clock + (delay || 0) }); }, // 段 4：截图用，摆一个飞到半路的东西
+  ringFullDemo(delay) { const pt = g.team[0]; if (!ringSt) ringReset(); timeline.push({ t: clock + (delay || 0), fn: () => ringFull(pt, PG.energyMax(g, pt)) }); }, // 段 4：截图用
   simDrag(o) { drag = o ? Object.assign({ id: -7, x0: -99, y0: -99, t0: clock - 1, moved: true }, o) : null; }, // 段 4：截图用，摆一个「正拖着」的样子
   setDrawLog(on, o) { drawLogArr = on ? [] : null; D.setLog(drawLogArr, o); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
   soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get drag() { return drag; },

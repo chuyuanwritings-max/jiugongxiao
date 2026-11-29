@@ -58,7 +58,7 @@ function setup(onTouch) {
     const tb = SAFE_TABLE[width + 'x' + height], sf = window.__SAFE || {};
     const top = sf.top !== undefined ? sf.top : dev && dev.top !== undefined ? dev.top : tb ? tb.top : height > 760 ? 47 : 20;
     const bottom = sf.bottom !== undefined ? sf.bottom : dev && dev.bottom !== undefined ? dev.bottom : tb ? tb.bottom : height > 760 ? 34 : 0;
-    capsule = window.__CAPSULE || (tb && !dev ? Object.assign({}, tb.capsule) : capOf(width, top));
+    capsule = window.__CAPSULE || (tb ? Object.assign({}, tb.capsule) : capOf(width, top));
     safe = { top, bottom, capsule };
     dpr = Math.min(2, window.devicePixelRatio || 2); // 同上：网页版 3 倍屏也按 2 倍画
     canvas.style.width = width + 'px';

@@ -39,6 +39,8 @@ const html = `<!doctype html>
 <canvas id="game"></canvas>
 <script>window.__BUILD = '${BUILD}';</script>
 <script>
+// 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
+window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
 // 游戏修改器：只有本机修改器服务打开、链接带 ?edit 时才加载（这段只在网页里，微信包里没有）
 if (/[?&]edit\\b/.test(location.search) && /^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname)) document.write('<script src="/__editor/editor.js"><\\/script>');
 </script>

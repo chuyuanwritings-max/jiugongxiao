@@ -1345,7 +1345,7 @@ function drawFoot() {
 
   // 假广告：手上有块放不下时，「换一组」
   if (mode === 'play' && !g.over && g.someBlocked() && g.adsUsed < C.adMax) {
-    const w = 120, h = 46, x = W - w - 16, y = contentBottom() - 8 - h; // 段 5：贴内容底（原来伸进底部横杠）
+    const { x, y, w, h } = LY.rect('play.reroll'); // 段 5：贴内容底（原来伸进底部横杠）；布局表 2.0 登记
     const wob = Math.sin(clock * 6) * 2;
     button('reroll', x, y + wob, w, h, '换一组', { size: 19, bg: COL.copper, ad: true, fn: () => continueAfterAd(() => { g.reroll(); mode = 'play'; P.sound('coin'); }) });
   }
@@ -1474,7 +1474,7 @@ function snapNow() {
 }
 function drawSnapButton() {
   if (mode === 'cut' || mode === 'ad' || mode === 'logpages') return;
-  const x = 8, w = 44, h = 44, y = contentBottom() - 8 - h; // 段 5：贴内容底再上 8（原来离屏幕底 6，伸进底部横杠）
+  const { x, y, w, h } = LY.rect('sys.pen'); // 段 5：贴内容底再上 8（原来离屏幕底 6，伸进底部横杠）；布局表 2.0 登记
   const a = clock - snapFlash;
   ctx.fillStyle = PAL.a(PAL.TONES.shui.edge, 0.75); rr(x, y, w, h, 12); ctx.fill();
   ctx.strokeStyle = a < 0.4 ? COL.brassLight : PAL.a(PAL.brass.lit, 0.45); ctx.lineWidth = 2; rr(x + 0.5, y + 0.5, w - 1, h - 1, 12); ctx.stroke();
@@ -1750,7 +1750,7 @@ function drawChapter() {
   }
   // 段 2：顶上的总星、总分删了（丹细设计附录 A）
   // 下半屏（拇指区）从下往上排：底栏、开打、先练谁、头目卡
-  const rG = LY.rect('map.grid'), rB = LY.rect('map.boss'), rT = LY.rect('map.train'), rP = LY.rect('map.play'), rBar = LY.rect('map.bar');
+  const rG = LY.rect('map.gridOld'), rB = LY.rect('map.bossOld'), rT = LY.rect('map.train'), rP = LY.rect('map.play'), rBar = LY.rect('map.bar');
   const barY = rBar.y, btnY = rP.y;
   const train = locked ? null : petToTrain(ch, cur);
   const bossH = rB.h, trainY = rT.y, bossY = rB.y;
@@ -2167,7 +2167,7 @@ let settingsFrom = 'home';
 let copyMsg = null; // 「复制试玩记录」之后的一句提示
 // 试玩版（0.9.10，Cc 11-25：「只要玩完一关，就有位置可以点到这个复制记录。这样的话，我朋友测试完了之后才能把这个记录发给我」）：
 // 结算页底下也放一个。正式上线把 PLAYTEST 改成 false，结算页的就不出了（设置里的留着）
-const PLAYTEST = true;
+let PLAYTEST = true; // 段 5：测试里 G.setPlaytest(false) 看正式版的样子（笔、试玩记录那一块都没有）
 function copyPlayLog() {
   const n = (save.playLog || []).length;
   P.copyText(T.exportText({ ver: VERSION, log: save.playLog || [] }), (ok, why) => {
@@ -3356,6 +3356,8 @@ function drawGallery() {
 
 // ---------- 主循环 ----------
 let lastModeRec = null;
+let frozen = false, lastUsed = null;
+function frame1() { try { frameBody(); } catch (err) { logErr('frame', err); } } // 测试：马上画一帧（不排下一帧）
 let frameBad = 0; // 连着几帧画到一半出错
 let frameTimes = null; // 测试才开：每帧画图用了几毫秒、同屏几个碎片（T419）
 const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
@@ -3384,12 +3386,13 @@ function frameBody() {
   if (P.bgm.playing() !== null && !['play', 'intro', 'start', 'over', 'ad', 'cut'].includes(mode)) P.bgm.stop(); // 离开关卡（地图、宠物园、主菜单）：音乐停
   if (mode !== lastModeRec) { if (mode !== 'cut' && lastModeRec !== 'cut') transAt = clock; T.rec('m', mode); lastModeRec = mode; if (mode === 'play' && g && g.pets && !g._recL) { g._recL = true; const pt = g.team[0]; T.rec('L', g.stage && g.stage.evolve ? 'evo' : petIdx + 1, pt ? pt.id : '', pt ? pt.lv : 0, ((save.loss || {})[petIdx] || 0) + 1); } // 真进了关里才算开一关（开机时垫底摆好的盘不算）
   if (mode === 'over' || mode === 'settings') T.prepare({ ver: VERSION, log: save.playLog || [] }); } // 到结算、设置页先把记录压好，点复制时马上能用
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = frozen ? 0 : Math.min(0.05, (now - last) / 1000); // 段 5：测试冻住钟（T507 挪框跟着走要两帧画得一模一样）
   last = now;
   update(mode === 'cut' ? 0 : dt);
   D.setClock(clock); // 段 4：零件的动画（计数器被撞、画图记录的时刻）用游戏的钟
   buttons = [];
-  LY.setMetrics(W, mode === 'map' || mode === 'camp' ? uiTop() : PAGE_TOP, H); LY.beginFrame();
+  LY.setSafe(W, H, SAFE, { release: !PLAYTEST }); LY.setMetrics(W, mode === 'map' || mode === 'camp' ? uiTop() : PAGE_TOP, H); LY.beginFrame(); // 段 5：布局表 2.0 每帧量一次安全区（还没重排的页照旧算法）
+  if (L.board) { LY.setFrame('board', { x: L.bx - 9, y: L.by - 9, w: L.board + 18, h: L.board + 18 }); LY.setFrame('tray', { x: 8, y: L.trayY - 6, w: W - 16, h: L.trayH + 6 }); } // 关里锁住的两块：盘面（连框）、托盘
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (mode !== 'cut' && CUT.playing) CUT.clear(); // 过场中被别的入口切走了（只有测试会这样）
   if (mode === 'cut') {
@@ -3439,6 +3442,7 @@ function frameBody() {
     if (k < 1) { const px = x0 + (to.x - x0) * e, py = to.y - 10 - Math.abs(Math.sin(k * Math.PI * 4)) * 18; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); petIcon(g.team[0].id, px, py, 40, 0, 0); }
   }
   if (PLAYTEST && !evoAnim) drawSnapButton();
+  if (frozen && LY.used) lastUsed = JSON.parse(JSON.stringify(LY.used));
   // 换页面：0.3 秒从暗处淡进来（0.9.13，Cc：「一切转场都需要你做一个简单的动画」）
   const ta = (clock - transAt) / 0.3;
   if (ta < 1 && ta >= 0) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = PAL.a(PAL.BASE.line, (0.9 * (1 - ta) * (1 - ta))); ctx.fillRect(0, 0, W, H); }
@@ -3502,5 +3506,5 @@ P.exposeForTest('__game', {
   rects() { return { L: Object.assign({}, L), buttons: buttons.map((b) => ({ id: b.id, x: b.x, y: b.y, w: b.w, h: b.h })), counters: JSON.parse(JSON.stringify(D.counter.pos)), layout: JSON.parse(JSON.stringify(LY.used)), ring: hasPetSlot() ? Object.assign(ringCenter(), { r: ringR() }) : null, slot3: hasPetSlot() ? Object.assign(slotCenter(3), { w: SLOT3W() - 8, h: L.trayH - 12 }) : null }; }, // 段 4 T414：登记过位置的零件
   setFrameTimes(on) { frameTimes = on ? [] : null; }, get frameTimes() { return frameTimes; },
   setDrawLog(on, o) { drawLogArr = on ? [] : null; D.setLog(drawLogArr, o); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
-  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get safe() { return SAFE; }, W, H, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
+  soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get safe() { return SAFE; }, W, H, LY, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
 });

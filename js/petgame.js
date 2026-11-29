@@ -1064,4 +1064,4 @@ function restorePetGame(opts, snap) {
   if (opts && opts.stage && opts.stage.rush) return null;
   const g = createPetGame(opts); g._restore(snap); return g;
 }
-module.exports = { helperFor, restorePetGame, SNAP_VER, smartSkill, fastFor, peckDir, skillPieceOf: (pt) => skillPiece(pt), waveTotalOf, petGain, BASE_OF, SKILL, EVO_LV, ULT_LV, baseId, ringOf, skillKind, skillN, gnawPiece, pickPiece, bestPetFor, skillBest, useSkillIfGood, PETS, SKILL_PIECE, IS_MON, MON, createPetGame, bestMove, simulate, energyMax };
+module.exports = { turnPieceOf: turnPiece, helperFor, restorePetGame, SNAP_VER, smartSkill, fastFor, peckDir, skillPieceOf: (pt) => skillPiece(pt), waveTotalOf, petGain, BASE_OF, SKILL, EVO_LV, ULT_LV, baseId, ringOf, skillKind, skillN, gnawPiece, pickPiece, bestPetFor, skillBest, useSkillIfGood, PETS, SKILL_PIECE, IS_MON, MON, createPetGame, bestMove, simulate, energyMax };

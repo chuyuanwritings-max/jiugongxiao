@@ -117,7 +117,10 @@ function tile(ctx, kind, x, y, s, state, noLog) {
   let cv = cache[key];
   if (!cv) {
     if (cacheN > 300) clearCache();
-    const px = Math.max(2, Math.ceil(S * DPR)); cv = mk(px, px); const c = cv.getContext('2d'); c.scale(px / S, px / S); paintTile(c, kind, S, state);
+    const px = Math.max(2, Math.ceil(S * DPR));
+    try { cv = mk(px, px); } catch (e) { cv = null; }
+    if (!cv || !cv.getContext) { mk = null; ctx.save(); ctx.translate(x, y); ctx.scale(s / S, s / S); paintTile(ctx, kind, S, state); ctx.restore(); return; } // 开不出新画布（老机型内存紧）：以后不缓存，直接画
+    const c = cv.getContext('2d'); c.scale(px / S, px / S); paintTile(c, kind, S, state);
     cache[key] = cv; cacheN++;
   }
   ctx.drawImage(cv, x, y, s, s);
@@ -136,7 +139,7 @@ function star(ctx, cx, cy, r, tn, hollow) {
   if (!hollow && mk) { // 实心星提前画好存起来（同屏碎片多的时候保证 60 帧）：按 4 像素一档缓存
     const R = Math.max(4, Math.ceil(r / 4) * 4), key = 'star|' + tn.lit + '|' + R;
     let cv = cache[key];
-    if (!cv) { if (cacheN > 300) clearCache(); const px = Math.ceil((R * 2 + 4) * DPR); cv = mk(px, px); const c = cv.getContext('2d'); c.scale(px / (R * 2 + 4), px / (R * 2 + 4)); paintStar(c, R + 2, R + 2, R, tn); cache[key] = cv; cacheN++; }
+    if (!cv) { if (cacheN > 300) clearCache(); const px = Math.ceil((R * 2 + 4) * DPR); try { cv = mk(px, px); } catch (e) { cv = null; } if (!cv || !cv.getContext) { mk = null; paintStar(ctx, cx, cy, r, tn); return; } const c = cv.getContext('2d'); c.scale(px / (R * 2 + 4), px / (R * 2 + 4)); paintStar(c, R + 2, R + 2, R, tn); cache[key] = cv; cacheN++; }
     const sz = (r / R) * (R * 2 + 4); ctx.drawImage(cv, cx - sz / 2, cy - sz / 2, sz, sz); return;
   }
   if (hollow) {

@@ -128,7 +128,6 @@ function setLayout(kind) {
   if (slack > 0) { const sh = Math.round(slack * (siege ? 0.3 : 0.45)); L.top += sh; L.by += sh; }
   L.trayY = L.by + L.board + 22;
   L.mini = Math.max(16, Math.round(L.cell * 0.56)); // 底下三块的格子大小（0.9.17 学 Woodoku：托盘里画小，拿起来变成盘上格子那么大）
-  L.lift = Math.round(L.cell * 2.1); // 拖起来浮在手指上方多高
   L.footY = L.trayY + L.trayH + 8;
 }
 setLayout('normal');
@@ -438,64 +437,93 @@ function slotCenter(i) {
   return { x: slotW() * (i + 0.5), y: L.trayY + L.trayH / 2 };
 }
 function slotAt(x) { if (hasPetSlot() && x > W - 8 - SLOT3W() - 4) return 3; return Math.max(0, Math.min(2, Math.floor(x / slotW()))); }
+// ---------- 段 4 第 4 步：拖起来，最下沿离手指 1.6 格，所有能拖的都一样（方块、技能块、小土块；R-071、R-137）----------
+// 原来两格高以上的方块只有 1.1 格、技能块只有 0.7 格，手指正好挡住。一条公式：手指到块中心 = (1.6 + 块高 / 2) 格
+const LIFT_GAP = 1.6;
+const liftOf = (p) => (LIFT_GAP + (((p && p.h) || 1) / 2)) * L.cell;
 // 手指在 (x, y) 时，块落在哪一格（左上角）
-// 拖起来浮多高（0.9.17 学 Block Blast：块越高浮得越高，最下面一格始终离手指一格以上，手指挡不住）
-const liftOf = (p) => L.lift + Math.max(0, ((p && p.h) || 1) - 2) * L.cell * 0.5;
 function snap(p, x, y) {
   const left = x - (p.w * L.cell) / 2;
   const top = y - liftOf(p) - (p.h * L.cell) / 2;
   return { r: Math.round((top - L.by) / L.cell), c: Math.round((left - L.bx) / L.cell) };
 }
-// 反过来：想放到 (r, c)，手指该在哪（测试和教学手势用）
+// 反过来：想放到 (r, c)，手指该在哪（测试和教学手势用）。技能块也是同一条公式
 function fingerFor(p, r, c) {
-  if (p && p.special === 'skill') return { x: L.bx + c * L.cell + L.cell / 2, y: L.by + r * L.cell + L.cell / 2 + SKL() };
   return { x: L.bx + c * L.cell + (p.w * L.cell) / 2, y: L.by + r * L.cell + (p.h * L.cell) / 2 + liftOf(p) };
 }
-// 技能块拖到哪（0.9.12 技能重做）：盘上 { r, c }；爆竹鼠的「啃」拖到托盘里某一块上 { hand, cell }
-// 悬在托盘那块上时，把它放大到盘面格子大小、抬到托盘上方（Fable 技能重做第七节第 10 条），技能块画在手指上方，对准哪一格就啃哪一格
-function bigHandOrigin(j) { const q = g.hand[j], w = q.w * L.cell, h = q.h * L.cell; return { x: Math.max(8, Math.min(W - 8 - w, slotCenter(j).x - w / 2)), y: L.trayY - 8 - h }; }
-// 技能块只有 1 格，浮得比普通块低一点（SKL），不然盘面最下面两排要把手指伸进托盘才够得着
-const SKL = () => Math.round(L.cell * 1.2);
-// 啃手上的块：手指伸进托盘深处（过了托盘上沿半格）就进「啃手上」；进了以后手指往上抬去对准放大的那块也不退出，直到抬出托盘上方两格半
+// 技能块拖到手上的块上（穿山甲啃、小龟转）：技能块中心进到托盘里哪一块的范围，那一块原地放大到盘面格子那么大
+// 穿山甲：底边对齐托盘里那块的底边、往上长；小龟：中心固定（方便绕着它转）。两种都夹在屏幕里，并保证最下一格的手指位置 ≤ H − 24
+function trayPieceSize(j) { const q = g.hand[j]; return q ? Math.min(L.mini, (slotW() - 20) / q.w, (L.trayH - 16) / q.h) : L.mini; }
+function bigHandOrigin(j) {
+  const q = g.hand[j], w = q.w * L.cell, h = q.h * L.cell, c = slotCenter(j), sk = g.hand[3], turn = sk && sk.kind === 'turn';
+  const x = Math.max(8, Math.min(W - 8 - w, c.x - w / 2));
+  let y = turn ? L.trayY + L.trayH * 0.35 - h / 2 : c.y + (q.h * trayPieceSize(j)) / 2 - h;
+  y = Math.min(y, H - 24 - liftOf(SKILL1) - (q.h - 0.5) * L.cell); // 最下一格也够得着
+  return { x, y: Math.max(L.by, y) };
+}
+const SKILL1 = { w: 1, h: 1 }; // 技能块只有 1 格
+// 技能块对上了手上第几块（只看技能块的中心，不看手指）：还没对上时，中心落在第 j 个托盘格（整列 × 托盘高）里就对上 j；
+// 对上以后，中心还在「放大那块的外框 + 半格」里就不换。没对上返回 null
 function handHover(d) {
   const p = g.hand[3];
-  if (!p || (p.kind !== 'gnaw' && p.kind !== 'turn')) return null; // 段 3 修：小龟的水珠也是拖到手上的块上用（原来只认啃，小龟第 17 关送来以后技能块拖不上去；转法先只给顺时针转一下，画法段 4、6）
-  // 0.9.14 debug 修两处啃不到：① 5 格竖条最上面一格在「两格半」的退出线外面，手指一到那儿就退出 → 退出线跟着那块的高矮走；
-  // ② 对准放大那块靠边的格子时手指还在托盘上沿，横着一过界就换成旁边那块 → 已经对上一块以后，手指还在它这几列的范围里就不换
-  //    （往下伸过托盘中线，照旧是手指底下是哪块就换哪块）
-  const deep = L.trayY + L.cell * 0.5;
+  if (!p || (p.kind !== 'gnaw' && p.kind !== 'turn')) return null;
+  const cx = d.x, cy = d.y - liftOf(SKILL1);
   if (d.hl !== undefined && !g.hand[d.hl]) d.hl = undefined;
-  if (d.y > deep) {
-    const j0 = slotAt(d.x), onPiece = j0 <= 2 && !!g.hand[j0];
-    if (j0 === 3) { d.hl = undefined; return null; } // 0.9.21 拖回自己的宠物格 = 不用了（Cc 11-27：「我有的时候松手了想取消这个技能，它还是把它啃了」——原来回到宠物格时还记着刚才对准的那块）
-    if (d.hl === undefined) { if (onPiece) d.hl = j0; }
-    else if (onPiece) {
-      const o = bigHandOrigin(d.hl), inCols = d.x > o.x - L.cell * 0.5 && d.x < o.x + g.hand[d.hl].w * L.cell + L.cell * 0.5;
-      if (j0 !== d.hl && (!inCols || d.y > L.trayY + L.trayH * 0.55)) d.hl = j0;
-    } else if (d.y >= L.trayY + L.trayH) d.hl = undefined;
-  } else if (d.hl !== undefined && d.y < Math.min(L.trayY - L.cell * 2.5, bigHandOrigin(d.hl).y + SKL() - L.cell)) d.hl = undefined;
+  if (d.hl !== undefined) {
+    const o = bigHandOrigin(d.hl), q = g.hand[d.hl], m = L.cell * 0.5;
+    if (!(cx > o.x - m && cx < o.x + q.w * L.cell + m && cy > o.y - m && cy < o.y + q.h * L.cell + m)) d.hl = undefined;
+  }
+  if (d.hl === undefined && cy >= L.trayY && cy <= L.trayY + L.trayH) { const j = slotAt(cx); if (j <= 2 && g.hand[j]) { d.hl = j; d.hlT = clock; d.rot = 0; } }
   const j = d.hl;
-  if (j === undefined || !g.hand[j]) return null;
-  const q = g.hand[j], o = bigHandOrigin(j), vx = d.x, vy = d.y - SKL();
+  if (j === undefined) return null;
+  const q = g.hand[j], o = bigHandOrigin(j);
+  if (p.kind === 'turn') return turnTarget(d, j, q, o, cx, cy, p);
   let best = 0, bd = 1e9;
-  q.cells.forEach(([r, c], n) => { const dd = (o.x + (c + 0.5) * L.cell - vx) ** 2 + (o.y + (r + 0.5) * L.cell - vy) ** 2; if (dd < bd) { bd = dd; best = n; } });
+  q.cells.forEach(([r, c], n) => { const dd = (o.x + (c + 0.5) * L.cell - cx) ** 2 + (o.y + (r + 0.5) * L.cell - cy) ** 2; if (dd < bd) { bd = dd; best = n; } });
   return { hand: j, cell: best };
+}
+// 小龟：水珠在哪边，块的头就朝哪边（像指南针）：上 = 没转、右 = 转 1 下、下 = 2 下、左 = 3 下；换扇区要多转过 15° 才算
+// 5 级起旁边多一个「镜子里的它」，水珠放在它上面 = 翻面；10 级上方再排最多 3 个别的形状，水珠放上去 = 变成它
+function turnGeo(j) {
+  const q = g.hand[j], o = bigHandOrigin(j), w = q.w * L.cell, h = q.h * L.cell, sk = g.hand[3], lv = (sk && sk.lv) || 1;
+  const geo = { o, cx: o.x + w / 2, cy: o.y + h / 2, mirror: null, shapes: [] };
+  if (lv >= PG.EVO_LV) { const mq = PG.turnPieceOf ? PG.turnPieceOf(q, 0, true) : null; if (mq && shapeSig(mq) !== shapeSig(q)) { const mw = mq.w * L.cell * 0.7, right = o.x + w + 10 + mw < W - 8; geo.mirror = { q: mq, x: right ? o.x + w + 10 : o.x - 10 - mw, y: o.y + h - mq.h * L.cell * 0.7, s: L.cell * 0.7 }; } }
+  if (lv >= PG.ULT_LV && g.turnShapes) { const ids = g.turnShapes(j) || []; const sw = L.cell * 0.45; let x = Math.max(8, o.x); ids.slice(0, 3).forEach((id, n) => { const pc = core.PIECES[id]; if (!pc) return; geo.shapes.push({ id, q: pc, x, y: o.y - pc.h * sw - 10, s: sw, n }); x += pc.w * sw + 12; }); }
+  return geo;
+}
+const shapeSig = (q) => q.cells.map((c) => c.join(',')).sort().join(';');
+function turnTarget(d, j, q, o, cx, cy, p) {
+  const geo = turnGeo(j), inBox = (b) => cx > b.x - 4 && cx < b.x + b.q.w * b.s + 4 && cy > b.y - 4 && cy < b.y + b.q.h * b.s + 4;
+  const sh = geo.shapes.find(inBox); if (sh) return { hand: j, shape: sh.n };
+  if (geo.mirror && inBox(geo.mirror)) return { hand: j, rot: 0, flip: true };
+  const ang = (Math.atan2(cy - geo.cy, cx - geo.cx) * 180) / Math.PI; // 右 0、下 90、左 ±180、上 −90
+  const sectorOf = (a) => ((Math.round(((a + 90) % 360 + 360) % 360 / 90) % 4) + 4) % 4; // 上 0 右 1 下 2 左 3
+  const cur = d.rot === undefined ? 0 : d.rot, center = cur * 90 - 90, diff = ((ang - center + 540) % 360) - 180;
+  if (Math.abs(diff) > 45 + 15) d.rot = sectorOf(ang);
+  if (d.rot !== cur) d.rotT = clock;
+  return { hand: j, rot: d.rot || 0, flip: false };
 }
 function skillTarget(d) {
   const p = g.hand[3];
   if (!p) return null;
-  if (d.y > L.trayY + L.cell * 0.5 && slotAt(d.x) === 3) return null; // 0.9.21 手指回到自己的宠物格 = 取消（不然技能块画在手指上方，正好落到盘面最下面一排，松手就用掉了）。段 3 修：取消线往下挪半格（和 handHover 的 deep 一样）——原来 390、430 宽屏上最下面一排右边两格（8,7）(8,8) 手指一到就算取消，技能块永远用不到那两格；墨怪蹲在那儿、手上又放不下时就卡死（中途退出接着打以后连重开都没有）
   const h = handHover(d);
   if (h) return h;
-  const vx = d.x, vy = d.y - SKL(); // 技能块画在手指上方 SKL 处，落在它中心所在的那一格
+  const vx = d.x, vy = d.y - liftOf(SKILL1); // 技能块中心所在的那一格（原来「手指回到宠物格 = 取消」那条线拿掉：灰的时候松手 = 不用）
   const r = Math.floor((vy - L.by) / L.cell), c = Math.floor((vx - L.bx) / L.cell);
   if (!(r >= 0 && r < 9 && c >= 0 && c < 9)) return null;
-  // 段 1 规则 3：拖着羽毛时每帧照 peckDir 算横竖（偏左右 = 横、偏上下 = 竖），松手传进 useSkill；亮线归段 4。原来「点一下换方向」拿掉
-  if (p.kind === 'peck') d.dir = PG.peckDir(d.dir || 'h', (vx - L.bx) / L.cell - c - 0.5, (vy - L.by) / L.cell - r - 0.5);
+  // 段 1 规则 3：拖着羽毛时每帧照 peckDir 算横竖（偏左右 = 横、偏上下 = 竖），松手传进 useSkill
+  if (p.kind === 'peck') { const was = d.dir; d.dir = PG.peckDir(d.dir || 'h', (vx - L.bx) / L.cell - c - 0.5, (vy - L.by) / L.cell - r - 0.5); if (was && was !== d.dir) d.dirT = clock; }
   return { r, c, dir: d.dir };
 }
-// 反过来：想啃手上第 j 块的第 n 格，手指该在哪（测试用）
-function fingerForHand(j, n) { const q = g.hand[j], o = bigHandOrigin(j), [r, c] = q.cells[n]; return { x: o.x + (c + 0.5) * L.cell, y: o.y + (r + 0.5) * L.cell + SKL(), enter: { x: slotCenter(j).x, y: L.trayY + L.trayH * 0.6 } }; }
+// 技能块现在亮不亮：对准了能用的地方 = 亮；没对准 = 灰（灰的时候松手 = 不用）
+function skillLive(d) { const tg = skillTarget(d); return !!(tg && g.skillPlan(tg)); }
+// 反过来：想啃手上第 j 块的第 n 格，手指该在哪（测试用）。enter = 先让技能块中心进到第 j 个托盘格里；小龟的 n 当朝向（0 当 1 = 转一下）
+function fingerForHand(j, n) {
+  const q = g.hand[j], o = bigHandOrigin(j), lift = liftOf(SKILL1), enter = { x: slotCenter(j).x, y: L.trayY + L.trayH * 0.25 + lift };
+  const sk = g.hand[3];
+  if (sk && sk.kind === 'turn') { const geo = turnGeo(j), rot = n > 0 ? n : 1, dx = [0, 1, 0, -1][rot], dy = [-1, 0, 1, 0][rot], rx = Math.max(L.cell * 0.3, Math.min(L.cell * 0.8, (q.w * L.cell) / 2 - L.cell * 0.3)), ry = Math.max(L.cell * 0.3, Math.min(L.cell * 0.8, (q.h * L.cell) / 2 - L.cell * 0.3)); return { x: geo.cx + dx * rx, y: geo.cy + dy * ry + lift, enter }; }
+  const [r, c] = q.cells[n]; return { x: o.x + (c + 0.5) * L.cell, y: o.y + (r + 0.5) * L.cell + lift, enter };
+}
 // 如果放下去会消掉哪些格
 function previewClear(p, r, c) {
   if (p.special === 'skill') return new Set(g.skillLit(p, r, c));
@@ -566,14 +594,14 @@ function onTouchBody(type, id, x, y, live) {
     if (mode === 'play' && !g.over && y > L.trayY - 20) {
       const i = slotAt(x);
       if (g.hand[i]) {
-        drag = { slot: i, x, y, id, x0: x, y0: y };
+        drag = { slot: i, x, y, id, x0: x, y0: y, t0: clock, moved: false }; // 段 4：t0 拿起来的时刻（90 毫秒升到手指上方）、moved 拖出半格没有（防手滑）
         T.rec('p', i, g.hand[i].special || g.hand[i].id);
         P.sound('pick', 0.5);
         haptic('light');
       }
     }
   } else if (type === 'move') {
-    if (drag && drag.id === id) { drag.x = x; drag.y = y; }
+    if (drag && drag.id === id) { drag.x = x; drag.y = y; if (!drag.moved && Math.hypot(x - drag.x0, y - drag.y0) >= L.cell * 0.5) drag.moved = true; }
   } else if (type === 'up') {
     // 松的是按按钮的那根手指才算点按钮。原来不分手指：一根手指搭在按钮上（左下角那支笔、宠物格、「‹ 地图」），另一根拖块、先松手，
     // 这一下被当成「松开按钮」吞掉，块悬在半空，以后点什么都没反应
@@ -590,13 +618,17 @@ function onTouchBody(type, id, x, y, live) {
     }
   }
 }
+// 段 4：松手没用上的块（灰的技能块、放不下的方块、按下马上松开）160 毫秒飞回原位，什么也不发生
+let backAnim = null; // { slot, x, y, s, t }
+function flyBack(d, p) { backAnim = { slot: d.slot, x: d.x, y: d.y - liftOf(p), s: L.cell, t: clock }; }
 function drop() {
   const i = drag.slot;
   const p = g.hand[i];
+  if (p && !drag.moved) { flyBack(drag, p); drag = null; return; } // 防手滑：按下又马上松开（没拖出半格）一律算没用
   if (p && p.special === 'skill') { // 0.9.12：技能块不走「放进空格」那套，照落点用
-    const tg = skillTarget(drag);
+    const tg = skillTarget(drag), dd = drag;
     drag = null;
-    if (!tg || !g.skillPlan(tg)) { T.rec('x', 3, tg ? (tg.hand !== undefined ? 'h' + tg.hand : tg.r) : -1, tg ? (tg.hand !== undefined ? tg.cell : tg.c) : -1); P.sound('deny', 0.5); return; }
+    if (!tg || !g.skillPlan(tg)) { T.rec('x', 3, tg ? (tg.hand !== undefined ? 'h' + tg.hand : tg.r) : -1, tg ? (tg.hand !== undefined ? tg.cell : tg.c) : -1); P.sound('deny', 0.3); flyBack(dd, p); return; } // 灰的时候松手 = 不用
     const colorsBefore = colorAt.slice();
     const pev = g.useSkill(tg);
     if (!pev) return;
@@ -609,10 +641,10 @@ function drop() {
     juicePets(pev, colorsBefore);
     return;
   }
-  const s = snap(p, drag.x, drag.y);
+  const s = snap(p, drag.x, drag.y), dd = drag;
   drag = null;
   if (!p || !core.canPlace(g.board, p, s.r, s.c)) {
-    if (p) T.rec('x', i, s.r, s.c);
+    if (p) { T.rec('x', i, s.r, s.c); flyBack(dd, p); }
     P.sound('deny', 0.5);
     return;
   }
@@ -811,7 +843,9 @@ let bgCache = null;
 function drawBg() {
   const key = CH.bgTop + CH.bgLow + W + 'x' + H;
   if (!bgCache || bgCache.key !== key) {
-    const cv = P.makeCanvas(Math.max(1, Math.round(W * dpr)), Math.max(1, Math.round(H * dpr))), c2 = cv.getContext('2d');
+    let cv = null; try { cv = P.makeCanvas(Math.max(1, Math.round(W * dpr)), Math.max(1, Math.round(H * dpr))); } catch (e) { cv = null; }
+    if (!cv || !cv.getContext) { ctx.fillStyle = CH.bgTop; ctx.fillRect(0, 0, W, H); ctx.fillStyle = CH.bgLow; ctx.fillRect(0, H * 0.5, W, H * 0.5); return; } // 开不出新画布（老机型内存紧）：两块平涂
+    const c2 = cv.getContext('2d');
     const gr = c2.createLinearGradient(0, 0, 0, cv.height); gr.addColorStop(0, CH.bgTop); gr.addColorStop(1, CH.bgLow); c2.fillStyle = gr; c2.fillRect(0, 0, cv.width, cv.height);
     bgCache = { key, cv };
   }
@@ -1076,9 +1110,9 @@ function obstacleBump(k, blocking) {
   const ba = petFx.blockedAt; if (ba && ba.cells.includes(k) && clock - ba.t < 0.6) return Math.abs(Math.sin((clock - ba.t) * 10));
   return 0;
 }
-function drawPiece(p, cx, cy, s, alpha, ci, dim) {
+function drawPiece(p, cx, cy, s, alpha, ci, dim, skState) {
   const x0 = cx - (p.w * s) / 2, y0 = cy - (p.h * s) / 2;
-  if (p.special === 'skill') { drawSkillPiece(p, cx, cy, s, alpha, dim ? 'dim' : ''); return; }
+  if (p.special === 'skill') { drawSkillPiece(p, cx, cy, s, alpha, skState || (dim ? 'dim' : '')); return; }
   p.cells.forEach(([r, c], n) => block(x0 + c * s, y0 + r * s, s, alpha, p.mud === n ? -3 : ci, false, dim)); // 粘墨怪吐上来的那一格 = 紫黑泥格
   if (p.gnawed && !p.special) { const [r0, c0] = p.cells[0]; clawMarks(x0 + c0 * s, y0 + r0 * s, s); } // 啃过的块：三道爪痕
 }
@@ -1114,10 +1148,14 @@ function drawTray() {
     const p = g.hand[i];
     if (p !== handSeen[i]) { handSeen[i] = p; if (p) { handAt[i] = clock + (i < 3 ? i * 0.07 : 0); if (i === 0 && mode === 'play' && g && g.moves > 0) P.sound('deal', 0.45); } } // 0.9.18 发新块：轻「唰」 // 发新块：从托盘下面一块块滑上来（0.9.13，Cc：「所有只要动了我们玩家的东西，就全都需要用动画来做」）
     if (!p || (drag && drag.slot === i)) continue;
+    if (backAnim && backAnim.slot === i && clock - backAnim.t < 0.16) continue; // 正在飞回来
+    const hov = drag && drag.slot === 3 && i < 3 && drag.hl !== undefined && g.hand[drag.hl] ? (drag.hl === i ? 'big' : 'other') : null; // 技能块悬在某一块上：那块放大到上面去画，另外两块缩到八成、变淡
+    if (hov === 'big') continue;
     const ha = Math.min(1, Math.max(0, (clock - (handAt[i] || -9)) / 0.28)), he = 1 - Math.pow(1 - ha, 3);
     if (ha <= 0) continue;
-    ctx.save(); ctx.globalAlpha = he; ctx.translate(0, (1 - he) * 70);
+    ctx.save(); ctx.globalAlpha = he * (hov ? 0.45 : 1); ctx.translate(0, (1 - he) * 70);
     const c = slotCenter(i);
+    if (hov) { ctx.translate(c.x, c.y); ctx.scale(0.8, 0.8); ctx.translate(-c.x, -c.y); }
     const fits = i === 3 ? true : core.anyPlacement(g.board, p);
     // 0.9.12 的「快堵死预告」（描红边、发抖）删了：Cc 11-26「有一个红框框住我一格子，这是干嘛用的？……我明明放得下呀」——看不懂的提示等于没有
     const tight = false;
@@ -1136,27 +1174,34 @@ function drawTray() {
     if (i === 3 && p.uses > 1) { ctx.fillStyle = PAL.foe.lit; ctx.beginPath(); ctx.arc(c.x + s * 0.55, c.y - s * 0.55, 10, 0, Math.PI * 2); ctx.fill(); text('×' + p.uses, c.x + s * 0.55, c.y - s * 0.55 + 1, 11, PAL.BASE.cream); } // 啃：还剩几口
     ctx.restore();
   }
-  // 火麒麟的灯（0.9.12）：一直照着下一批的头几块，画在托盘下面
-  // 爆竹鼠的技能块悬在托盘某一块上：那块放大、抬到托盘上方，对准的那格亮牙印（啃了会断成两截的格子打灰叉）
-  if (drag && drag.slot === 3) {
-    const h = handHover(drag);
-    if (h) {
-      const q = g.hand[h.hand], o = bigHandOrigin(h.hand), ok = !!g.skillPlan(h);
-      ctx.fillStyle = PAL.a(PAL.BASE.line, 0.75); rr(o.x - 8, o.y - 8, q.w * L.cell + 16, q.h * L.cell + 16, 10); ctx.fill();
-      drawPiece(q, o.x + (q.w * L.cell) / 2, o.y + (q.h * L.cell) / 2, L.cell, 1, handColor(h.hand));
-      const [r0, c0] = q.cells[h.cell], tx = o.x + c0 * L.cell, ty = o.y + r0 * L.cell;
-      ctx.strokeStyle = ok ? PAL.foe.lit : PAL.a(PAL.BASE.cream, 0.9); ctx.lineWidth = 4;
-      if (ok) { ctx.strokeRect(tx + 3, ty + 3, L.cell - 6, L.cell - 6); ctx.fillStyle = PAL.foe.lit; for (let n = 0; n < 3; n++) { ctx.beginPath(); ctx.moveTo(tx + L.cell * (0.2 + n * 0.22), ty + 4); ctx.lineTo(tx + L.cell * (0.31 + n * 0.22), ty + L.cell * 0.3); ctx.lineTo(tx + L.cell * (0.42 + n * 0.22), ty + 4); ctx.fill(); } }
-      else { ctx.beginPath(); ctx.moveTo(tx + 8, ty + 8); ctx.lineTo(tx + L.cell - 8, ty + L.cell - 8); ctx.moveTo(tx + L.cell - 8, ty + 8); ctx.lineTo(tx + 8, ty + L.cell - 8); ctx.stroke(); }
-    }
+  // 飞回原位（160 毫秒）
+  if (backAnim && g.hand[backAnim.slot] && clock - backAnim.t < 0.16) {
+    const ba = backAnim, q = g.hand[ba.slot], k = (clock - ba.t) / 0.16, e = 1 - Math.pow(1 - k, 2), c = slotCenter(ba.slot), ms = ba.slot === 3 ? Math.min(L.mini * 1.5, SLOT3W() - 26) : trayPieceSize(ba.slot);
+    drawPiece(q, ba.x + (c.x - ba.x) * e, ba.y + (c.y - ba.y) * e, ba.s + (ms - ba.s) * e, 1, handColor(ba.slot), false, q.special === 'skill' ? 'dim' : '');
   }
+  // 技能块拖到手上的块上：那块原地放大（段 4 第 5 步细画夹子、水珠）
+  if (drag && drag.slot === 3) drawHandHover(drag);
   if (drag && g.hand[drag.slot]) {
-    const p = g.hand[drag.slot];
-    drawPiece(p, drag.x, drag.y - (p.special === 'skill' ? SKL() : liftOf(p)), L.cell, 0.95, handColor(drag.slot));
-    // 啃手上：对准的那一格再描一圈在最上面（不然被手里的技能块挡住）
-    const h = drag.slot === 3 ? handHover(drag) : null;
-    if (h) { const q = g.hand[h.hand], o = bigHandOrigin(h.hand), [r0, c0] = q.cells[h.cell], ok = !!g.skillPlan(h); ctx.strokeStyle = ok ? PAL.foe.lit : PAL.a(PAL.BASE.cream, 0.9); ctx.lineWidth = 4; ctx.setLineDash(ok ? [] : [6, 4]); ctx.strokeRect(o.x + c0 * L.cell + 2, o.y + r0 * L.cell + 2, L.cell - 4, L.cell - 4); ctx.setLineDash([]); }
+    const p = g.hand[drag.slot], k = Math.min(1, (clock - (drag.t0 || -9)) / 0.09), e = 1 - Math.pow(1 - k, 3);
+    const from = drag.slot === 3 ? slotCenter(3) : slotCenter(drag.slot), ms = drag.slot === 3 ? Math.min(L.mini * 1.5, SLOT3W() - 26) : trayPieceSize(drag.slot);
+    const tx = drag.x, ty = drag.y - liftOf(p), x = from.x + (tx - from.x) * e, y = from.y + (ty - from.y) * e, sz = ms + (L.cell - ms) * e;
+    const live = p.special === 'skill' ? skillLive(drag) : true;
+    drawPiece(p, x, y, sz, 0.95, handColor(drag.slot), false, p.special === 'skill' ? (live ? 'lit' : 'dim') : '');
+    D.rec('drag', x - (p.w * sz) / 2, y - (p.h * sz) / 2, p.w * sz, p.h * sz, { fingerX: drag.x, fingerY: drag.y, skill: p.special === 'skill', live, settled: k >= 1 });
   }
+}
+// 技能块悬在托盘某一块上：那块原地放大（底边不动往上长，140 毫秒带一点回弹），被盖住的那截盘面暗一层；另外两块缩到八成、变淡（托盘那边画）
+function drawHandHover(d) {
+  const h = handHover(d);
+  if (!h) return;
+  const q = g.hand[h.hand], o = bigHandOrigin(h.hand), ok = !!g.skillPlan(h), k = Math.min(1, (clock - (d.hlT || -9)) / 0.14), e = k < 1 ? 1 + 1.6 * Math.pow(k - 1, 3) + 0.6 * Math.pow(k - 1, 2) : 1;
+  const w = q.w * L.cell, hh = q.h * L.cell, bx = o.x + w / 2, by0 = o.y + hh; // 底边中点
+  if (o.y < L.by + L.board) { ctx.fillStyle = PAL.a(PAL.BASE.line, 0.35); ctx.fillRect(L.bx, Math.max(L.by, o.y - 8), L.board, L.by + L.board - Math.max(L.by, o.y - 8)); }
+  ctx.save(); ctx.translate(bx, by0); ctx.scale(e, e); ctx.translate(-bx, -by0);
+  ctx.fillStyle = PAL.a(PAL.BASE.line, 0.75); rr(o.x - 8, o.y - 8, w + 16, hh + 16, 10); ctx.fill();
+  drawPiece(q, bx, o.y + hh / 2, L.cell, 1, handColor(h.hand));
+  if (h.cell !== undefined) { const [r0, c0] = q.cells[h.cell], tx = o.x + c0 * L.cell, ty = o.y + r0 * L.cell; if (ok) D.star(ctx, tx + L.cell / 2, ty + L.cell / 2, L.cell * 0.42, PAL.TONES.tu, true); else { ctx.fillStyle = PAL.a(PAL.BASE.line, 0.5); ctx.fillRect(tx + 1, ty + 1, L.cell - 2, L.cell - 2); } }
+  ctx.restore();
 }
 function drawMofei() {
   // 左下角的墨非（8 比特小人），有事时跳一下、说一两个字
@@ -1364,7 +1409,7 @@ function drawTutorial() {
   const k = Math.min(1, Math.max(0, a));
   const e = k * k * (3 - 2 * k);
   const x = from.x + (to.x - from.x) * e, y = from.y + (to.y - from.y) * e;
-  if (a > 0 && a <= 1) drawPiece(g.hand[0], x, y - L.lift * e, L.mini + (L.cell - L.mini) * e, 0.45, handColor(0));
+  if (a > 0 && a <= 1) drawPiece(g.hand[0], x, y - liftOf(g.hand[0]) * e, L.mini + (L.cell - L.mini) * e, 0.45, handColor(0));
   // 手
   ctx.globalAlpha = a > 1.15 ? 0 : 0.9;
   ctx.fillStyle = COL.steam;
@@ -3093,6 +3138,7 @@ function fixSave() {
 
 // ---------- 段 4 核对用的样张页（只给 Kira 截图核对，测试里 G.gallery('tiles' | 'pets' | 'foes') 打开；游戏里进不来）----------
 let galleryName = null;
+let drawLogArr = null; // 测试才开的画图记录
 function drawGallery() {
   CH = PAL.chapter(0); drawBg(); D.setSizes(40, 22);
   const nm = galleryName, row = (y) => y;
@@ -3256,5 +3302,6 @@ P.exposeForTest('__game', {
   setSave(o) { Object.assign(save, o); persist(); },
   get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipCuts() { while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
   gallery(nm) { CUT.clear(); galleryName = nm; mode = 'gallery'; }, // 段 4：核对用的样张页
+  setDrawLog(on) { drawLogArr = on ? [] : null; D.setLog(drawLogArr); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
   soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, get drag() { return drag; },
 });

@@ -225,7 +225,9 @@ function sprite(id, px, sil, tiny) {
   const key = id + '|' + px + '|' + (sil ? 's' : '') + (tiny ? 't' : '');
   if (cache[key]) return cache[key];
   const d = PET_ART[id] || PET_ART.tongque, T = PAL.elem(d.elem);
-  const cv = mk(Math.ceil(px * DPR), Math.ceil(px * DPR)), cx = cv.getContext('2d');
+  let cv = null; try { cv = mk(Math.ceil(px * DPR), Math.ceil(px * DPR)); } catch (e) { cv = null; }
+  if (!cv || !cv.getContext) { mk = null; return null; } // 开不出新画布：以后直接画
+  const cx = cv.getContext('2d');
   cx.scale((px * DPR), (px * DPR));
   const im = imgs[id + (tiny && imgs[id + 'imgTiny'] ? 'imgTiny' : 'img')];
   if (im) cx.drawImage(im, 0, 0, 1, 1);
@@ -248,6 +250,7 @@ function drawPet(ctx, id, x, y, size, pose, k) {
     ctx.save(); ctx.translate(x - size / 2, y - size / 2); ctx.scale(size, size); c = ctx; U = size; try { (DRAW[id])(PAL.elem(PET_ART[id].elem), PET_ART[id], tiny); } finally { c = null; } ctx.restore(); return;
   }
   const cv = sprite(id, px, pose === 'sil', tiny);
+  if (!cv) { drawPet(ctx, id, x, y, size, pose, k); return; }
   const fx = x, fy = y + size * 0.38; // 脚底
   ctx.save(); ctx.translate(fx, fy + dy); if (rot) ctx.rotate(rot); ctx.scale(sx, sy);
   ctx.drawImage(cv, -size / 2, -size * 0.88, size, size);

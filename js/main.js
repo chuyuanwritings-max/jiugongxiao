@@ -17,6 +17,8 @@ const VERSION = '0.9.25'; // 0.9.1 游戏修改器的布局表：能拖的元素
 const PAL = require('./palette.js'); // 段 4：全游戏的颜色只从色表取（《双城之战》色板 B）
 const D = require('./draw.js'); // 段 4：画零件（方块、障碍、符号、计数器、能量环、涂鸦特效）
 const ART = require('./pets_art.js'); // 段 4：宠物 / 墨怪的画法表
+const REEL = require('./reel.js'); // 段 6：小棋盘动画播放器（壁画、演示板、出场、主线、放映室都用它放）
+const REELS = require('./reels.js'); // 段 6：全部分镜的表
 // 方块颜色编号 → [本, 亮, 影]（段 4 第 1 步先照旧编号换算，第 2 步换成新 5 色编号）
 const blk = (ci) => { if (ci === -1) return [PAL.panelOn, PAL.panelOn, PAL.panel]; if (ci < 0) return [PAL.inkBody, PAL.inkBody, PAL.inkShade]; const t = PAL.elem(PAL.fromOld(ci)); return [t.base, t.lit, t.shade]; };
 let CH = PAL.chapter(0); // 这一章的染色（Cc 11-29 定跟五行走：第一章金、第二章土……），进关、翻章时换
@@ -36,6 +38,12 @@ const TIMING = {
   winMoment: 600, overRise: 250, slotGap: 280, danGap: 90, lvCrouch: 500, lvJump: 400, lvBead: 600, lvShow: 700, lvSkipAfter: 900, bubblePop: 120, breathe: 1200,
   cellUnlock: 300, chapSlide: 220, toggle: 150, resetHold: 2000,
   shake: [[1, 6], [1.5, 10], [2, 16]], // 越抖越快三档：还剩 3 / 2 / 1 手 → [像素, 一秒抖几下]
+  // 段 6（细设计附录 C，全是起始值；段 8 和 Cc 在放映室里一起调，只改这一节）
+  reel: { handIn: 200, handPress: 160, handDrag: 700, handLift: 120, handHold: 420, handOut: 200, handRest: 400, handTapRest: 720, handHush: 250, handRetry: 1500, handAgain: 8000,
+    paneSwitch: 180, paneHold: 300, paneDim: 0.35, showIn: 180, showOut: 180, okReady: 150, greyShake: 240, showAutoClose: 800, lockMax: 6000,
+    nod: 560, shakeHead: 560, bristle: 600, look: 300, hop2: 560, carryLand: 300, carryFly: 700, carryHover: 400, carryBack: 260,
+    bumpLean: 120, bumpGo: 140, bumpBack: 120, bumpFoot: 200, revFly: 260, revLand: 120, revHop: 280, revBack: 260, revBreakStep: 40,
+    openWait: 400, openAfter: 300, fixDingAt: 120, ent: [600, 900, 900, 500, 1100, 600], evoLock: 5400, wheelFly: 420, wheelHit: 220, wheelOn: 300, adSpin: 3000 },
 };
 const COL = {
   get bg() { return CH.bgTop; }, get bgLow() { return CH.bgLow; }, get bg2() { return CH.tray; },
@@ -120,6 +128,13 @@ UP.start({ ver: VERSION, state: () => ({ stage: save.petStage, dan: save.dan, pe
 let ctx = scr.ctx; // let：过场要借现成的画法（petIcon、inkMonster）画到离屏画布上，见 withCtx
 const { width: W, height: H, dpr } = scr;
 D.init({ makeCanvas: P.makeCanvas, dpr }); ART.init({ makeCanvas: P.makeCanvas, dpr, loadImage: P.loadImage }); // 段 4：零件、宠物画到离屏小画布上缓存
+// 段 6 第 1 步：播放器接上声音、震动、规则表；开机把整张分镜表体检一遍，有错的那一段换成一格空板（记一条错误，游戏照样起得来）
+REEL.init({ sound: (n, v) => P.sound(n, v), haptic: (lv) => haptic(lv), rules: { PG }, u: () => LY.u() });
+const CLIP = {}; REELS.CLIPS.forEach((c) => { CLIP[c.id] = c; });
+{ let bad = []; try { bad = REEL.lint(REELS.CLIPS, { PG }); } catch (e) { bad = [{ id: '?', msg: String(e && e.message) }]; } bad.forEach((e) => { if (CLIP[e.id] && !CLIP[e.id].script) CLIP[e.id] = Object.assign({}, REEL.EMPTY, { id: e.id, group: CLIP[e.id].group }); }); if (bad.length) setTimeout(() => logErr('reelLint', bad.slice(0, 5).map((e) => e.id + ' ' + e.msg).join('；')), 0); }
+const clipOf = (id) => CLIP[id] || null;
+let reelShow = null; // 段 6 第 1 步：最薄的挂钩（测试、截图用）：盖在当前页面上放一段，不进闸门
+function showReel(id, params, frame, layout) { const c = id && clipOf(id); reelShow = c ? REEL.open(c, { params, frame: frame || LY.peek('show.card'), layout }) : null; return reelShow; }
 function withCtx(c2, fn) { const keep = ctx; ctx = c2; try { fn(); } finally { ctx = keep; } }
 const L = {};
 // 微信右上角的胶囊按钮（「···」和关闭）永远盖在最上面。地图页的设置齿轮和「›」、宠物园的丹数原来正好在它底下（看不见、点了是关游戏）：
@@ -3562,6 +3577,7 @@ function frameBody() {
   const ta = (clock - transAt) / 0.3;
   if (ta < 1 && ta >= 0) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = PAL.a(PAL.BASE.line, (0.9 * (1 - ta) * (1 - ta))); ctx.fillRect(0, 0, W, H); }
   if (zoomFill) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawZoomFill(); }
+  if (reelShow) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); try { reelShow.update(dt * 1000); reelShow.draw(ctx); } catch (err) { logErr('reelShow', err); reelShow = null; } }
   if (mode !== 'settings') resetDemo = null;
   if (guidesOn) drawGuides();
   hapticFlush(); // 上一下没隔够 40 毫秒、留下来的震动
@@ -3634,5 +3650,6 @@ P.exposeForTest('__game', {
   get version() { return VERSION; }, holdReset(sec) { resetDemo = sec === null ? null : Math.min(0.99, sec / (TIMING.resetHold / 1000)); }, pid: () => UP.pid(),
   get chapView() { return chapView; }, resetMap() { chapView = null; mapSeen = null; mapAnim = null; chapSlide = null; }, get chTint() { return CH.bgTop; },
   campSelect(id) { gardenSel = id; bubbleAt = clock - 1; }, campGuideDemo() { const id = save.petOrder[0]; if (id) guide = { step: 'demo', who: id, t: clock - 2, lv0: save.pets[id].lv }; }, get guide() { return guide; }, get lvScene() { return lvScene; }, get gardenSel() { return gardenSel; }, get garden() { return garden; },
+  REEL, REELS: Object.assign({}, REELS, { byId: clipOf }), ctx2d: () => ctx, showReel, get reelShow() { return reelShow; },
   get safe() { return SAFE; }, W, H, LY, levelInfo: LVI.levelInfo, get startCard() { return startCard; }, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
 });

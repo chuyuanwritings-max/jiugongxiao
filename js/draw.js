@@ -218,6 +218,15 @@ const counter = {
     ctx.restore();
     return { x, y, w, h };
   },
+  // 段 6：播放器画的计数器（不登记位置、不碰游戏里那几块的状态）：since = 被撞以后过了几秒，画出来只跟它有关（任何一毫秒画两遍一样）
+  drawAt(ctx, x, y, h, icon, n, oldN, since) {
+    const ks = counter.state.__reel, kp = counter.pos.__reel;
+    counter.state.__reel = { n, oldN: oldN === undefined ? n : oldN, bumpT: now - (since === undefined ? 9 : since) };
+    const r = counter.draw(ctx, '__reel', x, y, h, icon);
+    if (ks) counter.state.__reel = ks; else delete counter.state.__reel;
+    if (kp) counter.pos.__reel = kp; else delete counter.pos.__reel;
+    return r;
+  },
 };
 
 // ---------- 涂鸦零件：喷漆点、涂鸦线（爆炸星就是符号 1）。每个特效最多两个色：一个五行亮色 + 奶白 ----------
@@ -260,4 +269,4 @@ const ring = {
   merge() { /* 段 6：升级后少一格的合并动画，这一段只留接口 */ },
 };
 
-module.exports = { init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };
+module.exports = { cacheCount: () => cacheN, init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };

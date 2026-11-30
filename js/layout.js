@@ -74,6 +74,10 @@ const DEFS = {
   'set.send': { name: '把试玩记录发给 Cc', screen: 'settings', frame: 'body', ax: 'c', ay: 'b', x: 0, y: 136, w: 320, h: 48, fixed: true, sideMin: 30, tap: 1, when: 'playtest' },
   'set.copy': { name: '复制文字', screen: 'settings', frame: 'body', ax: 'c', ay: 'b', x: 0, y: 84, w: 320, h: 44, fixed: true, sideMin: 30, tap: 1, when: 'playtest' },
   'set.pid': { name: '编号和屏幕的数（两行小字）', screen: 'settings', frame: 'body', ax: 'c', ay: 'b', x: 0, y: 56, w: 320, h: 26, fixed: true, sideMin: 30, when: 'playtest' },
+  // ---- 段 6：演给你看的东西（细设计附录 A-5）----
+  'show.card': { name: '壁画板', screen: 'show', frame: 'body', ax: 'c', ay: 'm', x: 0, y: 0, w: 320, h: 408, layer: 2 },
+  'show.ok': { name: '▶（演完才亮）', screen: 'show', frame: 'show.card', ax: 'c', ay: 'b', x: 0, y: 8, w: 72, h: 40, layer: 2, tap: 1 },
+  'show.full': { name: '整屏段（出场、主线）', screen: 'show', frame: 'screen', ax: 's', ay: 'v', x: 0, r: 0, y: 0, b: 0, layer: 2 },
 };
 
 let data = {};

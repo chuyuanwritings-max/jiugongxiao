@@ -92,7 +92,8 @@ const persist = () => { if (!live) P.save(KEY, save); };
 // 存的是 { ver, table, idx, stage（进关时实际用的那份，连同「只差 1 格」和连输保护改过的 d）, team, seed, lent, fresh, resumes, snap（规则层 g.snapshot()）}
 // 版本号或关卡表指纹对不上、存盘坏了：丢掉，从关牌重新开始，不报错。冲锋关不存（比的是秒数）
 const RUN_KEY = 'luoshu_run_v1';
-const TABLE_SIG = (() => { const str = JSON.stringify(PLV); let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16); })(); // 关卡表指纹（FNV-1a，微信里没有 crypto）
+const TABLE_SIG = (() => { const str = JSON.stringify(PLV, (k, v) => (k === 'intro' ? undefined : v)); // 段 6：第 5 关加了 intro（只管弹哪块壁画、不进规则），不算进指纹，0.9.25 打到一半的那一盘照样接得上
+  let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16); })(); // 关卡表指纹（FNV-1a，微信里没有 crypto）
 function writeRun() {
   if (live) return; // 放映室的实景段不存打到一半的那一盘
   if (!g || !g.pets || !g.snapshot || g.won || petIdx < 0 || !PLV[petIdx]) return;
@@ -276,7 +277,6 @@ let flyers = [];
 function fly(o) { const f = Object.assign({ t0: clock, dur: (TIMING.flyPop + TIMING.flyTravel) / 1000, n: 1 }, o); flyers.push(f); return f; }
 let chipPos = {}; // 顶上每个计数的位置（每帧画的时候记下）
 let chipPop = {}; // 计数收到东西时弹一下
-let introKind = null; // 正在看的说明卡
 
 function startCommon() {
   L.rush = !!(g && g.rush); // 段 5：冲锋关的顶栏再往上让出倒计时条（setLayout 看它）
@@ -286,7 +286,7 @@ function startCommon() {
   save.plays++;
   persist();
   mode = 'play';
-  introKind = null; flyers = []; chipPop = {};
+  flyers = []; chipPop = {};
   result = null; drag = null; fx = []; texts = []; clearing = []; popping = []; litAnim = []; bolts = []; rings = [];
   displayScore = 0; flash = 0; lastTick = -1; tutorialT = 0;
   mofei = { jump: 0, say: '', sayT: 0 };
@@ -675,10 +675,9 @@ function onTouchBody(type, id, x, y, live) {
     if (mode === 'start' && startCard && startCard.closing === undefined && clock - startCard.t > (TIMING.press + TIMING.cardFly) / 1000) { const Pn = LY.used['card.panel'] || LY.peek('card.panel'); if (!(x >= Pn.x && x <= Pn.x + Pn.w && y >= Pn.y && y <= Pn.y + Pn.h)) closeCard(); return; } // 段 5：点牌外面暗的地方 = 关掉，牌飞回它来的地方
     if (mode === 'play' && g.pets && !g.over && x >= L.bx && x < L.bx + L.board && y >= L.by && y < L.by + L.board) { // 点棋盘上的墨怪 / 铁石 / 机关匣 / 头目：冒气泡说明
       const k = Math.floor((y - L.by) / L.cell) * 9 + Math.floor((x - L.bx) / L.cell);
-      if (g.board[k] >= 2) { showInfo({ k }); return; }
-      if (info) { info = null; return; }
+      const mid = boardMural(k); if (mid) { tapShow(mid); return; } // 段 6：点盘上的墨怪、头目、金属、土堆 → 弹它的壁画
     }
-    if (mode === 'play' && !g.over && y > L.trayY - 20) {
+    if (mode === 'play' && !g.over && !g._mural && y > L.trayY - 20) { // 段 6：壁画还没弹出来之前不让拖（顺序：盘面进场 → 壁画 → 开局先演 → 你动手）
       const i = crumbAt(x, y) ? 4 : slotAt(x);
       if (i === 4 ? g.crumb : g.hand[i]) {
         drag = { slot: i, x, y, id, x0: x, y0: y, t0: clock, moved: false }; // 段 4：t0 拿起来的时刻（90 毫秒升到手指上方）、moved 拖出半格没有（防手滑）
@@ -713,7 +712,7 @@ function flyBack(d, p) { backAnim = { slot: d.slot, x: d.x, y: d.y - liftOf(p), 
 function drop() {
   const i = drag.slot;
   const p = i === 4 ? g.crumb : g.hand[i];
-  if (p && !drag.moved) { flyBack(drag, p); drag = null; return; } // 防手滑：按下又马上松开（没拖出半格）一律算没用
+  if (p && !drag.moved) { flyBack(drag, p); drag = null; if (p.special === 'skill' && i === 3) tapShow('M11'); return; } // 防手滑：按下又马上松开（没拖出半格）一律算没用；点一下技能块 → M11
   if (p && p.special === 'skill') { // 0.9.12：技能块不走「放进空格」那套，照落点用
     const tg = skillTarget(drag), dd = drag;
     drag = null;
@@ -883,7 +882,8 @@ function update(dt) {
     else if (left <= 5 && Math.ceil(left) !== g._tickSec) { g._tickSec = Math.ceil(left); P.sound(SOUND_OF.tick, 0.5); haptic('light'); }
   }
   // 段 3 规则 4：说明卡关掉、盘面进场以后（第一次到关里），新东西先把本事放一次；画面先借现成的爬、留墨、吐泥、头目跳（正式的演法段 4、6）
-  if (mode === 'play' && g && g.pets && !g._openTried && !g.over && !g.moves) { g._openTried = true; const oev = g.openingAct(); if (oev) { T.rec('A', oev.opening); for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juiceOpening(oev); } }
+  if (mode === 'play' && g && g.pets && g._mural && !g.over && !g.moves && clock > Math.max(enterAt + 0.9, (g._playAt || 0) + 0.4)) { const id = g._mural; g._mural = null; if (OLD_INTRO[id]) save.introSeen[OLD_INTRO[id]] = true; showClip(id, muralParams(id)); } // 段 6：壁画（只第一次，锁着），演完你点 ▶ 才开局先演
+  if (mode === 'play' && g && g.pets && !g._openTried && !g._mural && !g.over && !g.moves) { g._openTried = true; const oev = g.openingAct(); if (oev) { T.rec('A', oev.opening); for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juiceOpening(oev); } }
   if (mode === 'play' && g && g.rush && g.rushFixStart && !g._fixStarted) { g._fixStarted = true; playRushFix(g.rushFixStart, Math.max(clock, enterAt + 0.6) + 0.3); }
   if (mode === 'play' && g && g.rush && !g.over && !drag && g.rushStuck && g.rushStuck()) { g.rushRepair(); for (let k = 0; k < 81; k++) if (g.board[k] && !cellIn[k]) cellIn[k] = clock + ((k % 9) + Math.floor(k / 9)) * 0.01; T.rec('b', 'rushRepair'); } // 0.9.21 冲锋关万一卡住：整盘重铺（保险）
   if (mode === 'play' && g && !g.over && P.now() >= stopUntil) {
@@ -971,7 +971,7 @@ function drawStageHud() {
       const x = rg.x - n * (rg.w + 8);
       if (!D.counter.state[key]) D.counter.reset(key, left[key] || 0);
       D.counter.draw(ctx, key, x, rg.y, rg.h, counterIcon(key));
-      buttons.push({ id: 'goal_' + key, x, y: rg.y - 4, w: rg.w, h: rg.h + 8, fn: () => showInfo({ goal: key }) }); // 点计数器：说明它是什么
+      buttons.push({ id: 'goal_' + key, x, y: rg.y - 4, w: rg.w, h: rg.h + 8, fn: () => tapShow(goalMural(key)) }); // 段 6：点计数器 → 消几排 M01 / 抓墨怪 M02 / 这关头目那块
     });
     if (g.pets) drawDanSlots(LY.rect('play.dan'));
     if (g.pets && g.waveTotal > 1) drawWaves(LY.rect('play.waves'));
@@ -987,6 +987,7 @@ function monSil(cx, cy, r, a) { // 没来的那拨：墨怪的黑影（角 + 圆
   D.rec('mon', cx - r, cy - r, r * 2, r * 2, { kind: 'sil' });
 }
 function drawWaves(r) {
+  buttons.push({ id: 'wavesTap', x: r.x - 4, y: r.y - 8, w: r.w + 8, h: r.h + 16, fn: () => tapShow('M13') }); // 段 6：点「后面还有几拨」→ M13
   const tot = g.waveTotal, no = Math.min(tot, g.waveNo || 1);
   if (!wavesShown || wavesShown.g !== g) wavesShown = { g, no, t: -9 };
   if (no > wavesShown.no) { wavesShown = { g, no, t: clock }; P.sound(SOUND_OF.waveDone || 'pop', 0.4); }
@@ -1073,7 +1074,8 @@ function drawRushHud(hud) {
   const rg = LY.rect('play.goal', 'rush');
   if (!D.counter.state.lines) D.counter.reset('lines', left);
   D.counter.draw(ctx, 'lines', rg.x, rg.y, rg.h, counterIcon('lines'));
-  buttons.push({ id: 'goal_lines', x: rg.x, y: rg.y - 4, w: rg.w, h: rg.h + 8, fn: () => showInfo({ goal: 'lines' }) });
+  buttons.push({ id: 'goal_lines', x: rg.x, y: rg.y - 4, w: rg.w, h: rg.h + 8, fn: () => tapShow('M10') });
+  if (!g.rushT0) { const rb = LY.peek('play.rushbar'); buttons.push({ id: 'rushBarTap', x: rb.x, y: rb.y, w: rb.w, h: rb.h, fn: () => tapShow('M10') }); } // 冲锋关开打前点倒计时条 → M10（开打后点了不弹、不停表）
   // 倒计时条：满的时候整根亮，越烧越短；剩四成变橙、剩一成多变红并一闪一闪
   const rb = LY.rect('play.rushbar'), bx = rb.x, bw = rb.w, bh = 18 * u + rp * 3, by = rb.y + rb.h - 12 * u - bh / 2;
   const frac = Math.max(0, Math.min(1, 1 - t / lose)), low = frac < 0.17, mid = frac < 0.4;
@@ -1097,6 +1099,7 @@ function danBiteOf(st, run, n) {
   return m < p ? 0 : Math.min(1, (m - p) / Math.max(1, p2 - p));
 }
 function drawDanSlots(r) {
+  buttons.push({ id: 'slotsTap', x: r.x, y: r.y, w: r.w, h: r.h, fn: () => tapShow('M12') }); // 段 6：点 3 个丹槽 → M12
   const st = g.stage, run = runOf(g), n = EC.live(st, run).slots, per = slotPer(st), u = LY.u(), rad = 9 * u, gap = 24 * u;
   const want = danBiteOf(st, run, n);
   if (!danShown || danShown.g !== g) danShown = { g, n, drop: -1, t: -9, quiet: false, bite: want, bt: clock };
@@ -1298,7 +1301,7 @@ function drawTray() {
     // 进关那 0.9 秒宠物正从左边跑进来（画在最上层），环里先空着，不然同屏两只
     const entering = (mode === 'play' || mode === 'start') && clock - enterAt < 0.8 && clock - enterAt > -0.2;
     if (!g.hand[3] && !petOut(pt.id) && !entering) ART.drawPet(ctx, pt.id, rc.x, rc.y - hop * rr0 * 0.5, rr0 * 1.45, hop > 0 ? 'hop' : 'idle', hop);
-    if (!g.hand[3]) buttons.push({ id: 'petSlot', x: c3.x - w3 / 2, y: c3.y - h3 / 2, w: w3, h: h3, fn: () => { petFx.hopT = clock; P.sound('chirp', 0.4); } }); // 点宠物：先只让它跳一下（壁画等段 6）
+    if (!g.hand[3]) buttons.push({ id: 'petSlot', x: c3.x - w3 / 2, y: c3.y - h3 / 2, w: w3, h: h3, fn: () => { petFx.hopT = clock; tapShow('M11'); } }); // 段 6 第 4 步：点能量环 → M11（第 5 步起点环里的宠物弹它的技能壁画）
   }
   for (let i = 0; i < 4; i++) {
     const p = g.hand[i];
@@ -1567,36 +1570,6 @@ function drawSnapButton() {
   if (a < 0.5) { ctx.fillStyle = PAL.a(PAL.BASE.cream, (0.5 - a)); ctx.fillRect(0, 0, W, H); } // 拍照一闪
   buttons.push({ id: 'snap', x, y, w, h, fn: snapNow, label: '记一下' });
 }
-// 点墨怪 / 铁石 / 机关匣 / 头目 / 目标图标 / 宠物格：冒一个小气泡，画出它是什么、会干什么、谁克它（0.9.14，Cc：「我长按或点击它的时候，应该能告诉我这个怪物是什么效果，以及什么宠物克制它」）
-let info = null; // { what, k?, t }
-const MON_INFO = { ink: ['小墨怪', '消掉它那一排就抓到', null], shell: ['甲壳怪', '有甲，消一次掉一层；会偷能量', 'shell'], jump: ['跳跳怪', '隔几手跳一格；会偷能量', 'jump'], eat: ['馋嘴怪', '会啃掉你的块；会偷能量', 'eat'],
-  color: ['挑色怪', '那一排要有它的颜色才消得掉', 'color'], moss: ['墨苔怪', '会往空格里长墨；会偷能量', 'moss'], bomb: ['炸弹怪', '数到 0 就炸，炸光能量', 'bomb'], split: ['分身怪', '打它会裂成两只', 'split'] };
-function showInfo(o) { info = Object.assign({ t: clock }, o); P.sound('tap', 0.4); haptic('light'); }
-function drawInfo() {
-  if (!info || mode !== 'play' || clock - info.t > 3.5) { if (info && clock - info.t > 3.5) info = null; return; }
-  let pic = null, name = '', line = '', pets = [];
-  const k = info.k;
-  if (info.pet) { const pt = g.team.find((x) => x.id === info.pet) || { lv: 1 }; name = PG.PETS[info.pet].name + ' Lv' + pt.lv; line = ''; pic = () => petIcon(info.pet, 0, 0, 40, 0, 0); }
-  else if (k !== undefined && g.board[k] === CELL.MON && g.mon[k]) { const m = g.mon[k], mi = MON_INFO[m.t] || MON_INFO.ink; name = mi[0]; line = mi[1]; pets = []; pic = () => drawMon(m, -1, 0, 0, 18);
-    if (g.stage.crawl && (m.t === 'ink' || m.t === 'moss')) { pets = []; pic = () => introPic(m.t === 'moss' ? 'moss' : 'crawl', 70, 2, 150); }
-    if (m.t === 'sticky') { pets = []; pic = () => introPic('sticky', 70, 2, 150); } } // 0.9.20 无字：气泡里放它干什么的小动画（会爬 / 爬过留墨）；第一章宠物不抓怪，不画「克它」
-  else if (k !== undefined && g.board[k] === CELL.METAL) { pic = () => introPic('metal', 70, 2, 150); }
-  else if (k !== undefined && g.board[k] === CELL.DIRT) { pic = () => introPic('dirt', 70, 2, 150); }
-  else if (k !== undefined && g.board[k] === CELL.BOSS) { const bk = (g.boss && g.boss.kind) || 'spit'; name = (BOSS_CARD[bk] || {}).name || '大墨怪'; line = '它那一排每消一次，打掉一颗心'; pic = () => bossFace(bk, 0, 0, 18); }
-  else if (info.goal) { const key = info.goal; pic = () => goalIcon(key, 0, 0, 30); name = key === 'lines' ? '消掉几排' : key === 'monster' || key === 'all' ? '抓墨怪' : key === 'rock' ? '打碎铁石' : key === 'boss' ? '打倒头目' : key === 'box' ? '收机关匣' : '收宝石'; line = key === 'lines' ? '凑满一排、一竖或一个大格就消掉' : key === 'rock' ? '只有宠物的技能打得碎' : key === 'boss' ? '它那一排每消一次，掉一颗心' : '消掉它们那一排就收走'; }
-  else { info = null; return; }
-  const bw = Math.min(W - 24, 300), bh = pets.length ? 96 : 70, bx = (W - bw) / 2;
-  let by = L.by + 8; if (k !== undefined && Math.floor(k / 9) < 4) by = L.by + L.board - bh - 8; // 别挡住点的那一格
-  const a = Math.min(1, (clock - info.t) * 6, (3.5 - (clock - info.t)) * 3);
-  ctx.save(); ctx.globalAlpha = a;
-  ctx.fillStyle = PAL.a(PAL.pit, 0.95); rr(bx, by, bw, bh, 14); ctx.fill(); ctx.strokeStyle = COL.brassLight; ctx.lineWidth = 2; rr(bx + 1, by + 1, bw - 2, bh - 2, 14); ctx.stroke();
-  ctx.save(); ctx.translate(bx + 34, by + 35); pic(); ctx.restore();
-  text(name, bx + 64, by + 22, 16, COL.brassLight, 'left');
-  text(line, bx + 64, by + 46, 12, COL.text, 'left', 'normal');
-  if (pets.length) { text('克它', bx + 64, by + 74, 12, COL.dim, 'left', 'normal'); pets.forEach((id, n) => { const own = ownedOf(id); ctx.globalAlpha = a * (own ? 1 : 0.35); petIcon(own || id, bx + 108 + n * 34, by + 74, 26, 0, 0); }); ctx.globalAlpha = a; }
-  if (k !== undefined) { ctx.strokeStyle = COL.brassLight; ctx.lineWidth = 3; ctx.strokeRect(cellX(k % 9) + 1, cellY(Math.floor(k / 9)) + 1, L.cell - 2, L.cell - 2); }
-  ctx.restore();
-}
 // 一只点屏幕的手（图形引导用）：指尖在 (x, y)，tap 0–1 = 按下去的程度
 function drawHand(x, y, tap) {
   const d = (tap || 0) * 6;
@@ -1749,46 +1722,6 @@ function drawChapter() {
   }
 }
 
-// ---------- 新东西的说明卡（一张小动画 + 一两行字 +「继续」） ----------
-const INTRO = {
-  gem: { title: '收集宝石', lines: ['把它那一排消掉，就收走'], row: ['b', 'g', 'b', '.', 'b'], key: 'b' },
-  box: { title: '机关匣', lines: ['它那一排每消一次，收一个'], row: ['b', 'M', 'b', '.', 'b'], key: 'box' },
-  bubble: { title: '泡泡', lines: ['块放上去，再消掉，泡泡就破'], row: ['b', 'b', '*', 'b', 'b'], key: 'bubble' },
-  // 0.5 宠物线
-  monster: { title: '小墨怪', lines: ['消掉它那一排，就抓到它'], row: ['b', 'm', 'b', '.', 'b'], key: 'monster' },
-  pet: { title: '铜雀出战', lines: ['啄掉这一排最近的 2 格'], pet: 'tongque' },
-  gold: { title: '金色能让它攒得更快', lines: ['消金色的块，攒得更快'], pet: 'tongque', glow: true },
-  rock: { title: '铁石', lines: ['只有宠物的技能打得碎'], rockPic: true },
-  boss: { title: '大墨怪', lines: ['凑满穿过它的一排，打掉一颗心', '每挨 3 下它跳走，先亮红框'], custom: true },
-  // 0.9.17 新版第一章的说明卡：代码画的小动画 + 一两行短字（美术这一版全用代码占位，Cc 11-27）
-  catch: { title: '抓墨怪', lines: ['凑满它那一排，就抓到它'], row: ['b', 'm', 'b', '.', 'b'], key: 'monster' },
-  crawl: { title: '墨怪会爬', lines: ['先冒脚印，下一手走过去', '块放在脚印上，就堵住它'], custom: true },
-  metal: { title: '金属', lines: ['凑满了它也不消', '铜雀的技能块啄得碎'], custom: true },
-  rush: { title: '冲锋关', lines: ['每块都有地方放，一放就消', '越快丹越多，慢了也不会输'], custom: true }, // 段 2：星换成丹（「慢了也不会输」0.9.24 起已经不对，待 Cc 定字时一起改）
-  dirt: { title: '一堆土', lines: [''], custom: true },
-  sticky: { title: '粘墨怪', lines: [''], custom: true },
-  baozhu: { title: '爆竹鼠出战', lines: ['啃掉手上那块的 1 格'], pet: 'baozhu' },
-  modou: { title: '墨斗蚕出战', lines: ['吐丝补上 1 个空格'], pet: 'modou' },
-  gempiece: { title: '块上的宝石', lines: ['放下去，再消掉那一排'], row: ['b', 'b', 'b', '.', 'b'], key: 'b' },
-  shell: { title: '甲壳怪', lines: ['铜雀一口连壳叼走'], monPic: { t: 'shell', hp: 2 } },
-  eat: { title: '馋嘴怪', lines: ['会啃你的块 · 墨斗蚕克它'], monPic: { t: 'eat', tgt: 1 } },
-  color: { title: '挑色怪', lines: ['同色的宠物克它'], monPic: { t: 'color', col: 1 } },
-  moss: { title: '墨苔怪', lines: ['爬过的地方留一块墨', '墨块碍事，用铜雀啄掉'], custom: true },
-  bomb: { title: '炸弹怪', lines: ['到 0 就炸 · 火麒麟克它'], monPic: { t: 'bomb', cd: 3 } },
-  split: { title: '分身怪', lines: ['打它会分身 · 爆竹鼠克它'], monPic: { t: 'split' } },
-  boss2: { title: '泥沼怪', lines: [''], custom: true },
-  boss3: { title: '分身王', lines: ['会冒小墨怪 · 爆竹鼠克它'], bossPic: 'split' },
-  jumper: { title: '跳跳怪', lines: ['会跳 · 爆竹鼠克它'], jumperPic: true },
-  wave: { title: '墨怪一波一波来', lines: ['抓光一波，下一波冒出来'], row: ['b', 'm', 'b', '.', 'b'], key: 'monster' },
-  sanweihu: { title: '火麒麟出战', lines: ['照亮下一批 · 火星烧 1 格'], pet: 'sanweihu' },
-  steal: { title: '墨怪会偷能量', lines: ['紫闪电 = 要偷能量 · 克它的不怕'], monPic: { t: 'shell', hp: 1 } },
-  acts: { title: '让宠物多出手', lines: ['宠物出手几次才过关'], pet: null, actsPic: true },
-};
-// 关卡卡片：第几关、难不难、目标、谁出战（被点名换人时演一下换人），点「开打」进关
-// 0.9.21 冲锋关进关前（关牌、选宠物）：整个画面跟着鼓点一下一下抖、发热（Cc 11-27：「效果能不能做的不一样一点？让整个界面都在抖动」）
-// 0.9.23 冲锋关泛的光照这一章的五行颜色（Cc 11-27：「那局爽关犯的光，是跟那一关五行颜色相匹配的光」；先说了「泛蓝光……不要泛红光」）
-// 五行本色：金白、土黄、木青、火赤、水蓝（第一章金、第二章土、第三章木、第四章火、第五章水）
-// 段 4：冲锋关的光跟色表走（第一章金黄、第二章橙……照这一章的五行亮色），原来第一章白、第二章黄
 const rushGlow = (i) => PAL.chapter(Math.floor((i === undefined ? petIdx : i) / 10)).glow;
 function rushPhase() { const b = P.bgm.beat ? P.bgm.beat() : null; return b === null ? (clock * 2.4) % 1 : b; } // 跟着音乐的拍子；没音乐就照冲锋关的速度自己打拍
 function rushCardBeat() {
@@ -1803,7 +1736,7 @@ function rushPlayPulse() { if (mode !== 'play' || !g || !g.rush || g.over) retur
 // 后面跟这关盘上的金属、土堆；没见过的怪画黑影；头目关一张大头目脸；冲锋关一根短倒计时条）；三、宠物几选一（带对的那只慢慢发亮，它打得开的那种障碍同一拍一起亮）。
 // 不放关号、以前拿过几颗丹、奖励、难关的角、头目小头像、香、字（第 172、179、244 条）。宠物园的预告条 = 这块牌的前两行（同一套排法，小一号）
 const OPENS = { tongque: 'metal', baozhu: 'dirt' }; // 谁打得开哪种障碍（带对的发光用；规则在 petgame.bestPetFor）
-const monSeen = (t) => t === 'ink' || !!save.introSeen[MON_INTRO[t]];
+const monSeen = (t) => t === 'ink' || !!(save.seen && save.seen[t === 'moss' ? 'M04' : t === 'sticky' ? 'M05' : '']) || !!save.introSeen[MON_INTRO[t]]; // 段 6：看过它的壁画才画脸
 // 第二行怎么排：给框和脸的半径，排出每张脸、每块障碍的位置（不画）。wrap：一行放不下时障碍换到第二排
 function briefLayout(info, box, rad) {
   const items = [], gapIn = rad * 2.2, gapG = rad * 1.4, tile = rad * 2, gapT = rad * 2.4;
@@ -1880,6 +1813,8 @@ function drawStartCard() {
     const src = sItems && sItems[n] ? sItems[n] : { x: F0.x + F0.w / 2, y: F0.y + F0.h / 2 }, sc = sItems && sItems[n] ? 0.8 : 0.3;
     const k = c.from ? lerp(sc, 1, e) : 1, it2 = Object.assign({}, it, { x: lerp(src.x, it.x, e), y: lerp(src.y, it.y, e) + (A.rise || 0), r: it.r ? it.r * k : it.r, s: it.s ? it.s * k : it.s, w: it.w * k });
     briefItem(it2, opens && it.kind === opens && save.petOrder.length > 1 ? gl : 0, c.from ? 1 : (age - 0.2 - n * TIMING.monPop / 1000) / 0.18);
+    const im = it.kind === 'mon' || it.kind === 'count' ? (it.t === 'moss' ? 'M04' : it.t === 'sticky' ? 'M05' : st.crawl ? 'M03' : 'M02') : it.kind === 'boss' ? (it.t === 'mud' ? 'M07' : 'M06') : it.kind === 'metal' || (it.kind === 'obsCount' && it.t === 'metal') ? 'M08' : it.kind === 'dirt' || (it.kind === 'obsCount' && it.t === 'dirt') ? 'M09' : it.kind === 'rushbar' ? 'M10' : null; // 段 6：点第二行的脸、障碍 → 它的壁画（黑影不响应，不提前剧透）
+    if (im && (A.k >= 1 || !c.from) && c.closing === undefined) { const hw = Math.max(22, it.w / 2); buttons.push({ id: 'cardItem_' + n, x: it.x - hw, y: it.y - 22, w: hw * 2, h: 44, fn: () => tapShow(im) }); }
   });
   // 三、宠物几选一（飞的后半段才淡出来）
   const rP = LY.rect('card.pets'), pid = g.team[0] && g.team[0].id, ids = save.petOrder.length ? save.petOrder : pid ? [pid] : [];
@@ -1926,7 +1861,7 @@ function closeCard() {
 function cardGo(c) {
   if (save.switchTeach) { delete save.switchTeach; persist(); }
   clearRun();
-  mode = c.next || 'play'; startCard = null; g.startMs = P.now(); P.sound('select', 0.6);
+  mode = c.next || 'play'; startCard = null; g.startMs = P.now(); g._playAt = clock; P.sound('select', 0.6);
   if (g._fresh && save.freshPet && save.freshPet[g._fresh]) { delete save.freshPet[g._fresh]; persist(); }
 }
 // 教换宠物（段 3 规则 2 第 ⑤ 步）：点了新来的 → 再指回原来那只；点回原来那只 → 教完。点「开打」也算教完
@@ -1934,176 +1869,6 @@ function teachSwitchTap(id, from) {
   const tch = save.switchTeach; if (!tch) return;
   if (!tch.step && id === tch.id) { tch.step = 1; tch.from = from; } else if (tch.step && id === tch.from) delete save.switchTeach;
 }
-// 宠物登场卡：一段小动画把技能演一遍（0.9.13，Cc：「每个宠物的技能你要用图形动画来教学，全是字谁读啊」）。2.6 秒一轮
-const SKILL_DEMO = { pet: 1, baozhu: 1, modou: 1, sanweihu: 1 };
-function drawSkillDemo(pet, cx, cy, w) {
-  const kind = PG.skillKind(pet), col = PG.PETS[pet].color, cs = Math.min(44, w / 6.2), a = (clock % 2.6) / 2.6;
-  const x0 = cx - cs * 2.5, rowY = cy - cs * 0.55;
-  const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-  const cellBg = (n, y) => { ctx.fillStyle = n % 2 ? COL.cellC : COL.cellD; ctx.fillRect(x0 + n * cs, y, cs, cs); };
-  const tile = (x, y, s2) => { block(x - s2 / 2, y - s2 / 2, s2, 1, col, true); petIcon(pet, x, y, s2 * 0.8, 0, 0); };
-  const start = { x: cx + cs * 2.2, y: cy + cs * 1.6 }; // 技能块从右下（宠物格）出发
-  if (kind === 'peck' || kind === 'fire') {
-    // 一排：块、墨怪、空、块、墨怪；技能块落到中间 → 啄掉最近的两样（火：烧掉点中的那一格）
-    const row = kind === 'peck' ? ['b', 'm', '.', 'b', 'm'] : ['b', 'b', 'm', 'b', '.'];
-    const tgt = kind === 'peck' ? 2 : 2, hits = kind === 'peck' ? [1, 3] : [2];
-    for (let n = 0; n < 5; n++) {
-      cellBg(n, rowY);
-      const gone = hits.includes(n) && a > 0.55 + hits.indexOf(n) * 0.1;
-      const sh = hits.includes(n) && a > 0.5 && !gone ? Math.sin(clock * 60) * 2 : 0;
-      if (gone) { const g2 = (a - 0.55 - hits.indexOf(n) * 0.1) / 0.15; if (g2 < 1) { ctx.globalAlpha = 1 - g2; block(x0 + n * cs + g2 * 4, rowY - g2 * 10, cs, 1, row[n] === 'm' ? -1 : 2); ctx.globalAlpha = 1; } continue; }
-      if (row[n] === 'b') block(x0 + n * cs + sh, rowY, cs, 1, 2); else if (row[n] === 'm') inkMonster(x0 + n * cs + cs / 2 + sh, rowY + cs / 2, cs * 0.38, false);
-    }
-    if (kind === 'fire') { // 火麒麟的灯：下一批的第一块影子
-      ctx.fillStyle = PAL.a(PAL.brass.lit, 0.18); rr(cx - cs * 2.5, cy + cs * 0.75, cs * 2.4, cs * 1.1, 8); ctx.fill();
-      ctx.globalAlpha = 0.7; block(cx - cs * 2.1, cy + cs * 1.0, cs * 0.6, 1, 3); block(cx - cs * 1.5, cy + cs * 1.0, cs * 0.6, 1, 3); block(cx - cs * 0.9, cy + cs * 1.0, cs * 0.6, 1, 3); ctx.globalAlpha = 1;
-    }
-    const k = ease(a / 0.4), tx = x0 + tgt * cs + cs / 2, ty = rowY + cs / 2;
-    if (a < 0.5) tile(start.x + (tx - start.x) * k, start.y + (ty - start.y) * k - Math.sin(k * Math.PI) * 30, cs * 0.9);
-    else if (a < 0.85) { ctx.globalAlpha = 1 - (a - 0.5) / 0.35; petIcon(pet, tx, ty - cs * 0.9 - Math.abs(Math.sin(clock * 14)) * 6, cs * 0.9, 0, 0); ctx.globalAlpha = 1; }
-  } else if (kind === 'silk') {
-    // 一排差一格，空格上面有只墨怪；技能块落进空格 → 补上 → 整排消掉、墨怪被缠走
-    const filled = a > 0.45, clear = a > 0.62 && a < 0.9;
-    for (let n = 0; n < 5; n++) { cellBg(n, rowY); if (clear) continue; if (n !== 2) block(x0 + n * cs, rowY, cs, 1, 1); else if (filled) block(x0 + n * cs, rowY, cs, 1, col, true); }
-    if (clear) { ctx.fillStyle = PAL.a(PAL.brass.lit, (0.9 - (a - 0.62) * 3)); ctx.fillRect(x0, rowY, cs * 5, cs); }
-    cellBg(2, rowY - cs); if (a < 0.62) inkMonster(x0 + 2.5 * cs, rowY - cs / 2, cs * 0.38, false); else if (a < 0.8) { const s3 = 1 - (a - 0.62) / 0.18; ctx.strokeStyle = blk(col)[1]; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x0 + 2.5 * cs, rowY - cs / 2, cs * 0.4 * s3, 0, Math.PI * 2); ctx.stroke(); }
-    const k = ease(a / 0.4), tx = x0 + 2.5 * cs, ty = rowY + cs / 2;
-    if (a < 0.45) tile(start.x + (tx - start.x) * k, start.y + (ty - start.y) * k - Math.sin(k * Math.PI) * 30, cs * 0.9);
-  } else if (kind === 'gnaw') {
-    // 上面一排缺 4 格；手上一条 5 格放不进 → 技能块啃掉一格 → 变 4 格 → 放进去，整排消掉
-    const bitten = a > 0.42, placed = a > 0.66, clear = a > 0.78 && a < 0.95;
-    for (let n = 0; n < 5; n++) { cellBg(n, rowY); if (clear) continue; if (n === 0 || (placed && n > 0)) block(x0 + n * cs, rowY, cs, 1, n === 0 ? 2 : 0); }
-    if (clear) { ctx.fillStyle = PAL.a(PAL.brass.lit, (0.9 - (a - 0.78) * 4)); ctx.fillRect(x0, rowY, cs * 5, cs); }
-    if (!placed) { // 手上的那条
-      const hs = cs * 0.8, hn = bitten ? 4 : 5, hx = cx - (5 * hs) / 2, hy = cy + cs * 0.75;
-      const lift = a > 0.55 ? ease((a - 0.55) / 0.11) : 0;
-      for (let n = 0; n < hn; n++) block(hx + n * hs + (x0 + cs + n * cs - hx - n * hs) * lift, hy + (rowY - hy) * lift, hs + (cs - hs) * lift, 1, 0);
-      if (a > 0.36 && a < 0.5) { ctx.strokeStyle = PAL.TONES.tu.lit; ctx.lineWidth = 3; ctx.strokeRect(hx + 4 * hs + 2, hy + 2, hs - 4, hs - 4); }
-      const k = ease(a / 0.36), tx = hx + 4.5 * hs, ty = hy + hs / 2;
-      if (a < 0.42) tile(start.x + (tx - start.x) * k, start.y + (ty - start.y) * k - Math.sin(k * Math.PI) * 26, cs * 0.8);
-    }
-  }
-}
-// 说明卡上的小动画（0.9.17，代码画，2.4 秒一轮）
-function introPic(kind, cx, cy, w) {
-  const a = (clock % 2.4) / 2.4, cs = Math.min(46, w / 5.5);
-  const cellBg = (x, y) => { ctx.fillStyle = COL.cellC; ctx.fillRect(x, y, cs, cs); ctx.strokeStyle = PAL.a(PAL.BASE.line, 0.35); ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cs - 1, cs - 1); };
-  if (kind === 'crawl' || kind === 'moss') {
-    const x0 = cx - cs * 1.5, y0 = cy - cs / 2;
-    for (let n = 0; n < 3; n++) cellBg(x0 + n * cs, y0);
-    const hop = a > 0.45 && a < 0.7 ? (a - 0.45) / 0.25 : a >= 0.7 ? 1 : 0, e = hop * hop * (3 - 2 * hop);
-    if (kind === 'moss' && hop > 0.3) block(x0 + cs, y0, cs, 1, -2); // 爬走的那格留一块墨
-    if (a > 0.1 && a < 0.5) { ctx.save(); ctx.globalAlpha = 0.6 + Math.sin(clock * 10) * 0.3; ctx.translate(x0 + cs * 2.5, y0 + cs / 2); ctx.rotate(Math.PI / 2); ctx.fillStyle = PAL.inkShade; [[-1, 0.12], [1, -0.12]].forEach(([sd, off]) => { ctx.beginPath(); ctx.ellipse(sd * cs * 0.13, off * cs, cs * 0.08, cs * 0.14, 0, 0, Math.PI * 2); ctx.fill(); }); ctx.restore(); }
-    drawMon({ t: kind === 'moss' ? 'moss' : 'ink', hp: 0, col: -1, tgt: null }, -1, x0 + cs * 1.5 + cs * e, y0 + cs / 2 - Math.sin(hop * Math.PI) * cs * 0.3, cs * 0.4);
-    return;
-  }
-  if (kind === 'dirt') { // 啃过的块（带小爆竹）落到土堆旁边 → 土堆炸塌
-    const x0 = cx - cs * 1.5, y0 = cy - cs / 2, T2 = (clock % 2.6) / 2.6;
-    for (let n = 0; n < 3; n++) cellBg(x0 + n * cs, y0);
-    if (T2 < 0.55) dirtMound(x0 + cs * 2, y0, cs, 0);
-    const k = Math.min(1, T2 / 0.4), fy = y0 - cs * 1.8 * (1 - k * k);
-    if (T2 < 0.7) { block(x0 + cs, fy, cs, 1, 1); clawMarks(x0 + cs, fy, cs); }
-    else block(x0 + cs, y0, cs, 1, 1);
-    if (T2 > 0.5 && T2 < 0.75) { const b2 = (T2 - 0.5) / 0.25; ctx.fillStyle = PAL.a(PAL.brass.lit, (1 - b2)); ctx.beginPath(); ctx.arc(x0 + cs * 2.5, y0 + cs / 2, cs * (0.3 + b2 * 0.8), 0, Math.PI * 2); ctx.fill(); for (let n = 0; n < 6; n++) { const an = n * 1.05; ctx.fillStyle = PAL.TONES.jin.base; ctx.fillRect(x0 + cs * 2.5 + Math.cos(an) * b2 * cs * 1.2 - 3, y0 + cs / 2 + Math.sin(an) * b2 * cs * 1.2 - 3, 6, 6); } }
-    return;
-  }
-  if (kind === 'sticky' || kind === 'boss2') { // 怪瞪着托盘里一块 → 吐一团泥 → 那块多出一格
-    const T2 = (clock % 2.8) / 2.8, mx = cx - w * 0.28, my = cy - 4, px = cx + w * 0.22, py = cy + 10;
-    if (kind === 'boss2') { inkMonster(mx, my, 26, true); ctx.fillStyle = PAL.a(PAL.TONES.jin.shade, 0.6); ctx.beginPath(); ctx.ellipse(mx, my + 22, 26, 8, 0, 0, Math.PI * 2); ctx.fill(); } else drawMon({ t: 'sticky', hp: 0, col: -1, tgt: null }, -1, mx, my, 22);
-    const piece = { id: 'x', cat: 0, cells: T2 > 0.62 ? [[0, 0], [0, 1], [1, 1]] : [[0, 0], [0, 1]], h: T2 > 0.62 ? 2 : 1, w: 2, mud: T2 > 0.62 ? 2 : undefined };
-    drawPiece(piece, px, py, cs * 0.7, 1, 3);
-    if (T2 > 0.15 && T2 < 0.45) { ctx.fillStyle = PAL.brass.edge; ctx.beginPath(); ctx.ellipse(px, py - cs * 0.9, 18, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = PAL.BASE.cream; [-7, 7].forEach((dx) => { ctx.beginPath(); ctx.arc(px + dx, py - cs * 0.9, 4, 0, Math.PI * 2); ctx.fill(); }); }
-    if (T2 > 0.45 && T2 < 0.62) { const k = (T2 - 0.45) / 0.17; ctx.fillStyle = PAL.brass.shade; ctx.beginPath(); ctx.arc(mx + (px - mx) * k, my + (py - my) * k - Math.sin(k * Math.PI) * 40, 8, 0, Math.PI * 2); ctx.fill(); }
-    return;
-  }
-  if (kind === 'boss') { // 一排金光扫过它 → 掉一颗心，扫三次 → 旁边亮红框 → 它跳过去
-    const T2 = (clock % 3.2) / 3.2, hits = T2 > 0.62 ? 3 : T2 > 0.42 ? 2 : T2 > 0.22 ? 1 : 0;
-    const jump = T2 > 0.78 ? Math.min(1, (T2 - 0.78) / 0.12) : 0, bx = cx - w * 0.18 + jump * w * 0.36, by = cy + 8 - Math.sin(jump * Math.PI) * 40;
-    if (T2 > 0.64 && T2 < 0.92) { ctx.strokeStyle = PAL.a(PAL.TONES.tu.base, (0.5 + Math.sin(clock * 14) * 0.4)); ctx.lineWidth = 4; ctx.strokeRect(cx + w * 0.18 - 34, cy + 8 - 34, 68, 68); }
-    [0.12, 0.32, 0.52].forEach((t0) => { if (T2 > t0 && T2 < t0 + 0.08) { const k = (T2 - t0) / 0.08; ctx.fillStyle = PAL.a(PAL.brass.lit, 0.85); ctx.fillRect(cx - w * 0.45, cy + 8 - 10, w * 0.9 * k, 20); } });
-    inkMonster(bx, by, 30, true);
-    for (let hh = 0; hh < 3; hh++) heart(bx - 22 + hh * 22, by - 46, 8, hh >= hits);
-    return;
-  }
-  if (kind === 'metal') {
-    const x0 = cx - cs * 2.5, y0 = cy - cs / 2, cleared = a > 0.4 && a < 0.62, broke = a > 0.85;
-    for (let n = 0; n < 5; n++) cellBg(x0 + n * cs, y0);
-    for (let n = 0; n < 5; n++) { if (n === 1) { if (!broke) metalPlate(x0 + cs, y0, cs, 0); continue; } if (a > 0.4) continue; if (n === 3 && a < 0.3) continue; block(x0 + n * cs, y0, cs, 1, 3); }
-    if (a < 0.3) { const k = a / 0.3; block(x0 + 3 * cs, y0 - cs * 1.4 * (1 - k * k), cs, 1, 3); }
-    if (cleared) { ctx.fillStyle = PAL.a(PAL.BASE.cream, 0.5); ctx.fillRect(x0, y0, cs * 5, cs); }
-    if (a > 0.65 && a <= 0.85) { const k = (a - 0.65) / 0.2; ctx.fillStyle = blk(0)[1]; ctx.beginPath(); ctx.arc(cx + cs * 2 - (cs * 3.5) * k, y0 - cs * 1.2 + cs * 1.7 * k, 9, 0, Math.PI * 2); ctx.fill(); }
-    if (broke) for (let n = 0; n < 6; n++) { const ang = n * 1.05, d = (a - 0.85) * 260; ctx.fillStyle = PAL.brass.lit; ctx.fillRect(x0 + cs * 1.5 + Math.cos(ang) * d - 3, y0 + cs / 2 + Math.sin(ang) * d - 3, 6, 6); }
-    ctx.strokeStyle = COL.brass; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, cs * 5, cs);
-    return;
-  }
-  if (kind === 'rush') {
-    const bw = w * 0.8, bx = cx - bw / 2, by = cy - 6, burn = a, bx1 = bx + bw * burn;
-    ctx.fillStyle = PAL.TONES.jin.shade; rr(bx1, by - 4, bx + bw - bx1, 8, 4); ctx.fill();
-    ctx.fillStyle = PAL.panelOn; ctx.fillRect(bx, by - 1, bx1 - bx, 2);
-    [0.4, 0.75].forEach((q) => { ctx.fillStyle = burn > q ? PAL.greyDim : COL.brassLight; ctx.fillRect(bx + bw * q - 2, by - 10, 4, 20); });
-    ctx.fillStyle = PAL.brass.lit; ctx.beginPath(); ctx.arc(bx1, by, 5 + Math.sin(clock * 9), 0, Math.PI * 2); ctx.fill();
-    const n = burn <= 0.4 ? 3 : burn <= 0.75 ? 2 : 1;
-    for (let k = 0; k < 3; k++) danSlot(cx + (k - 1) * 40, cy + 40, 12, 1, k < n); // 段 2：星换成丹槽
-  }
-}
-function drawIntro() {
-  const it = INTRO[introKind];
-  ctx.fillStyle = PAL.a(PAL.BASE.line, 0.8); ctx.fillRect(0, 0, W, H);
-  const pw = Math.min(W - 40, 340), ph = 330, px = (W - pw) / 2, py = (H - ph) / 2 - 30;
-  panel(px, py, pw, ph);
-  text(it.title, W / 2, py + 40, 28, COL.brassLight);
-  if (!it.row) {
-    // 宠物 / 头目：画一个大图，下面两行字
-    const cy = py + 118;
-    if (it.custom) introPic(introKind, W / 2, cy, pw - 40);
-    else if (it.bossPic) bossFace(it.bossPic, W / 2, cy, 42);
-    else if (it.monPic) drawMon(it.monPic, -1, W / 2, cy, 40);
-    else if (it.actsPic) petIcon((g && g.team && g.team[0] && g.team[0].id) || save.activePet || 'tongque', W / 2, cy, 84, 0, Math.sin(clock * 3) * 0.1); // 画正带着的那只
-    else if (it.pet && SKILL_DEMO[introKind]) drawSkillDemo(it.pet, W / 2, cy + 6, pw - 40);
-    else if (it.pet) {
-      petIcon(it.pet, W / 2, cy, 84, 1, Math.sin(clock * 3) * 0.1);
-      if (it.glow) for (let n = 0; n < 5; n++) { const a2 = (clock * 1.2 + n / 5) % 1; ctx.globalAlpha = 1 - a2; ctx.fillStyle = blk(0)[1]; ctx.beginPath(); ctx.arc(W / 2 - 90 + a2 * 70, cy + 40 - a2 * 40, 5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
-    }
-    it.lines.forEach((ln, n) => text(ln, W / 2, py + (SKILL_DEMO[introKind] ? 214 : 196) + n * 28, 17, COL.text, 'center', 'normal'));
-    button('introOk', px + 30, py + ph - 76, pw - 60, 54, '继续', { size: 24, fn: () => { save.introSeen[introKind] = true; persist(); introKind = null; mode = 'play'; } });
-    return;
-  }
-  // 小动画：一行 5 格，一块落进空格 → 这行消掉 → 东西飞走（2.2 秒一轮）
-  const cs = Math.min(46, (pw - 60) / 5), x0 = W / 2 - cs * 2.5, y0 = py + 80;
-  const a = (clock % 2.2) / 2.2;
-  const hole = it.row.indexOf('.') >= 0 ? it.row.indexOf('.') : it.row.indexOf('*');
-  const cleared = a > 0.45 && a < 0.92;
-  const gemCell = it.row.indexOf('g');
-  for (let n = 0; n < 5; n++) {
-    const x = x0 + n * cs;
-    ctx.fillStyle = n % 2 ? COL.cellC : COL.cellD; ctx.fillRect(x, y0, cs, cs);
-    const ch = it.row[n];
-    if (cleared) continue;
-    if (ch === 'm') { inkMonster(x + cs / 2, y0 + cs / 2, cs * 0.4, false); continue; }
-    if (ch === 'b' || ch === 'g') { block(x, y0, cs, 1, -1); }
-  }
-  // 落下来的那块
-  if (a < 0.45) {
-    const k = Math.min(1, a / 0.3);
-    const yy = y0 - cs * 1.6 * (1 - k * k);
-    block(x0 + hole * cs, yy, cs, 1, 3);
-  }
-  if (a > 0.45 && a < 0.55) { ctx.fillStyle = PAL.a(PAL.BASE.cream, 0.7); ctx.fillRect(x0, y0, cs * 5, cs); }
-  // 收走的东西往上飞
-  if (cleared) {
-    const k = (a - 0.45) / 0.47;
-    const from = it.key === 'box' ? it.row.indexOf('M') : it.key === 'bubble' ? hole : it.key === 'monster' ? it.row.indexOf('m') : gemCell;
-    ctx.globalAlpha = 1 - k;
-    goalIcon(it.key, x0 + from * cs + cs / 2, y0 + cs / 2 - k * 30, cs * 0.8);
-    text('+1', x0 + from * cs + cs / 2 + cs * 0.6, y0 - k * 30, 18, COL.hot);
-    ctx.globalAlpha = 1;
-  }
-  ctx.strokeStyle = COL.brass; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, cs * 5, cs);
-  it.lines.forEach((ln, n) => text(ln, W / 2, y0 + cs + 40 + n * 28, 18, COL.text, 'center', 'normal'));
-  const bw = pw - 60;
-  button('introOk', px + 30, py + ph - 84, bw, 58, '继续', { size: 24, fn: () => { save.introSeen[introKind] = true; persist(); introKind = null; mode = 'play'; } });
-}
-
 // ---------- 画册 ----------
 
 // ---------- 主菜单：标题 + 继续 + 设置 ----------
@@ -2535,6 +2300,15 @@ function drawEvoFrame(e, a) {
   if (a > 3.2) buttons.push({ id: 'evoTap', x: 0, y: 0, w: W, h: H, fn: null, label: '' }); // 整屏都能点（点的效果在 onTouchBody 里）；测试找得到
   if (a > EVO_LEN + 4) evoAnim = null; // 没人点也自己收
 }
+// ---------- 段 6 第 4 步：说明壁画（M01–M15）。关卡表的 intro 字段照旧用，名字对到壁画上（附录 A-6）----------
+const INTRO_MURAL = { catch: 'M02', pet: 'M11', crawl: 'M03', rush: 'M10', metal: 'M08', boss: 'M06', dirt: 'M09', moss: 'M04', sticky: 'M05', boss2: 'M07', slots: 'M12' };
+const OLD_INTRO = { M02: 'catch', M11: 'pet', M03: 'crawl', M10: 'rush', M08: 'metal', M06: 'boss', M09: 'dirt', M04: 'moss', M05: 'sticky', M07: 'boss2' };
+function muralParams(id) { const pt = g && g.team && g.team[0], c = clipOf(id), o = { pet: pt ? pt.id : save.activePet || 'tongque', lv: pt ? pt.lv : 1, boss: g && g.boss && g.boss.kind === 'mud' ? 'mud' : 'spit' }; if (c && c.params) ['pet', 'lv'].forEach((k) => { if (c.params[k] !== undefined && id !== 'M15') o[k] = c.params[k]; }); if (id === 'M07') o.boss = 'mud'; return o; }
+// 点东西弹壁画：都是「第二次起」的规矩（点哪里都关，关掉以后局面一点不变）
+function tapShow(id) { if (!id || !clipOf(id) || TEACH.active) return false; P.sound('tap', 0.4); haptic('light'); return showClip(id, muralParams(id), { lock: false }); }
+// 盘上点了哪样东西 → 哪块壁画
+function boardMural(k) { const v = g.board[k]; if (v === CELL.MON && g.mon[k]) { const t = g.mon[k].t; return t === 'moss' ? 'M04' : t === 'sticky' ? 'M05' : g.stage.crawl ? 'M03' : 'M02'; } if (v === CELL.BOSS) return g.boss && g.boss.kind === 'mud' ? 'M07' : 'M06'; if (v === CELL.METAL) return 'M08'; if (v === CELL.DIRT) return 'M09'; return null; }
+const goalMural = (key) => (key === 'lines' ? (g && g.rush ? 'M10' : 'M01') : key === 'boss' ? (g && g.boss && g.boss.kind === 'mud' ? 'M07' : 'M06') : 'M02');
 function startPet(st) {
   CH = PAL.chapter(Math.floor(petIdx / 10)); // 段 4：这一章的染色
   startCommon();
@@ -2543,7 +2317,7 @@ function startPet(st) {
   timeline = []; ghosts = []; petRuns = []; rushPatch = null; rushMud = null; beams = []; colBolts = []; petInk = []; drainInk = []; // 上一关没演完的动画清掉，免得新盘面上闪一下
   for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k];
   petFx = { pop: {}, caption: null, banner: st.line ? { text: st.line, t: clock + 0.3 } : null, bossHit: -9, evolveFlash: -9 };
-  if (st.intro && !save.introSeen[st.intro]) { introKind = st.intro; mode = 'intro'; }
+  { const mid = INTRO_MURAL[st.intro]; g._mural = mid && !save.seen[mid] && petIdx >= save.petStage ? mid : null; } // 段 6 第 4 步：这一关第一次碰到的新东西，盘面进场以后弹它的壁画（重打过的关不弹）
 }
 function ringCenter() { petslotFrame(); const r = LY.peek('play.ring'); return { x: r.cx, y: r.cy }; } // 能量环的中心（宠物住在环里）；段 5 登记进布局表，量在宠物格里
 const ringR = () => { petslotFrame(); return LY.peek('play.ring').r; };
@@ -2696,21 +2470,6 @@ function drawBossHints() {
       ctx.globalAlpha = 0.5; block(cellX(c), cellY(r), L.cell, 1, 0); ctx.globalAlpha = 1;
     }
     if (a > 0.9) { petFx.bossHit = clock; }
-  }
-}
-// 点宠物头像 / 进化关开局那一句：棋盘下沿一条字（救场、第一次出手都不打字）
-function drawPetCaption() {
-  for (const cp of [petFx.banner, petFx.caption]) {
-    if (!cp || clock < cp.t || clock - cp.t > 2.8 || (wordsOff() && HAS_WORDS.test(cp.text))) continue;
-    const a = Math.min(1, (clock - cp.t) * 5) * Math.min(1, (2.8 - (clock - cp.t)) * 3);
-    ctx.globalAlpha = a;
-    ctx.font = 'bold 15px "PingFang SC", sans-serif';
-    const tw = Math.min(W - 16, ctx.measureText(cp.text).width + 28);
-    const y = cp === petFx.banner ? L.by + 10 : L.by + L.board - 52;
-    ctx.fillStyle = COL.steam; rr((W - tw) / 2, y, tw, 40, 10); ctx.fill();
-    ctx.fillStyle = COL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(cp.text, W / 2, y + 21, W - 36);
-    ctx.globalAlpha = 1;
   }
 }
 // 段 3 规则 4「开局先演」的画面（占位：借平时的爬、留墨、吐泥、头目跳；正式演法、演多久归段 4、6）。晚 0.5 秒开演，让盘面先进场
@@ -2901,16 +2660,8 @@ function juicePK(ev) {
     drainInk.push({ from, to: petPos(n), t: clock + 0.15 + j * 0.12, id: d.id, bomb: d.kind === 'bomb' });
   });
   if (ev.drain && ev.drain.length) timeline.push({ t: clock + 0.65, fn: () => haptic('heavy') }); // 被偷能量 = 被打：第一团墨打到宠物时重重震一下，几团只震一次
-  // 第一次被偷能量：演完喷墨，出一张说明卡（只出一次）
-  if (ev.drain && ev.drain.length && !save.introSeen.steal) timeline.push({ t: clock + 1.2, fn: showStealIntro });
   if (ev.wave) petFx.waveJump = clock + 0.1;
   if (ev.wave) { ev.wave.cells.forEach((k, j) => { monIn[k] = clock + 0.15 + j * 0.09; burst(k, PAL.panelOn, 10, 120, 0.1 + j * 0.04); }); flash = Math.max(flash, 0.2); shake = Math.max(shake, 5); ev.wave.cells.forEach((k, j) => timeline.push({ t: clock + 0.15 + j * 0.09, fn: () => P.sound('plop', 0.5) })); timeline.push({ t: clock + 0.1, fn: () => haptic('medium') }); } // 下一波：一只只落进格子「啪嗒、啪嗒」
-}
-// 手上正拖着块就等一等（0.9.14 debug）：原来卡片照弹，松手那一下块照样放下去；要是正好过关 / 堵死，「出结算页」那一步看到不在关里就不做了，点完「继续」对着一盘不能动的棋
-function showStealIntro() {
-  if (save.introSeen.steal || !g || !g.pets || g.over || mode !== 'play') return;
-  if (drag) { timeline.push({ t: clock + 0.2, fn: showStealIntro }); return; }
-  introKind = 'steal'; mode = 'intro';
 }
 function petRunPos(run) {
   const tt = clock - run.t0;
@@ -3649,7 +3400,6 @@ function frameRescue() {
   else if (mode === 'cut') { CUT.clear(); endCuts(); if (mode === 'cut') mode = 'map'; }
   else if (mode === 'over') mode = 'map';
   else if (mode === 'start') { mode = (startCard && startCard.next) || 'play'; startCard = null; }
-  else if (mode === 'intro') { if (introKind) { save.introSeen[introKind] = true; persist(); } introKind = null; mode = 'play'; }
   else if (mode === 'ad') { const f = ad && ad.done; ad = null; mode = 'play'; if (f) f(); }
   else if (mode === 'camp') mode = 'map';
   else if (mode === 'map' || mode === 'settings') mode = 'home';
@@ -3715,10 +3465,7 @@ function frameBody() {
     { const rp = rushPlayPulse(); if (rp > 0.01) { const gc = rushGlow(); ctx.fillStyle = PAL.a(gc, 0.05 + rp * 0.15); ctx.fillRect(0, 0, W, H); ctx.save(); ctx.strokeStyle = PAL.a(gc, 0.25 * rp); ctx.lineWidth = 16 + rp * 14; ctx.strokeRect(L.bx - 7, L.by - 7, L.board + 14, L.board + 14); ctx.strokeStyle = PAL.a(gc, 0.35 + rp * 0.65); ctx.lineWidth = 5 + rp * 7; ctx.strokeRect(L.bx - 7, L.by - 7, L.board + 14, L.board + 14); ctx.restore(); } }
     if (mode === 'over' || mode === 'start') buttons = buttons.filter((b) => b.id === 'snap' || (mode === 'over' && b.id === 'map')); // 段 5：盖在关里上面的板 / 牌：底下关里的按钮不再点得到（结算时左上角回章页照旧能点）
     if (mode === 'over' || (mode === 'ad' && result)) drawOver();
-    if (mode === 'intro') drawIntro();
     if (mode === 'start') { const rb = rushCardBeat(); ctx.save(); if (rb) ctx.translate(rb.x * 1.4, rb.y * 1.4); drawStartCard(); ctx.restore(); if (rb) { ctx.fillStyle = PAL.a(rushGlow(startCard.i), 0.06 + rb.pulse * 0.1); ctx.fillRect(0, 0, W, H); } }
-    if ((mode === 'play' || mode === 'intro') && g.pets) drawPetCaption();
-    if (g.pets) drawInfo();
     if (mode === 'ad') drawAd();
   }
   if (inShow) { if (mode !== showPrev) showPrev = mode; mode = 'show'; buttons = buttons.filter((b) => b.id === 'snap'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); TEACH.draw(ctx); }
@@ -3771,7 +3518,7 @@ const EDITOR_SCENES = [ // 段 5（细设计附录 A-4）：七页全部能拖�
   { id: 'map', key: 'map', name: '章页（打到一半）', go: () => { CUT.clear(); chapView = null; mode = 'map'; } },
   { id: 'camp', key: 'camp', name: '宠物园', go: () => { CUT.clear(); mode = 'map'; openCamp(); } },
   { id: 'camp', key: 'campBubble', name: '宠物园 + 气泡', go: () => { CUT.clear(); mode = 'map'; openCamp(); gardenSel = save.activePet || save.petOrder[0] || null; bubbleAt = clock - 1; } },
-  { id: 'play', key: 'play', name: '关里（普通关）', go: () => { CUT.clear(); newPetLevel(Math.min(save.petStage, PLV.length - 1), true); CUT.clear(); if (mode === 'intro') mode = 'play'; } },
+  { id: 'play', key: 'play', name: '关里（普通关）', go: () => { CUT.clear(); newPetLevel(Math.min(save.petStage, PLV.length - 1), true); CUT.clear(); skipShow(); if (g) g._mural = null; } },
   { id: 'play', key: 'playRush', name: '关里（冲锋关）', go: () => { CUT.clear(); newPetLevel(6, true); CUT.clear(); mode = 'play'; } },
   { id: 'play', key: 'playBoss', name: '关里（头目关）', go: () => { CUT.clear(); newPetLevel(9, true); CUT.clear(); mode = 'play'; } },
   { id: 'start', key: 'start', name: '进关卡片（第 12 关）', go: () => { CUT.clear(); newPetLevel(11); CUT.clear(); if (startCard) startCard.t = clock - 2; } },
@@ -3792,7 +3539,7 @@ P.exposeForTest('__game', {
   ART, D, PAL, SOUND_OF, bgm: P.bgm, musicFor(i) { startLevelMusic(PLV[i], i, true); }, PG, PLV, EC, newPetLevel, openCamp, get petIdx() { return petIdx; },
   reset() { TEACH.clear(); save = freshSave(); persist(); newPetLevel(0); },
   setSave(o) { Object.assign(save, o); if (!('seenVer' in o)) { if (!save.seen || typeof save.seen !== 'object') save.seen = {}; if (!save.taught || typeof save.taught !== 'object') save.taught = {}; migrateSeen(save); save.seenVer = 1; } persist(); }, // 段 6：测试塞进来的老样子存档（没写 seenVer）由 fixSave 照老记号换算「看过」
-  get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipShow, showClip, TEACH, injectClip(c) { CLIP[c.id] = c; }, get showPrev() { return showPrev; }, skipCuts() { skipShow(); while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
+  get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipShow, showClip, TEACH, tapShow, boardMural, get mural() { return g && g._mural; }, injectClip(c) { CLIP[c.id] = c; }, get showPrev() { return showPrev; }, skipCuts() { skipShow(); if (g && g._mural) { save.seen[g._mural] = (save.seen[g._mural] || 0) + 1; g._mural = null; } while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
   gallery(nm) { CUT.clear(); galleryName = nm; mode = 'gallery'; }, // 段 4：核对用的样张页
   demoFly(key, k, delay) { const at = { x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 }; fly({ icon: key === 'boss' ? 'star' : key === 'ring' ? 'light' : 'mon', kind: 'ink', from: at, to: key, n: 0, t0: clock + (delay || 0) }); }, // 段 4：截图用，摆一个飞到半路的东西
   ringFullDemo(delay) { const pt = g.team[0]; if (!ringSt) ringReset(); timeline.push({ t: clock + (delay || 0), fn: () => ringFull(pt, PG.energyMax(g, pt)) }); }, // 段 4：截图用

@@ -57,22 +57,22 @@ const solid = (t) => t === '#' || t === 'I' || t === 'S' || t === 's' || t === '
 const fxPush = (st, o) => st.fx.push(o);
 const V = {
   'hand.show'(st, k, b) { const h = st.hand || {}; st.hand = { to: b.to || h.to || 'mid', from: b.to || h.to || 'mid', k: 1, press: 0, alpha: b.hide ? 1 - k : Math.max(k, h.alpha || 0), carry: b.hide ? null : h.carry || null }; if (b.hide && k >= 1) st.hand = null; },
-  'hand.press'(st, k) { if (!st.hand) return; st.hand.press = Math.sin(k * Math.PI / 2); if (k >= 1) fxPush(st, { kind: 'ripple', at: st.hand.to, k: 0 }); },
+  'hand.press'(st, k) { if (!st.hand) return; st.hand.press = Math.sin(k * Math.PI / 2); if (k > 0.4 && k < 1) fxPush(st, { kind: 'ripple', at: st.hand.to, k: (k - 0.4) / 0.6 }); },
   'hand.drag'(st, k, b) { const h = st.hand || (st.hand = { to: b.from || 'mid', alpha: 1, press: 1 }); const e = ease(k); h.from = h.to === b.to && h.from ? h.from : h.to; h.to = b.to; h.k = e; h.press = 1; h.alpha = 1; if (b.carry !== undefined) h.carry = b.carry; if (k >= 1) h.from = b.to; },
   'hand.lift'(st, k, b) { if (!st.hand) return; st.hand.press = 1 - k; if (k >= 1) st.hand.carry = null; if (b.hide) { st.hand.alpha = 1 - k; if (k >= 1) st.hand = null; } },
   'hand.tap'(st, k, b) { if (b.to === 'btn') st.btnLit = true; st.hand = { to: b.to, from: b.to, k: 1, alpha: k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 1, press: Math.sin(C01((k - 0.25) / 0.4) * Math.PI), carry: null }; if (k > 0.45 && k < 0.85) fxPush(st, { kind: 'ripple', at: b.to, k: (k - 0.45) / 0.4 }); if (k >= 1) st.hand = null; },
   'piece.pick'(st, k, b) { const p = st.tray[b.i]; if (p) p.lift = k; },
-  'piece.drop'(st, k, b) { const p = st.tray[b.i]; if (!p) return; p.gone = true; p.lift = 0; if (st.hand && st.hand.carry === 'tray' + b.i) st.hand.carry = null; const [r0, c0] = b.who; p.cells.forEach((q) => { const x = cellAt(st, [r0 + q.r, c0 + q.c]); if (x) { x.t = q.t; x.e = p.e; x.claw = p.claw; x.pop = 1 - k; } if (p.claw && k >= 1) [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, c]) => { const y = cellAt(st, [r0 + q.r + a, c0 + q.c + c]); if (y && y.t === 'D') { y.t = '#'; y.e = 1; y.opened = 1; } }); }); },
+  'piece.drop'(st, k, b) { const p = st.tray[b.i]; if (!p) return; p.gone = true; p.lift = 0; if (st.hand && st.hand.carry === 'tray' + b.i) st.hand.carry = null; const [r0, c0] = b.who; p.cells.forEach((q) => { const x = cellAt(st, [r0 + q.r, c0 + q.c]); if (x) { x.t = q.t; x.e = p.e; x.claw = p.claw; x.pop = 1 - k; } if (p.claw && k >= 1) (b.wide ? [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]]).forEach(([a, c]) => { const y = cellAt(st, [r0 + q.r + a, c0 + q.c + c]); if (y && y.t === 'D') { y.t = '#'; y.e = 1; y.opened = 1; } }); }); },
   'piece.back'(st, k, b) { const p = st.tray[b.i]; if (!p) return; p.lift = 1 - k; if (st.hand && st.hand.carry === 'tray' + b.i) st.hand.carry = null; },
   'piece.grow'(st, k, b) { const p = st.tray[b.i]; if (!p) return; let q = p.cells.find((x) => x.r === b.cell[0] && x.c === b.cell[1]); if (!q) { q = { r: b.cell[0], c: b.cell[1], t: 'I' }; p.cells.push(q); } q.t = 'I'; q.s = k; },
-  'piece.bite'(st, k, b) { const p = st.tray[b.i]; if (!p) return; p.big = Math.sin(Math.min(1, k * 1.4) * Math.PI / 2) * (k < 0.85 ? 1 : (1 - k) / 0.15); const q = p.cells[b.cell]; if (q) { q.bite = k; if (k >= 1) { p.cells.splice(b.cell, 1); p.claw = true; } } },
+  'piece.bite'(st, k, b) { const p = st.tray[b.i]; if (!p) return; p.big = Math.sin(Math.min(1, k * 1.4) * Math.PI / 2) * (k < 0.85 ? 1 : (1 - k) / 0.15); const q = p.cells[b.cell]; if (q) { q.bite = k; if (k >= 1) { p.cells.splice(b.cell, 1); p.cells = norm(p.cells); p.claw = true; } } },
   'piece.turn'(st, k, b) { const p = st.tray[b.i]; if (!p) return; p.rot = (b.dir || 1) * k * Math.PI / 2; if (k >= 1) { p.rot = 0; p.cells = norm(p.cells.map((q) => Object.assign({}, q, { r: q.c, c: -q.r }))); } fxPush(st, { kind: 'arc', at: 'tray' + b.i, k }); },
   'piece.flip'(st, k, b) { const p = st.tray[b.i]; if (!p) return; p.flip = 1 - 2 * k; if (k >= 1) { p.flip = 1; p.cells = norm(p.cells.map((q) => Object.assign({}, q, { c: -q.c }))); } },
   'piece.morph'(st, k, b) { const p = st.tray[b.i]; if (!p) return; p.morph = Math.sin(k * Math.PI); if (k >= 0.5 && b.to) { const np = pieceOf(b.to, b.i); p.cells = np.cells; p.dim = false; p.claw = false; } },
   'cell.set'(st, k, b) { (b.cells || [b.who]).forEach((rc) => { const x = cellAt(st, rc); if (x) { x.t = b.t || '#'; if (b.e !== undefined) x.e = b.e; x.pop = 1 - k; x.claw = false; } }); if (b.wave && st.waves > 0) st.waves--; },
   'cell.edge'(st, k, b) { if (k >= 1 && !b.keep) return; (b.cells || [b.who]).filter((rc) => !b.solid || (cellAt(st, rc) && (solid(cellAt(st, rc).t) || cellAt(st, rc).t === 'Z'))).forEach((rc) => fxPush(st, { kind: 'edge', at: rc, a: 0.5 + 0.5 * Math.sin(k * Math.PI * 2 * (b.n || 2)) })); },
   'unit.flash'(st, k, b, ms) { if (k >= 1) return; const on = ms % 120 < 70; (b.cells || []).forEach((rc) => { const x = cellAt(st, rc); if (x) x.lit = on; }); },
-  'unit.clear'(st, k, b, ms) { const from = b.from || b.cells[0]; (b.cells || []).forEach((rc) => { const x = cellAt(st, rc); if (!x) return; const d = Math.max(Math.abs(rc[0] - from[0]), Math.abs(rc[1] - from[1])), a = ms - d * 45; if (isMon(x.t) || x.t === 'X' || x.t === 'x') { if (a > 0 && a < 120) x.jump = Math.sin(a / 120 * Math.PI); return; } if (a >= 0 && a < 260) fxPush(st, { kind: 'break', at: rc, e: x.e, t: x.t, k: a / 260 }); if (a >= 80) { if (solid(x.t)) x.t = '.'; } else if (a >= 0) x.lit = true; }); },
+  'unit.clear'(st, k, b, ms) { const from = b.from || b.cells[0]; (b.cells || []).forEach((rc) => { const x = cellAt(st, rc); if (!x) return; const d = Math.max(Math.abs(rc[0] - from[0]), Math.abs(rc[1] - from[1])), a = ms - d * 45; if (isMon(x.t) || x.t === 'X' || x.t === 'x') { if (a > 0 && a < 120) x.jump = Math.sin(a / 120 * Math.PI); return; } if (a >= 0 && a < 260) fxPush(st, { kind: 'break', at: rc, e: x.e, t: x.t, k: a / 260 }); if (a >= 80) { if (x.t === 'S' && b.oldsilk) x.t = 's'; else if (solid(x.t)) x.t = '.'; } else if (a >= 0) x.lit = true; }); },
   'unit.dull'(st, k, b) { if (b.tray !== undefined) { const p = st.tray[b.tray]; if (p) p.dim = true; return; } if (k >= 1) return; const x = cellAt(st, b.who); if (x) x.lit = Math.floor(k * 6) % 2 === 0; (b.cells || []).forEach((rc) => { const y = cellAt(st, rc); if (y) y.dull = true; }); },
   'mon.shake'(st, k, b) { if (k >= 1) return; const x = cellAt(st, b.who); if (x) x.shake = b.lv || 1; },
   'mon.foot'(st, k, b) { st.feet = st.feet.filter((f) => !(f.from[0] === b.who[0] && f.from[1] === b.who[1])); st.feet.push({ from: b.who, to: b.to, a: k, big: false }); },
@@ -90,7 +90,7 @@ const V = {
   'ring.light'(st, k, b) { if (!st.ring) return; const fk = C01(k / 0.7); if (k < 0.7) fxPush(st, { kind: 'light', from: b.from || 'mid', to: 'ring', k: fk }); if (k >= 0.7) { st.ring.lit = Math.min(st.ring.max, (st.ring.lit0 = st.ring.lit) + (b.n || 1)); st.ring.pop = [st.ring.lit - 1, Math.sin(C01((k - 0.7) / 0.3) * Math.PI)]; if (k >= 1) st.ring.pop = null; } },
   'ring.full'(st, k, b) { if (!st.ring) return; st.ring.lit = st.ring.max; const ms = k * 400; st.ring.flash = ms < 240 ? (ms % 120 < 70 ? 1 : -1) : 0; if (ms >= 200) { st.petFx = k < 1 ? { pose: 'hop', k: (ms - 200) / 200 } : null; st.skill = { kind: b.kind || st.P.kind, n: b.n !== undefined ? b.n : st.P.n, s: C01((ms - 200) / 200), at: 'ring' }; } if (k >= 1) { st.ring.flash = 0; st.ring.lit = b.keep ? st.ring.max : 0; } },
   'ring.merge'(st, k) { if (!st.ring) return; st.ring.merge = k < 1 ? k : 0; if (k >= 0.5 && !st.ring.merged) { st.ring.merged = true; st.ring.max = Math.max(1, st.ring.max - 1); st.ring.lit = Math.min(st.ring.lit, st.ring.max); } },
-  'counter.hit'(st, k, b, ms) { const c = st.counter; if (!c) return; if (ms === 0 || c.lastHit !== b) { c.old = c.n; c.n = b.n !== undefined ? b.n : c.n - (b.d || 1); c.lastHit = b; } c.since = ms / 1000; },
+  'counter.hit'(st, k, b, ms) { const c = st.counter; if (!c) return; if (ms === 0 || c.lastHit !== b) { c.old = c.n; c.n = b.n !== undefined ? b.n : c.n - (b.d || 1); c.lastHit = b; if (b.burn) { const bi = idx(st, b.burn); if (st.flames[bi] > 0) st.flames[bi]--; } } c.since = ms / 1000; },
   'slot.bite'(st, k, b) { if (b.who === 'btn') { if (st.dotB !== b) { st.btnDots = (st.btnDots === undefined ? 3 : st.btnDots) - 1; st.dotB = b; } return; } if (!st.slots) return; const i = b.i !== undefined ? b.i : st.slots.reduce((a, v, j) => (v > 0 ? j : a), -1); if (i < 0) return; if (!st.biting || st.biting.b !== b) { st.slots[i] = Math.max(0, st.slots[i] - (b.d || 1)); st.biting = { b, i }; } fxPush(st, { kind: 'bite', i, k }); },
   'slot.fly'(st, k, b) { if (!st.slots) return; const lit = st.slots.map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0); lit.forEach((i, j) => { const kk = C01((k * (lit.length + 1) - j) / 1.5); if (kk > 0 && kk < 1) fxPush(st, { kind: 'dan', from: 'slot' + i, to: 'bag', k: kk }); }); if (k >= 1) { st.bag += lit.length; st.slots = st.slots.map(() => 0); st.slotsDone = true; } },
   'skill.pop'(st, k, b) { st.skill = { kind: b.kind || st.P.kind, n: b.n !== undefined ? b.n : st.P.n, s: k, at: b.who || 'ring' }; },
@@ -114,10 +114,10 @@ function moveBoss(st, from, to) { const kind = cellAt(st, from) && cellAt(st, fr
 function useSkill(st, k, b, ms) {
   const kind = b.kind || st.P.kind, n = b.n !== undefined ? b.n : st.P.n;
   if (st.skill && k > 0) st.skill.s = 1 - C01(k * 3);
-  if (k >= 1 && st.skill) st.skill = null;
+  if (k >= 1 && st.skill) { if (b.keep) st.skill.s = 1; else st.skill = null; }
   if (st.hand && st.hand.carry === 'skill' && k > 0.2) st.hand.carry = null;
   if (kind === 'peck' || kind === 'crumb') {
-    const tg = pickPeck(st, b.who, n, b.dir);
+    const tg = kind === 'crumb' ? [] : pickPeck(st, b.who, n, b.dir);
     tg.forEach((rc, j) => { const x = cellAt(st, rc); if (!x) return; const a = ms - j * 100; if (a >= 0 && a < 260) fxPush(st, { kind: x.t === 'Z' ? 'crack' : 'break', at: rc, e: x.e, t: x.t, k: a / 260 }); if (a >= 100) { if (x.t === 'Z') { x.t = '#'; x.e = 0; x.opened = 1; } else if (x.t !== '.') x.t = '.'; } });
     if (kind === 'crumb' && k >= 1) { const x = cellAt(st, b.who); if (x) { x.t = '#'; x.e = 1; } }
   } else if (kind === 'fire') {
@@ -127,12 +127,13 @@ function useSkill(st, k, b, ms) {
   } else if (kind === 'gnaw') {
     V['piece.bite'](st, k, b);
   } else if (kind === 'silk' || kind === 'oldsilk') {
-    const tg = b.cells || []; tg.forEach((rc, j) => { const x = cellAt(st, rc); if (!x) return; if (ms >= j * 140) { x.t = kind === 'oldsilk' ? 's' : 'S'; x.e = 2; x.pop = 1 - C01((ms - j * 140) / 140); } });
+    const tg = silkCells(b, n); tg.forEach((rc, j) => { const x = cellAt(st, rc); if (!x) return; if (ms >= j * 140) { x.t = kind === 'oldsilk' ? 's' : 'S'; x.e = 2; x.pop = 1 - C01((ms - j * 140) / 140); } });
   } else if (kind === 'turn') { V['piece.turn'](st, k, b); }
   else if (kind === 'flip') { V['piece.flip'](st, k, b); }
   else if (kind === 'morph') { V['piece.morph'](st, k, b); }
   else if (kind === 'tie') { st.ties[idx(st, b.who)] = { n: b.n || 3, k }; }
 }
+function silkCells(b, n) { if (b.cells) return b.cells; if (!b.run) return []; const o = []; for (let j = 0; j < (b.run.n !== undefined ? b.run.n : n); j++) o.push([b.run.who[0], b.run.who[1] + j]); return o; }
 function pickPeck(st, at, n, dir) {
   const out = [at]; if (n <= 1) return out;
   if (dir === 'v' || dir === 'h') { for (let d = 1; out.length < n && d < 9; d++) for (const s of [1, -1]) { const rc = dir === 'v' ? [at[0] + s * d, at[1]] : [at[0], at[1] + s * d]; const x = cellAt(st, rc); if (x && out.length < n && (solid(x.t) || x.t === 'Z')) out.push(rc); } return out; }
@@ -147,6 +148,7 @@ function stateAt(R, t, side, stop) {
   for (const b of clip.beats) {
     if (b.at > t || b === stop) break;
     if (b.side !== undefined && side !== undefined && b.side !== side) continue;
+    if (b.min !== undefined && !(st.P.n >= b.min)) continue;
     let tt = t;
     if (rs !== null && b.at < p0) { if (b.at >= rs) continue; tt = Math.min(t, rs); }
     const dur = b.dur !== undefined ? b.dur : DUR[b.do] || 0, ms = tt - b.at, k = dur ? C01(ms / dur) : 1;
@@ -211,7 +213,7 @@ function drawStage(ctx, st, F, alpha) {
     rec('cell', px, py, c, c, { t: x.t });
   });
   // 托盘
-  st.tray.forEach((p, i) => { if (!p || p.gone || (p.lift >= 1 && st.hand && st.hand.carry === 'tray' + i)) return; const pp = pos(G, st, 'tray' + i), s = c * (0.62 + 0.38 * (p.lift || 0)) * (1 + (p.big || 0) * 0.3); drawPieceAt(ctx, p, pp.x, pp.y - (p.lift || 0) * c * 0.4, s); rec('tray', pp.x - c, pp.y - c / 2, c * 2, c, { i, n: p.cells.length }); });
+  st.tray.forEach((p, i) => { if (!p || p.gone || (p.lift >= 1 && st.hand && st.hand.carry === 'tray' + i)) return; const pp = pos(G, st, 'tray' + i), ph = Math.max(1, ...p.cells.map((q) => q.r + 1)), pw = Math.max(1, ...p.cells.map((q) => q.c + 1)), s0 = Math.min(0.62, 1.05 / ph, (G.bw / Math.max(3, st.tray.length) / c - 0.2) / pw), s = c * (s0 + (1 - s0) * (p.lift || 0)) * (1 + (p.big || 0) * 0.3); drawPieceAt(ctx, p, pp.x, pp.y - (p.lift || 0) * c * 0.4, s); rec('tray', pp.x - c, pp.y - c / 2, c * 2, c, { i, n: p.cells.length }); });
   // 顶栏：计数器 / 丹槽 / 几拨 / 倒计时条 / 按钮
   if (st.counter) { const cp = pos(G, st, 'counter'), h = c * 0.86, x0 = cp.x - h * 0.55, y0 = cp.y - h / 2, key = st.counter.key; D.counter.drawAt(ctx, x0, y0, h, (c2, x, y, sz) => (key === 'block' ? D.tile(ctx, 'b0', x - sz * 0.34, y - sz * 0.34, sz * 0.68, '', true) : ART.drawMon(ctx, key === 'boss' ? (st.P.boss === 'mud' ? 'boss_mud' : 'boss_spit') : 'ink', x, y + sz * 0.05, sz * 0.36)), st.counter.n, st.counter.old, st.counter.since); rec('counter', x0, y0, h * 2.25, h, { n: st.counter.n }); }
   if (st.slots) st.slots.forEach((v, i) => { const sp = pos(G, st, 'slot' + i), rr = c * 0.3; ctx.fillStyle = PAL.pit; ctx.beginPath(); ctx.arc(sp.x, sp.y, rr + 2, 0, Math.PI * 2); ctx.fill(); if (v > 0) { ctx.fillStyle = PAL.TONES.jin.lit; ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.arc(sp.x, sp.y, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (v / 3)); ctx.closePath(); ctx.fill(); ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(sp.x - rr * 0.3, sp.y - rr * 0.3, rr * 0.2, 0, Math.PI * 2); ctx.fill(); } rec('slot', sp.x - rr, sp.y - rr, rr * 2, rr * 2, { v }); });
@@ -316,7 +318,7 @@ function vignette(ctx, st, p, x, y, s) {
 }
 // ---------- 对外 ----------
 function prep(clip, params) {
-  const P = paramsOf(params), base = sub(clip, P);
+  const P = paramsOf(Object.assign({}, clip.params || {}, params || {})), base = sub(clip, P);
   const R = { clip: base, P: { base: P }, sides: null };
   if (clip.sides) { R.sides = [sub(clip, sideParams(P, 0)), sub(clip, sideParams(P, 1))]; R.P[0] = sideParams(P, 0); R.P[1] = sideParams(P, 1); }
   [R.clip].concat(R.sides || []).forEach((c) => { c.beats = (c.beats || []).slice().sort((a, b) => a.at - b.at); });
@@ -373,6 +375,7 @@ function lint(clips, rules) {
       if (c.group === 'mural' || (c.group === 'skill')) { if (!c.panes || c.panes.length !== 3) bad('壁画要正好 3 格'); }
       if (c.sides && (c.panes)) bad('演示板不分格');
       (c.beats || []).forEach((b, i) => { if (VOCAB.indexOf(b.do) < 0) bad('第 ' + i + ' 拍的动作不在词表里：' + b.do); if (b.at < 0 || b.at > c.len) bad('第 ' + i + ' 拍超出总长'); });
+      if (c.panes) (c.beats || []).forEach((b, i) => { const pi = paneOf(c, b.at), end = c.panes[pi][1], d = b.dur !== undefined ? b.dur : b.do === 'unit.clear' ? clearLen(b) : DUR[b.do] || 0; if (b.at + d > end + 1) bad('第 ' + i + ' 拍（' + b.do + '）演到下一格去了'); });
       if (c.panes) c.panes.forEach((p, i) => { if (p[1] > c.len || p[0] >= p[1] || (i && p[0] < c.panes[i - 1][1] - 0.5)) bad('第 ' + i + ' 格的起止不对'); });
       truth(c, bad);
     });
@@ -389,12 +392,13 @@ function truth(c, bad) {
       samples.forEach((side) => { const clip = R.sides ? R.sides[side] : R.clip;
         clip.beats.forEach((b, i) => {
           if (b.side !== undefined && side !== undefined && b.side !== side) return;
+          if (b.min !== undefined && !(R.P[side === undefined ? 'base' : side].n >= b.min)) return;
           const st = stateAt(R, b.at, side, b), at = (rc) => cellAt(st, rc), kind = b.kind || st.P.kind;
           const W = (m) => bad('第 ' + i + ' 拍（' + b.do + (pet ? '，' + pet + ' ' + lv + ' 级' : '') + (side !== undefined ? '，' + (side ? '右' : '左') : '') + '）' + m);
           if (b.do === 'skill.use') {
             if (kind === 'peck' && b.who && !(at(b.who) && (solid(at(b.who).t) || at(b.who).t === 'Z'))) W('羽毛的目标不是方块、墨块、金属');
             if (kind === 'fire') [b.who].concat(b.also || []).forEach((rc) => { const x = at(rc); if (!x || !(isMon(x.t) || x.t === 'X')) W('火没落在墨怪、头目身上'); });
-            if (kind === 'silk' || kind === 'oldsilk') { const cs = b.cells || []; if (cs.some((rc) => !at(rc) || at(rc).t !== '.')) W('丝落在不是空格的地方'); if (cs.some((rc) => rc[0] !== cs[0][0])) W('丝补的格不在同一排'); }
+            if (kind === 'silk' || kind === 'oldsilk') { const cs = silkCells(b, st.P.n); if (cs.some((rc) => !at(rc) || at(rc).t !== '.')) W('丝落在不是空格的地方'); if (cs.some((rc) => rc[0] !== cs[0][0])) W('丝补的格不在同一排'); }
             if (kind === 'gnaw') { const p = st.tray[b.i]; if (!p || p.gone) W('爪子没夹手上的块'); else if (p.cells.length < 2) W('爪子夹了只剩 1 格的块'); else if (!connected(p.cells.filter((_, j) => j !== b.cell))) W('夹完那块断成两截'); }
             if ((kind === 'turn' || kind === 'flip' || kind === 'morph') && !(st.tray[b.i] && !st.tray[b.i].gone)) W('水珠没碰手上的块');
           }
@@ -408,6 +412,7 @@ function truth(c, bad) {
     }
   });
 }
+function clearLen(b) { const f = b.from || (b.cells && b.cells[0]) || [0, 0]; return 45 * Math.max(0, ...(b.cells || []).map((rc) => Math.max(Math.abs(rc[0] - f[0]), Math.abs(rc[1] - f[1])))) + 260; }
 function connected(cells) { if (!cells.length) return false; const key = (q) => q.r + ',' + q.c, set = new Set(cells.map(key)), seen = new Set([key(cells[0])]), st = [cells[0]]; while (st.length) { const q = st.pop(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const k2 = (q.r + a) + ',' + (q.c + b); if (set.has(k2) && !seen.has(k2)) { seen.add(k2); st.push({ r: q.r + a, c: q.c + b }); } }); } return seen.size === cells.length; }
 // 一段报错时换上的「一格空板」
 const EMPTY = { id: '_empty', group: 'mural', len: 600, panes: [[0, 200], [200, 400], [400, 600]], stage: { cols: 5, rows: 2 }, beats: [] };

@@ -23,7 +23,8 @@ ok(g1.handColor.every((c) => c < 0 || PAL.fromOld(c) <= 4), '手上几块的颜�
 const m = PG.bestMove(g1, 1); const ev = m && g1.place(m.i, m.r, m.c);
 ok(!!ev, '能接着打（再放一块）');
 // 关卡表指纹（main.js 的 TABLE_SIG）和 0.9.25 一样：接着打的存盘不会因为换色作废
-const sig = (plv) => { const str = JSON.stringify(plv); let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16); };
+const sig = (plv) => { const str = JSON.stringify(plv, (k, v) => (k === 'intro' ? undefined : v)); // 段 6：intro 只管弹哪块壁画，不算进指纹（和 main.js 的 TABLE_SIG 一样）
+  let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16); };
 let oldPLV = null;
 try { const root = path.join(__dirname, '..'); const a = execFileSync('git', ['show', 'bd60f2e:js/chapter1.js'], { cwd: root }).toString(), b = execFileSync('git', ['show', 'bd60f2e:js/chapter2.js'], { cwd: root }).toString(); const ld = (src) => { const mod = { exports: {} }; new Function('module', 'exports', 'require', src)(mod, mod.exports, require); return mod.exports; }; oldPLV = ld(a).concat(ld(b)); } catch (e) { oldPLV = null; }
 ok(oldPLV ? sig(oldPLV) === sig(PLV) : true, '关卡表指纹和 0.9.25 一样' + (oldPLV ? '' : '（没有 git，跳过）'));

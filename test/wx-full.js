@@ -32,7 +32,7 @@ RUNS.forEach((R, n) => {
       same = key === last ? same + 1 : 0; last = key;
       if (same > 300) { stuckAt = key; break; }
       if (mode === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); continue; }
-      if (mode === 'intro') { run(10); const b = btn('introOk'); if (b) { seen.intro.add(G.petIdx + 1); tap(b); } continue; }
+      if (mode === 'show') { run(10); const b = btn('introOk') || btn('showTap'); if (b) { const a = G.TEACH.active; if (a && /^M/.test(a.id)) seen.intro.add(G.petIdx + 1); tap(b); } continue; } // 段 6：说明壁画走闸门（第一次锁着，演完等点）
       if (mode === 'start') {
         run(10);
         const picks = G.buttons().filter((b) => b.id.startsWith('cardPet_'));
@@ -94,13 +94,14 @@ RUNS.forEach((R, n) => {
   // 全部打完以后：地图、宠物园、主菜单都还点得动
   if (G.save.petStage >= N && !thrown) {
     for (let k = 0; k < 40 && G.mode !== 'camp'; k++) { if (G.mode === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); } else if (G.mode === 'over') { run(80); const b = btn('tocamp'); if (b) tap(b); } run(10); }
+    for (let k = 0; k < 40 && G.lvScene; k++) run(10); // 升级小场面演完再点（演的时候别的点了没反应）
     const a = G.mode === 'camp'; if (a) tap(btn('campPlay')); run(10);
     // 0.9.21 起「选哪关玩哪关」（Cc 11-27）：全部打完以后，章页按钮是「再玩」选中的那一关，点了就进关。进去再退回地图、回主菜单
     const b = G.mode === 'map' && !!btn('cell19'); if (b) { tap(btn('cell19')); run(40); } // 段 5：点第 20 格，飞成关牌（下面点 ▶ 进关）
-    const inLv = G.mode === 'start' || G.mode === 'play' || G.mode === 'intro';
+    const inLv = G.mode === 'start' || G.mode === 'play' || G.mode === 'show';
     for (let k = 0; k < 10 && G.mode !== 'map'; k++) { if (G.mode === 'start') { const sg = btn('startGo'); if (sg) tap(sg); } else if (btn('map')) tap(btn('map')); else if (btn('tomap')) tap(btn('tomap')); run(10); }
     const c = G.mode === 'map'; if (btn('home')) tap(btn('home')); run(10);
-    ok(a && b && inLv && c && G.mode === 'home' && !!btn('homePlay') && !E.errs().length, tag + '：全部打完以后，宠物园 → 地图 →「再玩」进得去关 → 退回地图 → 主菜单都点得动，不出错');
+    ok(a && b && inLv && c && G.mode === 'home' && !!btn('homePlay') && !E.errs().length, tag + '：全部打完以后，宠物园 → 地图 →「再玩」进得去关 → 退回地图 → 主菜单都点得动，不出错' + (a && b && inLv && c && G.mode === 'home' ? '' : '（' + [a, b, inLv, c, G.mode, E.errs().slice(0, 1).join()].join(' / ') + '）'));
   }
 });
 console.log(`\n${pass} 项通过，${fail} 项没过`);

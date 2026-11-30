@@ -34,7 +34,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8')
   const keep = G.save.petStage === 7 && G.save.dan === 13 && G.save.petOrder.join() === 'tongque,huli' && G.save.pets.tongque.lv === 3 && G.save.gardenTaught === true;
   G.openCamp(); run(30); const noGuide = !G.guide;
   // 打到一半的那一盘
-  G.newPetLevel(7); run(5); for (let n = 0; n < 20 && G.mode !== 'play'; n++) { if (G.mode === 'start') tap(btn('startGo')); else if (G.mode === 'intro') tap(btn('introOk')); else G.skipCuts(); run(3); }
+  G.newPetLevel(7); run(5); for (let n = 0; n < 40 && (G.mode !== 'play' || G.mural || (G.g._dragAt && G.clock < G.g._dragAt)); n++) { if (G.mode === 'start') tap(btn('startGo')); else if (G.mode === 'show') G.skipShow(); else if (G.mural) G.skipCuts(); else if (G.mode !== 'play') G.skipCuts(); run(10); } // 段 6：壁画、开局先演演完才能动手
   for (let k = 0; k < 2; k++) playStep(E, 1); const moves = G.g.moves; tap(btn('map')); run(10);
   const store = Object.assign({}, E.store); E.restore();
   const E2 = boot({ seed: 73, store }), G2 = E2.G; E2.run(20); E2.tap(E2.btn('homePlay')); E2.run(10);
@@ -63,7 +63,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8')
   for (let s = 0; s < 4000 && G.save.petStage < 3; s++) {
     const m = G.mode;
     if (m === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); run(2); continue; }
-    if (m === 'intro') { run(10); const b = btn('introOk'); if (b) tap(b); continue; }
+    if (m === 'show') { run(10); const b = btn('introOk') || btn('showTap'); if (b) tap(b); continue; } // 段 6：演示走闸门（第一次锁着，演完等点）
     if (m === 'start') { run(40); const b = btn('startGo'); if (b) tap(b); continue; }
     if (m === 'over') { run(80); const b = G.result && G.result.won ? btn('tocamp') : btn('again'); if (b) tap(b); continue; }
     if (m === 'camp') { const gd = G.guide; if (btn('guideOk')) tap(btn('guideOk')); else if (gd && gd.step === 'pet' && btn('gpet_' + gd.who)) tap(btn('gpet_' + gd.who)); else if (gd && gd.step === 'up' && btn('feedG')) tap(btn('feedG')); else tap(btn('campPlay')); run(10); continue; }

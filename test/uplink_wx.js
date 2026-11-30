@@ -29,7 +29,7 @@ function playTo(E, UP, n) {
     if (s % 40 === 0) { E.advance(2500); UP._tick(); }
     const m = G.mode;
     if (m === 'cut') { E.touch('down', 195, 420); run(2); E.touch('up', 195, 420); run(2); continue; }
-    if (m === 'intro') { run(10); const b = btn('introOk'); if (b) tap(b); continue; }
+    if (m === 'show') { run(10); const b = btn('introOk') || btn('showTap'); if (b) tap(b); continue; } // 段 6：演示走闸门（第一次锁着，演完等点）
     if (m === 'start') { run(10); const b = btn('startGo'); if (b) tap(b); continue; }
     if (m === 'over') { run(80); const b = G.result && G.result.won ? btn('tocamp') : btn('again'); if (b) tap(b); continue; }
     if (m === 'camp') { tap(btn('campPlay')); continue; }
@@ -119,7 +119,7 @@ for (const [name, o] of [['W2 上传的接口一调就抛错', { bad: true }], [
   for (let s = 0; s < 3000 && G.save.petStage < 1; s++) {
     const m = G.mode;
     if (m === 'cut') { E.touch('down', 195, 420); run(2); E.touch('up', 195, 420); run(2); continue; }
-    if (m === 'intro' || m === 'start') { run(10); const b = btn(m === 'intro' ? 'introOk' : 'startGo'); if (b) tap(b); continue; }
+    if (m === 'show' || m === 'start') { run(10); const b = m === 'show' ? btn('introOk') || btn('showTap') : btn('startGo'); if (b) tap(b); continue; }
     if (m === 'over') { run(80); const b = G.result && G.result.won ? btn('tocamp') : btn('again'); if (b) tap(b); continue; }
     if (m === 'camp') { tap(btn('campPlay')); continue; }
     if (m === 'map') { const b = (btn('play') || btn('cell' + Math.min(G.save.petStage, G.PLV.length - 1))); if (b) tap(b); continue; } // 段 5：章页的大按钮拿掉了，点正在打的那一格

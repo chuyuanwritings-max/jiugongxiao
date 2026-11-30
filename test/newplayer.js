@@ -30,21 +30,22 @@ const ok = (c, m) => { if (c) { pass++; console.log('✓ ' + m); } else { fail++
     await page.mouse.up();
   };
 
-  const log = [], tries = {}, seen = { tut: null, intro: [], skillUsed: 0, gnaw: 0, fed: 0, start: 0 };
+  const log = [], tries = {}, seen = { tut: null, intro: [], skillUsed: 0, gnaw: 0, fed: 0, start: 0, shows: [], switchTaps: [] };
   let last = '', same = 0, steps = 0, stalled = null;
   const t0 = Date.now();
   while (steps++ < 6000) {
     const s = await page.evaluate(() => {
       const G = window.__game, g = G.g;
       return { mode: G.mode, stage: G.save.petStage, idx: G.petIdx, over: g && g.over, won: g && g.won, moves: g && g.moves,
-        btns: G.buttons().map((b) => b.id), tut: g && g.moves === 0 && G.petIdx === 0 && !G.save.petTutDone ? G.tutorialTarget() : null };
+        btns: G.buttons().map((b) => b.id), tch: G.mode === 'start' && G.save.switchTeach ? G.save.switchTeach : null, tut: g && g.moves === 0 && G.petIdx === 0 && !G.save.petTutDone ? G.tutorialTarget() : null };
     });
     if (s.stage >= TARGET) break;
     const key = s.mode + '|' + s.idx + '|' + s.moves + '|' + s.btns.join(',');
     same = key === last ? same + 1 : 0; last = key;
     if (same >= 40) { stalled = s; await shot('NP_卡住_' + s.mode + '_第' + (s.idx + 1) + '关'); break; }
     if (s.mode === 'cut') { await clickAt(195, 420); await page.waitForTimeout(120); continue; }
-    if (s.mode === 'intro') { if (!seen.intro.includes(s.idx)) seen.intro.push(s.idx); await page.waitForTimeout(150); if (!(await clickBtn('introOk'))) await clickAt(195, 600); await page.waitForTimeout(150); continue; }
+    if (s.mode === 'show') { same = 0; const a = await page.evaluate(() => { const t = window.__game.TEACH.active; return t && t.id; }); if (a && /^M/.test(a) && !seen.intro.includes(s.idx)) seen.intro.push(s.idx); if (a) seen.shows.push(a); const b = s.btns.find((x) => x === 'introOk' || x === 'guideOk' || x === 'showTap'); if (b) await clickBtn(b); else await page.waitForTimeout(400); await page.waitForTimeout(150); continue; } // 段 6：每一段演示都等到 ▶ 才点（第一次锁着，最长 6 秒）
+    if (s.mode === 'start' && s.tch) { const id = s.tch.step ? s.tch.from : s.tch.id; if (s.btns.includes('cardPet_' + id)) { seen.switchTaps.push(id); await clickBtn('cardPet_' + id); } await page.waitForTimeout(300); continue; } // 段 6：换宠物的手指指哪只就点哪只（新来的 → 原来那只）
     if (s.mode === 'start') { seen.start++; await page.waitForTimeout(200); if (!(await clickBtn('startGo'))) await clickAt(195, 600); await page.waitForTimeout(150); continue; }
     if (s.mode === 'home') { await clickBtn('homePlay'); await page.waitForTimeout(200); continue; }
     if (s.mode === 'map') { await clickBtn(await page.evaluate(() => 'cell' + Math.min(window.__game.save.petStage, window.__game.PLV.length - 1))); await page.waitForTimeout(700); continue; } // 段 5：点正在打的那一格（飞成关牌）
@@ -58,7 +59,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('✓ ' + m); } else { fail++
     }
     if (s.mode === 'over') {
       await page.waitForTimeout(400);
-      if (s.won) { if (!(await clickBtn('tocamp'))) await clickBtn('map'); }
+      if (s.won) { for (let w = 0; w < 20 && !(await page.evaluate(() => window.__game.buttons().some((b) => b.id === 'tocamp'))); w++) await page.waitForTimeout(200); if (!(await clickBtn('tocamp'))) await clickBtn('map'); } // 等「回宠物园」出来再点（结算之后才放出场、教换宠物）
       else { tries[s.idx] = (tries[s.idx] || 1) + 1; if (!(await clickBtn('lend'))) await clickBtn('again'); }
       await page.waitForTimeout(300); continue;
     }
@@ -95,6 +96,8 @@ const ok = (c, m) => { if (c) { pass++; console.log('✓ ' + m); } else { fail++
   ok(fin.stage >= TARGET, '新玩家只点真按钮，打到第 ' + fin.stage + ' 关（目标 ' + TARGET + '），用了 ' + min + ' 分钟测试时间');
   ok(seen.skillUsed > 0, '一路上真拖了 ' + seen.skillUsed + ' 次技能块');
   ok(seen.fed > 0, '在营地真点「升级」喂了 ' + seen.fed + ' 次丹；最后宠物：' + Object.entries(fin.pets).map(([k, v]) => k + ' ' + v.lv + ' 级').join('、'));
+  const hasE = await page.evaluate(() => !!window.__game.REELS.byId('E'));
+  ok(!hasE || (seen.shows.includes('E') && seen.switchTaps.length >= 2), 'T662 一路上每段演示都等到 ▶ 才点（出场 E、技能壁画、说明壁画共 ' + new Set(seen.shows).size + ' 种：' + [...new Set(seen.shows)].join('、') + '）；换宠物两下都点到（' + seen.switchTaps.join(' → ') + '）');
   ok(fin.log >= TARGET, '试玩记录记了 ' + fin.log + ' 局');
   console.log('  每关打了几次（没写的是一次过）：' + JSON.stringify(tries) + '；见过说明卡的关：' + seen.intro.map((i) => i + 1).join(','));
   ok(errors.length === 0, '没有报错' + (errors.length ? '：' + errors.slice(0, 3).join(' | ') : ''));

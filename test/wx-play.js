@@ -28,7 +28,7 @@ try {
     same = key === last ? same + 1 : 0; last = key;
     if (same > 400) { stuckAt = key; break; }
     if (mode === 'cut') { touch('down', 195, 420); run(2); continue; }
-    if (mode === 'intro') { run(10); const b = btn('introOk'); if (b) tap(b); continue; }
+    if (mode === 'show') { run(10); const b = btn('introOk') || btn('showTap'); if (b) tap(b); continue; } // 段 6：演示走闸门（第一次锁着，演完等点）
     if (mode === 'start') { run(10); const b = btn('startGo'); if (b) tap(b); continue; }
     if (mode === 'home') { const b = btn('homePlay'); if (b) tap(b); continue; }
     if (mode === 'map') { const b = (btn('play') || btn('cell' + Math.min(G.save.petStage, G.PLV.length - 1))); if (b) tap(b); continue; } // 段 5：点正在打的那一格

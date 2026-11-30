@@ -26,7 +26,7 @@ module.exports = [
     waves: [[E, E, E, '.....m...', E, E, E, E, '..m......']],
   },
   { // 5 难：不教新的。过关后一尾狐来
-    goal: { monster: 7 }, d: 0.12, dSeg: [0.08, 0.12, 0.3], crawl: 3, hard: 1, colors: [0, 3, 2], par: 36, gift: 'huli',
+    goal: { monster: 7 }, d: 0.12, dSeg: [0.08, 0.12, 0.3], crawl: 3, hard: 1, colors: [0, 3, 2], par: 36, gift: 'huli', intro: 'slots',
     board: [E, '#m##.###.', E, '...m.....', E, '.###.#m##', E, E, E],
     waves: [[E, '......m..', E, E, '.m.......', E, E, '.....m...', E], [E, E, '..m......', E, E, E, E, E, E]],
   },

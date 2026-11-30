@@ -20,9 +20,10 @@ function enter(E, i, helpLv, helpId) {
   for (let n = 0; n < 40 && G.mode !== 'play'; n++) {
     if (G.mode === 'cut') { touch('down', 100, 300); run(2); touch('up', 100, 300); }
     else if (G.mode === 'start') { run(10); tap(btn('startGo')); }
-    else if (G.mode === 'intro') { run(10); tap(btn('introOk')); }
+    else if (G.mode === 'show') G.skipShow(); // 段 6：说明壁画（演给你看的都走闸门），老测试直接跳到演完
     run(3);
   }
+  if (G.mural) G.skipCuts(); // 段 6：盘面进场以后才弹的壁画也先当看过
   run(40);
   return G.g;
 }
@@ -288,7 +289,7 @@ section('手选宠物', () => {
   // 段 3（R-057）不点名：原来的点名关第 11 关现在也能换，出战的是自己选的
   G.newPetLevel(10); run(20);
   ok(G.mode === 'start' && G.buttons().some((b) => b.id === 'cardPet_baozhu') && G.g.team[0].id === 'tongque', '不点名（段 3）：第 11 关卡片上能换，出战的是自己选的小铜雀');
-  tap(btn('startGo')); run(20); if (G.mode === 'intro') tap(btn('introOk'));
+  tap(btn('startGo')); run(20); if (G.mode === 'show' || G.mural) G.skipCuts();
   ok(G.save.activePet === 'tongque', '点名只管这一关：平时带的还是铜雀');
   // 只有 1 只宠物
   const E1 = boot({ seed: 43, store: { luoshu_save_v1: OLD({ petStage: 3, pets: { tongque: { lv: 1, exp: 1 } }, petOrder: ['tongque'] }) } });
@@ -308,7 +309,7 @@ section('开局发牌', () => {
 section('关卡表自检', () => {
   // 关卡表写错一个字就是一关卡死：目标比盘上的东西多 = 永远过不了；说明卡的名字没有 = 那张卡每帧出错、「继续」出不来
   const PG = require(path.join(ROOT, 'js/petgame.js')), PLV = require(path.join(ROOT, 'js/petlevels.js'));
-  const src = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8'), intro = src.slice(src.indexOf('const INTRO = {'), src.indexOf('// 关卡卡片：第几关'));
+  const src = fs.readFileSync(path.join(ROOT, 'js/main.js'), 'utf8'), intro = src.slice(src.indexOf('const INTRO_MURAL = {'), src.indexOf('const OLD_INTRO')), CLIPS = require(path.join(ROOT, 'js/reels.js')); // 段 6：说明卡换成说明壁画（关卡表的 intro 对到壁画编号，壁画要在分镜表里）
   const bad = [], cnt = (rows, set) => rows.join('').split('').filter((ch) => set.includes(ch)).length;
   PLV.forEach((st, i) => {
     // 墨怪的字照 petgame.js 的 MON_CHAR（N = 0.9.20 第二章的粘墨怪；原来没数它，第 14、15、17、19 关被错报「怪不够」）
@@ -317,12 +318,12 @@ section('关卡表自检', () => {
     if (st.goal.rock > rocks) bad.push((i + 1) + ' 关要碎 ' + st.goal.rock + ' 块铁石，只有 ' + rocks);
     if (st.goal.boss && cnt(st.board, 'K') !== 4) bad.push((i + 1) + ' 关头目不是 2×2');
     if (st.goal.box && !cnt(st.board, 'M')) bad.push((i + 1) + ' 关没有机关匣');
-    if (st.intro && !new RegExp('\\b' + st.intro + ': \\{').test(intro)) bad.push((i + 1) + ' 关的说明卡 ' + st.intro + ' 没有');
+    { const m = st.intro && intro.match(new RegExp('\\b' + st.intro + ": '(M\\d+)'")); if (st.intro && !(m && CLIPS.byId(m[1]))) bad.push((i + 1) + ' 关的说明壁画 ' + st.intro + ' 没有'); }
     for (const k of ['only', 'gift', 'best']) if (st[k] && !PG.PETS[st[k]]) bad.push((i + 1) + ' 关 ' + k + ' 不认识 ' + st[k]);
     if (all.some((w) => w.length !== 9 || w.some((r) => r.length !== 9))) bad.push((i + 1) + ' 关盘面不是 9×9');
     if ((st.goal.rock || st.goal.acts) && i === 0) bad.push('第 1 关没有宠物，却要宠物才过得了');
   });
-  ok(PLV.length === 20 && !bad.length, '20 关关卡表：目标都够得着、说明卡都有、点名的宠物都认得' + (bad.length ? '——' + bad.join('；') : ''));
+  ok(PLV.length === 20 && !bad.length, '20 关关卡表：目标都够得着、说明壁画都有、点名的宠物都认得' + (bad.length ? '——' + bad.join('；') : ''));
 });
 
 // ---------- 三类：微信专有 ----------
@@ -362,7 +363,7 @@ section('按钮不出屏、不叠在一起', () => {
     E.tap(E.btn('startGo')); run(30); scan('关里', [['snap', 'petSlot'], ['map', 'goal_monster']]);
     G.g.over = true; G.g.reason = 'stuck'; G.endGame(); run(80); scan('输了', [['again', 'revive'], ['again', 'tomap'], ['revive', 'tomap'], ['overCopyLog', 'tomap'], ['overCopyLog', 'revive'], ['snap', 'overCopyLog']]);
     // 「请 X 来帮忙」只在你手里有更对口的宠物时出：段 3 起第 12 关是土堆关（小穿山甲对口），带着铜雀连输两次 → 请小穿山甲
-    G.newPetLevel(11); run(20); E.tap(E.btn('startGo')); run(20); if (G.mode === 'intro') E.tap(E.btn('introOk')); G.g.over = true; G.g.reason = 'stuck'; G.endGame(); run(80); scan('连输两次', [['again', 'lend'], ['lend', 'tomap'], ['overCopyLog', 'lend'], ['snap', 'overCopyLog']]);
+    G.newPetLevel(11); run(20); E.tap(E.btn('startGo')); run(20); if (G.mode === 'show' || G.mural) G.skipCuts(); G.g.over = true; G.g.reason = 'stuck'; G.endGame(); run(80); scan('连输两次', [['again', 'lend'], ['lend', 'tomap'], ['overCopyLog', 'lend'], ['snap', 'overCopyLog']]);
     ok(!!E.btn('lend') && G.g.team[0].id === 'tongque', w + '×' + h + '：第 12 关（土堆）带铜雀连输两次以后，结算页有「请小穿山甲来帮忙」');
     ok(!bad.length, w + '×' + h + '：各页按钮都在屏幕里、不叠在一起' + (bad.length ? '——' + bad.slice(0, 6).join('；') : ''));
   }
@@ -397,7 +398,7 @@ section('复制试玩记录', () => {
   const E = boot({ seed: 55 }), { G, run, touch, tap, btn } = E;
   for (let steps = 0; G.save.petStage < 4 && steps < 4000; steps++) {
     const m = G.mode;
-    if (m === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); } else if (m === 'intro') { run(10); tap(btn('introOk')); } else if (m === 'start') { run(10); tap(btn('startGo')); }
+    if (m === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); } else if (m === 'show') { G.skipShow(); } else if (m === 'start') { run(10); tap(btn('startGo')); }
     else if (m === 'map') tap((btn('play') || btn('cell' + Math.min(G.save.petStage, G.PLV.length - 1)))); else if (m === 'camp') tap(btn('campPlay')); else if (m === 'over') { run(80); tap(G.result.won ? btn('tocamp') : btn('again')); run(20); }
     else if (m === 'play') { if (G.g.over) run(20); else if (!playStep(E, 1)) run(30); } else run(5);
   }
@@ -462,7 +463,7 @@ section('老存档', () => {
         for (let n = 0; n < 600 && G.guide && G.guide.step !== 'strip'; n++) { if (btn('guideOk')) tap(btn('guideOk')); else if (G.guide.step === 'pet' && btn('gpet_' + G.guide.who)) tap(btn('gpet_' + G.guide.who)); else if (G.guide.step === 'up' && btn('feedG')) tap(btn('feedG')); run(2); } // 段 5：没喂过丹的老存档会出宠物园引导：照手指走完
         tap(btn('campPlay')); run(10); if (G.save.petStage < NL && G.mode !== 'start' && G.mode !== 'play' && G.mode !== 'cut') throw new Error('宠物园点预告条没出关牌：' + G.mode); // 段 5：预告条直接开下一关的关牌（有打到一半的就接着打）
       }
-      for (let n = 0; n < 40 && G.mode !== 'play' && G.save.petStage < NL; n++) { if (G.mode === 'cut') { touch('down', 100, 300); run(1); touch('up', 100, 300); } else if (G.mode === 'start') tap(btn('startGo')); else if (G.mode === 'intro') tap(btn('introOk')); run(8); }
+      for (let n = 0; n < 40 && (G.mode !== 'play' || G.mural) && G.save.petStage < NL; n++) { if (G.mode === 'cut') { touch('down', 100, 300); run(1); touch('up', 100, 300); } else if (G.mode === 'start') tap(btn('startGo')); else if (G.mode === 'show' || G.mural) G.skipCuts(); run(8); }
       if (G.save.petStage < NL) { if (G.mode !== 'play') throw new Error('进不了关：停在 ' + G.mode); for (let n = 0; n < 12 && !G.g.over; n++) playStep(E, 1); if (G.g.moves < 1) throw new Error('进了关放不了块'); const st = G.PLV[G.petIdx]; if (('rock' in st.goal || st.only) && !G.g.team.length) throw new Error('要宠物的关没有宠物'); }
       if (btn('snap')) { tap(btn('snap')); run(3); }
       const bad = G.save.petOrder.filter((id) => !G.save.pets[id] || !G.PG.PETS[id]);

@@ -13,7 +13,7 @@ function playSome(E) { // 打两关攒点记录
   for (let s = 0; s < 3000 && G.save.petStage < 2; s++) {
     const m = G.mode;
     if (m === 'cut') { E.touch('down', 195, 420); run(2); E.touch('up', 195, 420); run(2); continue; }
-    if (m === 'intro') { run(10); const b = btn('introOk'); if (b) tap(b); continue; }
+    if (m === 'show') { run(10); const b = btn('introOk') || btn('showTap'); if (b) tap(b); continue; } // 段 6：演示走闸门（第一次锁着，演完等点）
     if (m === 'start') { run(10); const b = btn('startGo'); if (b) tap(b); continue; }
     if (m === 'over') { run(80); const b = G.result && G.result.won ? btn('tocamp') : btn('again'); if (b) tap(b); continue; }
     if (m === 'camp') { tap(btn('campPlay')); continue; }

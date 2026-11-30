@@ -14,7 +14,7 @@ const NAMES = {
   A: '开局先演', R: '接着打（中途退出后恢复）', // 段 3
   G: '缺了一段记录（自动上传时丢了）', // 上传线：tools/pull_uplog.js 拼回时插的（几条, 下一条的绝对时间毫秒）
 };
-const MODES = { home: '主菜单', map: '章页', camp: '营地', play: '关里', over: '结算', settings: '设置', intro: '说明卡', cut: '过场', start: '进关卡片', ad: '广告', album: '画册', share: '分享' };
+const MODES = { show: '演示（壁画、出场、主线）', reels: '放映室', home: '主菜单', map: '章页', camp: '营地', play: '关里', over: '结算', settings: '设置', intro: '说明卡', cut: '过场', start: '进关卡片', ad: '广告', album: '画册', share: '分享' };
 // 按钮名（试玩记录 b 事件；细设计附录 A-6：老名字一个不改，新名字不以 feed 开头——上传模块靠它数喂了几次丹）
 const BUTTONS = {
   homePlay: '主菜单 ▶', homeSettings: '主菜单的设置', settings: '章页的设置', home: '回主菜单', chGarden: '章页的宠物园入口', campBack: '宠物园回去', campPlay: '宠物园的预告条（开下一关的关牌）',
@@ -23,9 +23,12 @@ const BUTTONS = {
   overSendLog: '结算页发试玩记录', overCopyLog: '结算页复制试玩记录', introOk: '说明卡继续', petSlot: '点宠物格', guideOk: '宠物园引导演示板 ▶',
   // 段 5 新记的事件（不是按钮，也记在 b 里）
   cardClose: '关掉关牌（飞回去）', gardenTaught: '宠物园引导走完', resetHold: '按满 2 秒重新开始', skipEmptyCamp: '第 1 关打完没宠物，直接出第 2 关关牌',
+  // 段 6 新记的（附录 A-9；都不以 feed 开头）
+  setReels: '放映室', reelBack: '放映室回去', reelPrev: '放映室上一段', reelNext: '放映室下一段', reelAgain: '放映室重放', reelSlow: '放映室慢放', reelStep: '放映室一拍一拍走', reelFirst: '放映室当成第一次', reelForget: '放映室全部当没看过', reelRoom: '进过放映室', reelRoom_forget: '放映室：全部当没看过',
+  showTap: '演示：点板子关掉', showAuto: '演示：演完自己收', petTapShow: '点宠物看本事 / 重看刚教的', slotsTap: '点丹槽', wavesTap: '点后面还有几拨', ringTap: '点能量环', rushBarTap: '点冲锋关倒计时条', wheelCore: '点五行轮的轮心', forgetSeen: '全部当没看过',
   feedTaught: '第一次喂丹', migrate_ch1new: '老存档清回第 1 关', migrate_econ: '老存档换算丹', rushTimeUp: '冲锋关超时', rushRepair: '冲锋关卡住重铺',
 };
-const BUTTON_PAT = [[/^cell(\d+)$/, (m) => '章页第 ' + (+m[1] + 1) + ' 格'], [/^gpet_(\w+)$/, (m) => '宠物园点 ' + m[1]], [/^cardPet_(\w+)$/, (m) => '关牌换成 ' + m[1]], [/^goal_(\w+)$/, (m) => '点任务计数器'], [/^wheel(\d)$/, (m) => '五行轮第 ' + (+m[1] + 1) + ' 章'], [/^evolve_(\w+)$/, (m) => m[1] + ' 长大'], [/^logPages_(\d+)$/, (m) => '截屏页 ' + m[1] + ' 页'], [/^lp(Prev|Next|Close)$/, () => '截屏页翻页']];
+const BUTTON_PAT = [[/^showStart_(\w+)$/, (m) => '开始演 ' + m[1]], [/^showEnd_(\w+)$/, (m) => '演完关掉 ' + m[1]], [/^showErr_(\w+)$/, (m) => '演示出错 ' + m[1]], [/^teachShow_(\w+)$/, (m) => '教学出现 ' + m[1]], [/^teachOk_(\w+)$/, (m) => '教学做对 ' + m[1]], [/^reelRoom_(\w+)$/, (m) => '放映室放 ' + m[1]], [/^reel(Tab\d|Item_\w+|Pet_\w+|Lv_\d+)$/, (m) => '放映室 ' + m[1]], [/^cardItem_(\d+)$/, (m) => '关牌点第二行第 ' + (+m[1] + 1) + ' 样'], [/^cell(\d+)$/, (m) => '章页第 ' + (+m[1] + 1) + ' 格'], [/^gpet_(\w+)$/, (m) => '宠物园点 ' + m[1]], [/^cardPet_(\w+)$/, (m) => '关牌换成 ' + m[1]], [/^goal_(\w+)$/, (m) => '点任务计数器'], [/^wheel(\d)$/, (m) => '五行轮第 ' + (+m[1] + 1) + ' 章'], [/^evolve_(\w+)$/, (m) => m[1] + ' 长大'], [/^logPages_(\d+)$/, (m) => '截屏页 ' + m[1] + ' 页'], [/^lp(Prev|Next|Close)$/, () => '截屏页翻页']];
 function buttonName(id) { id = String(id); if (BUTTONS[id]) return BUTTONS[id]; for (const [re, f] of BUTTON_PAT) { const m = re.exec(id); if (m) return f(m); } return null; }
 
 function decode(text) {

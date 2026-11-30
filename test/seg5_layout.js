@@ -12,7 +12,7 @@ const DONE = ['play', 'start', 'over', 'camp', 'map', 'home', 'settings'];
 // T508：画页面的 11 个函数
 const PAGE_FNS = ['drawStageHud', 'drawDanSlots', 'drawRushHud', 'drawStartCard', 'drawPetOver', 'drawCamp', 'drawChapter', 'chapterCell', 'drawHome', 'drawHomeButtons', 'drawSettings'];
 const FN_DONE = { drawStageHud: 'play', drawDanSlots: 'play', drawRushHud: 'play', drawStartCard: 'start', drawPetOver: 'over', drawCamp: 'camp', drawChapter: 'map', chapterCell: 'map', drawHome: 'home', drawHomeButtons: 'home', drawSettings: 'settings' };
-const TEXT_OK = /^(九宫捉妖|试玩版 [\d.]+|\d{1,2}|隐私指引|测试员模式.*|把试玩记录发给 Cc.*|复制文字|编号 .*|屏 .*|已复制.*|在弹出.*|弹窗里.*|复制失败.*|记录打不了包.*)$/;
+const TEXT_OK = /^(九宫捉妖|爆爆小妖|放映室|试玩版 [\d.]+|\d{1,2}|隐私指引|测试员模式.*|把试玩记录发给 Cc.*|复制文字|编号 .*|屏 .*|已复制.*|在弹出.*|弹窗里.*|复制失败.*|记录打不了包.*)$/;
 // 在网页里跑：这一帧所有登记过的零件 + 它们的框
 const COLLECT = () => {
   const G = window.__game, LY = G.LY, used = G.LY.used, out = [], mode = G.mode === 'intro' ? 'play' : G.mode;

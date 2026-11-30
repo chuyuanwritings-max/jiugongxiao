@@ -42,3 +42,33 @@ const CLIPS = [
 module.exports = { CLIPS, b, place, skillDrag, skillToTray, charge, row };
 module.exports.byId = (id) => CLIPS.find((c) => c.id === id) || null;
 module.exports.GAIN_N = { tongque: 'G_peck', baozhu: 'G_gnaw', modou: 'G_fill', huli: 'G_burn' };
+// ---------- 放映室的目录（附录 B，146 项）：编号、分组、种类（clip 小棋盘 / full 整屏 / evo 进化动画 / live 真盘面上演）----------
+// 实景段：setup = 临时存档摆到哪一关、带谁几级；script = 照写好的脚本自己走几手（place 放最好的一手、skill 用技能块、lose 堵死、revive 救命、tap 点按钮、pose 宠物做姿势）
+const PETS5 = ['tongque', 'huli', 'baozhu', 'modou', 'lvgui'];
+const LIVE = {};
+const live = (id, group, setup, script, len) => { LIVE[id] = { id, group, setup, script, len }; };
+// 关里演出：开局先演 7 段（每次进关都演，不走闸门）
+[[4, 'A04'], [8, 'A08'], [10, 'A10'], [12, 'A12'], [13, 'A13'], [17, 'A17'], [20, 'A20']].forEach(([lv, id]) => live(id, 'live', { level: lv, pet: lv === 12 ? 'baozhu' : 'tongque', lv: 3 }, [{ at: 3000, do: 'place' }], 4200));
+live('X03_tongque', 'live', { level: 7, pet: 'tongque', lv: 3 }, [{ at: 2600, do: 'place' }, { at: 3400, do: 'place' }], 4200);
+function catalog(PG) {
+  const out = [], add = (id, group, kind, o) => out.push(Object.assign({ id, group, kind }, o || {}));
+  for (let i = 1; i <= 20; i++) add('L' + String(i).padStart(2, '0'), 'lesson', 'live');
+  for (let i = 1; i <= 8; i++) add('O' + String(i).padStart(2, '0'), 'out', 'live');
+  for (let i = 1; i <= 15; i++) add('M' + String(i).padStart(2, '0'), 'mural', 'clip', { clip: 'M' + String(i).padStart(2, '0') });
+  const KS = { tongque: ['K01', 'K06', 'K11'], huli: ['K02', 'K07', 'K14'], baozhu: ['K03', 'K08', 'K12'], modou: ['K04', 'K09', 'K13'], lvgui: ['K05', 'K10', 'K15'] }, KLV = [3, 7, 10];
+  for (let i = 1; i <= 15; i++) { const id = 'K' + String(i).padStart(2, '0'); const pet = PETS5.find((p) => KS[p].indexOf(id) >= 0), f = KS[pet].indexOf(id); add(id, 'skill', 'clip', { clip: id, params: { pet, lv: KLV[f] } }); }
+  PETS5.forEach((pet) => { for (let lv = 2; lv <= 10; lv++) { const g = PG ? PG.petGain(pet, lv - 1) : 'ring'; add('G_' + pet + '_' + lv, 'gain', g === 'evo' || g === 'ult' ? 'evo' : 'clip', { clip: g === 'ring' ? 'G_ring' : g === 'n' ? module.exports.GAIN_N[pet] : null, params: { pet, lv0: lv - 1, lv1: lv }, then: g === 'evo' ? KS[pet][1] : g === 'ult' ? KS[pet][2] : null, pet, lv }); } });
+  PETS5.forEach((pet) => add('E_' + pet, 'scene', 'full', { clip: 'E', params: { pet } }));
+  PETS5.forEach((pet) => [5, 10].forEach((lv) => add('V_' + pet + '_' + lv, 'scene', 'evo', { params: { pet, lv }, then: KS[pet][lv === 5 ? 1 : 2], pet, lv })));
+  ['A04', 'A08', 'A10', 'A12', 'A13', 'A17', 'A20', 'X01', 'X02_1', 'X02_2', 'X02_3'].forEach((id) => add(id, 'live', 'live'));
+  PETS5.forEach((pet) => add('X03_' + pet, 'live', 'live'));
+  PETS5.forEach((pet) => add('P_' + pet, 'live', 'live'));
+  add('X04', 'live', 'live');
+  ['S01', 'S02', 'S03', 'S04'].forEach((id, i) => add(id, 'story', 'full', { clip: id, params: { chapter: i % 2 } }));
+  add('W1', 'story', 'full', { clip: 'W', params: { chapter: 0 } }); add('W2', 'story', 'full', { clip: 'W', params: { chapter: 1 } });
+  out.forEach((e) => { if (e.kind === 'live') e.live = LIVE[e.id] || null; });
+  return out;
+}
+module.exports.LIVE = LIVE;
+module.exports.catalog = catalog;
+module.exports.PETS5 = PETS5;

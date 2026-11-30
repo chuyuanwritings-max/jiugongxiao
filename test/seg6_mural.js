@@ -53,7 +53,8 @@ const root = path.join(__dirname, '..');
   const btnRows = [['消几排的计数器', 0, 'goal_lines', 'M01'], ['抓墨怪的计数器', 2, 'goal_monster', 'M02'], ['头目的计数器', 9, 'goal_boss', 'M06'], ['3 个丹槽', 2, 'slotsTap', 'M12'], ['后面还有几拨', 5, 'wavesTap', 'M13'], ['能量环', 2, 'petSlot', 'M11'], ['冲锋关开打前的倒计时条', 6, 'rushBarTap', 'M10']];
   for (const [nm, li, id, want] of btnRows) {
     await enter(li, li === 0 ? { petTutDone: true } : {}); const b = (await S6.snap(page)).buttons.find((x) => x.id === id); if (!b) { res22.push(nm + ' 没有按钮 ' + id); continue; }
-    const b0 = await before(), s = await tapAt(b.x + b.w / 2, b.y + b.h / 2), m = await closeOut(), b1 = await before();
+    const rg = id === 'petSlot' ? await page.evaluate(() => window.__game.rects().ring) : null; // 能量环：点环圈（环里的宠物是它的技能壁画，第 5 步）
+    const b0 = await before(), s = rg ? await tapAt(rg.x + rg.r * 0.85, rg.y) : await tapAt(b.x + b.w / 2, b.y + b.h / 2), m = await closeOut(), b1 = await before();
     if (s.id !== want || m !== 'play' || b0 !== b1) res22.push(nm + ' 弹了 ' + s.id + (m !== 'play' ? '、关不掉' : '') + (b0 !== b1 ? '、局面变了' : ''));
   }
   const rushT = await page.evaluate(() => { const G = window.__game; G.newPetLevel(6); G.skipCuts(); G.mode = 'play'; G.g.rushT0 = G.T && Date.now() - 3000; return true; }); await page.waitForTimeout(300);

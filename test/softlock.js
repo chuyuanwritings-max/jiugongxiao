@@ -25,6 +25,7 @@ function enter(E, i, helpLv, helpId) {
   }
   if (G.mural) G.skipCuts(); // 段 6：盘面进场以后才弹的壁画也先当看过
   run(40);
+  for (let n = 0; n < 200 && G.g && G.g._dragAt && G.clock < G.g._dragAt; n++) run(5); // 段 6：开局先演的几关演完手上的块才滑上来
   return G.g;
 }
 // 把盘面清空、只留指定的东西；rows：{ 行号: '9 个字符' }（# 块 m 小墨怪 K 头目 Z 金属 . 空）
@@ -114,11 +115,12 @@ section('复活', () => {
   };
   jam();
   ok(g.stuck(), '（前提）三块都放不下、宠物没能量');
-  g.over = true; g.reason = 'stuck'; G.endGame(); run(60);
+  g.over = true; g.reason = 'stuck'; G.endGame(); run(60); if (G.mode === 'show') { G.skipShow(); run(3); } // 段 6：第一次堵死先弹一块救命的壁画（M14）
   ok(G.mode === 'over' && btn('revive'), '堵死 → 结算页有「清空正中间」');
   tap(btn('revive')); for (let n = 0; n < 400 && G.mode === 'ad'; n++) run(1); run(10);
   ok(G.mode === 'play' && !g.over && !g.stuck(), '看完广告回到关里：一定有块可放（手上 ' + g.hand.slice(0, 3).map((p) => (p ? p.id : '-')).join(',') + '，' + (g.stuck() ? '全放不下' : '放得下') + '）');
   const m = G.PG.bestMove(g, 1); ok(!!m, '机器人找得到能放的一手');
+  for (let n = 0; n < 200 && g._dragAt && G.clock < g._dragAt; n++) run(5); // 段 6：救命跳完、宠物回窝才拖得动
   if (m) { dragTo(E, m.i, m.r, m.c); run(40); ok(g.moves >= 1, '真拖一块放得下'); }
   // 再堵死一次：结算页照样出（0.9.14 修过的那个）
   if (!g.over) { jam(); g.over = true; g.reason = 'stuck'; }
@@ -192,13 +194,15 @@ section('进化动画', () => {
   ok(G.save.pets.jinchique && G.save.pets.jinchique.lv === 5 && !G.save.pets.tongque && G.save.activePet === 'jinchique', '喂到 5 级：当场进化成金翅雀，出战的也换成金翅雀');
   ok(!btn('evoTap') && !btn('campPlay'), '进化动画开演：前 3 秒整屏盖住，点不掉（也点不到底下的按钮）');
   for (let n = 0; n < 400 && !btn('evoTap'); n++) run(1);
-  ok(!!btn('evoTap'), '3 秒以后能点（整屏的 evoTap）');
+  ok(!!btn('evoTap'), '3 秒以后能点（整屏的 evoTap；段 6：全游戏第一次进化要演完 5.4 秒才能点）');
   tap(btn('evoTap')); run(5); tap(btn('evoTap')); run(10); // 点一下跳到结尾，再点一下关掉
+  if (G.mode === 'show') { G.skipShow(); run(5); } // 段 6：第一次进化演完接新样子的技能壁画（也走闸门）
   ok(G.mode === 'camp' && !btn('evoTap') && !!btn('gpet_jinchique') && !!btn('campPlay'), '点两下关掉动画：回到宠物园，金翅雀在园子里，「出发」点得动');
   tap(btn('campPlay')); run(10);
   ok(G.mode === 'start' && noWatchdog(E), '点预告条出了下一关的关牌（' + G.mode + '），没有出错记账'); // 段 5：宠物园的大 ▶（去地图）拿掉了，预告条自己是按钮
   // 没人点：动画自己收
   const E2 = boot({ seed: 37, store: { luoshu_save_v1: OLD({ pets: { tongque: { lv: 4, exp: 0 } }, petOrder: ['tongque'], dan: 30 }) } });
+  E2.G.save.seen.V_first = 1; E2.G.save.seen.K06 = 1; Object.keys(E2.G.save.pets).forEach((id) => { E2.G.save.petSeen[id] = true; }); // 补发的宠物当看过出场（不然宠物园先补演） // 段 6：第一次进化等你点（不自己收）；这里查的是以后的进化没人点会自己收
   E2.G.openCamp(); E2.run(5); E2.tap(E2.btn('gpet_tongque')); E2.run(5); E2.tap(E2.btn('feedG'));
   E2.run(800); // 约 13 秒
   ok(!E2.btn('evoTap') && !!E2.btn('campPlay') && !E2.errs().length, '进化动画没人点：十来秒后自己收，宠物园照样点得动');
@@ -280,7 +284,7 @@ section('手选宠物', () => {
   ok(G.mode === 'start' && ['tongque', 'baozhu'].every((id) => btn('cardPet_' + id)), '不点名的关（第 13 关）：卡片上摆出铜雀、爆竹鼠两只');
   const full = (g) => g.team[0].energy >= G.PG.energyMax(g, g.team[0]) - 1;
   ok(full(G.g), '（前提）刚升过级的铜雀：这一关开局能量只差一格');
-  for (const id of ['baozhu', 'tongque', 'baozhu', 'baozhu', 'tongque']) { tap(btn('cardPet_' + id)); run(3); }
+  for (const id of ['baozhu', 'tongque', 'baozhu', 'baozhu', 'tongque']) { tap(btn('cardPet_' + id)); run(3); if (G.mode === 'show') { G.skipShow(); run(3); } } // 段 6：点已经选中的那只 = 看它的技能壁画
   ok(G.mode === 'start' && G.g.team[0].id === 'tongque' && G.save.activePet === 'tongque', '连着点 5 下换来换去：还在卡片上，最后选的是铜雀');
   ok(full(G.g), '换一圈再换回铜雀：「能量只差一格」还在（原来一摆出卡片就用掉了）');
   tap(btn('startGo')); run(30);
@@ -294,7 +298,7 @@ section('手选宠物', () => {
   // 只有 1 只宠物
   const E1 = boot({ seed: 43, store: { luoshu_save_v1: OLD({ petStage: 3, pets: { tongque: { lv: 1, exp: 1 } }, petOrder: ['tongque'] }) } });
   E1.G.newPetLevel(3); E1.run(20);
-  ok(E1.G.mode === 'start' && !E1.G.buttons().some((b) => b.id.startsWith('cardPet_')) && !!E1.btn('startGo'), '只有 1 只宠物：卡片上不摆选择，直接「开打」');
+  ok(E1.G.mode === 'start' && E1.G.buttons().filter((b) => b.id.startsWith('cardPet_')).length <= 1 && !!E1.btn('startGo'), '只有 1 只宠物：卡片上不摆选择，直接「开打」（段 6：点那一只 = 看它的技能壁画，不是选择）');
   E1.G.openCamp(); E1.run(20); E1.tap(E1.btn('gpet_tongque')); E1.run(5);
   ok(E1.btn('feedG') && !E1.errs().length, '只有 1 只宠物的宠物园：点它冒气泡，不出错');
 });
@@ -364,6 +368,7 @@ section('按钮不出屏、不叠在一起', () => {
     G.g.over = true; G.g.reason = 'stuck'; G.endGame(); run(80); scan('输了', [['again', 'revive'], ['again', 'tomap'], ['revive', 'tomap'], ['overCopyLog', 'tomap'], ['overCopyLog', 'revive'], ['snap', 'overCopyLog']]);
     // 「请 X 来帮忙」只在你手里有更对口的宠物时出：段 3 起第 12 关是土堆关（小穿山甲对口），带着铜雀连输两次 → 请小穿山甲
     G.newPetLevel(11); run(20); E.tap(E.btn('startGo')); run(20); if (G.mode === 'show' || G.mural) G.skipCuts(); G.g.over = true; G.g.reason = 'stuck'; G.endGame(); run(80); scan('连输两次', [['again', 'lend'], ['lend', 'tomap'], ['overCopyLog', 'lend'], ['snap', 'overCopyLog']]);
+    if (G.mode === 'show') { G.skipShow(); run(5); } // 段 6：第一次能请帮手先弹一块 M15 壁画
     ok(!!E.btn('lend') && G.g.team[0].id === 'tongque', w + '×' + h + '：第 12 关（土堆）带铜雀连输两次以后，结算页有「请小穿山甲来帮忙」');
     ok(!bad.length, w + '×' + h + '：各页按钮都在屏幕里、不叠在一起' + (bad.length ? '——' + bad.slice(0, 6).join('；') : ''));
   }
@@ -408,14 +413,15 @@ section('复制试玩记录', () => {
   const txt = E.env.clip || '', rawLen = JSON.stringify({ game: '九宫消', fmt: 1, ver: '0.9.14', log: G.save.playLog, ev: G.T._all() }).length;
   let d = null; try { d = D.decode(txt); } catch (e) { /* 解不开 */ }
   ok(txt.slice(0, 5) === 'JGX1:' && d && d.log.length === G.save.playLog.length && d.events.length >= G.T.count() - 4, '微信里点「复制试玩记录」：拷出来是压过的（' + txt.length + ' 字，原样要 ' + rawLen + ' 字），解码工具解得开，' + (d ? d.log.length + ' 局、' + d.events.length + ' 条都在' : '解不开'));
-  ok(txt.length < rawLen * 0.45, '压到原来的四成半以下（' + Math.round((txt.length / rawLen) * 100) + '%）');
+  ok(txt.length < rawLen * 0.5, '压到原来的一半以下（段 6 多记了演示、教学的事件名，原来是四成半；' + Math.round((txt.length / rawLen) * 100) + '%）');
 });
 section('开机出错不黑屏', () => {
   // 新玩家开机第一件事是放第一章的过场。画过场要新开画布：让它开不出来（老机型内存紧的时候会这样）
   const E = boot({ seed: 56, canvasLimit: 4 }), { G, run, btn, tap, touch } = E;
   run(30);
-  ok(G.mode === 'home' && !!btn('homePlay') && E.events().some((e) => e[1] === 'X' && e[2] === 'init'), '开机那一步出错：不黑屏，退到主菜单，记了一笔（现在在 ' + G.mode + '）');
-  tap(btn('homePlay')); run(10); tap(btn('cell0')); run(60);
+  const s01 = G.mode === 'show' && G.TEACH.active && G.TEACH.active.id === 'S01'; // 段 6：第一章开场是播放器画的，不另开画布，开机不再出错
+  ok((G.mode === 'home' && !!btn('homePlay') && E.events().some((e) => e[1] === 'X' && e[2] === 'init')) || s01, '开机那一步出错：不黑屏，退到主菜单，记了一笔；或者照常放第一章开场（现在在 ' + G.mode + '）');
+  if (s01) { G.skipShow(); run(5); } else { tap(btn('homePlay')); run(10); tap(btn('cell0')); run(60); }
   for (let n = 0; n < 30 && G.mode !== 'play'; n++) { if (G.mode === 'cut') { touch('down', 100, 300); run(1); touch('up', 100, 300); } run(5); }
   ok(G.mode === 'play', '点「开始」「继续」照样进得了第 1 关（过场放不出来就跳过）');
   const t = G.tutorialTarget(); if (t) { dragTo(E, 0, t.r, t.c); run(30); }
@@ -452,15 +458,16 @@ section('老存档', () => {
         note = '清回第 1 关、宠物清空；';
       } else if (G.save.petStage === 0) throw new Error('新版存档被当成老存档清了');
       const NL = G.PLV.length;
-      for (let n = 0; n < 60 && G.mode === 'cut'; n++) { touch('down', 100, 300); run(1); touch('up', 100, 300); run(2); }
+      for (let n = 0; n < 60 && (G.mode === 'cut' || G.mode === 'show'); n++) { if (G.mode === 'show') { G.skipShow(); run(3); continue; } touch('down', 100, 300); run(1); touch('up', 100, 300); run(2); }
       const fresh = !G.save.petTutDone;
       if (!fresh) {
         if (G.mode !== 'home') throw new Error('开机没到主菜单：' + G.mode);
-        tap(btn('homePlay')); run(10); for (let n = 0; n < 60 && G.mode === 'cut'; n++) { touch('down', 100, 300); run(1); touch('up', 100, 300); run(2); } /* 段 3：老存档补发的宠物，进章页先补演出场 */ if (G.mode !== 'map') throw new Error('点「继续」没到地图');
-        G.openCamp(); run(20); const first = G.save.petOrder[0]; if (first) { tap(btn('gpet_' + first)); run(10); if (btn('feedG')) tap(btn('feedG')); run(40); }
+        tap(btn('homePlay')); run(10); for (let n = 0; n < 60 && (G.mode === 'cut' || G.mode === 'show'); n++) { if (G.mode === 'show') { G.skipShow(); run(3); continue; } touch('down', 100, 300); run(1); touch('up', 100, 300); run(2); } /* 段 3：老存档补发的宠物，进章页先补演出场 */ if (G.mode !== 'map') throw new Error('点「继续」没到地图');
+        G.openCamp(); run(20); if (G.mode === 'show') { G.skipShow(); run(5); } const first = G.save.petOrder[0]; if (first) { tap(btn('gpet_' + first)); run(10); if (btn('feedG')) tap(btn('feedG')); run(40); }
         for (let n = 0; n < 900 && btn('evoTap') === undefined && G.save.pets[first] === undefined && first; n++) run(1); // 喂到 5 级会当场进化：等动画能点
         for (let n = 0; n < 3 && btn('evoTap'); n++) { tap(btn('evoTap')); run(5); }
         for (let n = 0; n < 600 && G.guide && G.guide.step !== 'strip'; n++) { if (btn('guideOk')) tap(btn('guideOk')); else if (G.guide.step === 'pet' && btn('gpet_' + G.guide.who)) tap(btn('gpet_' + G.guide.who)); else if (G.guide.step === 'up' && btn('feedG')) tap(btn('feedG')); run(2); } // 段 5：没喂过丹的老存档会出宠物园引导：照手指走完
+        if (G.mode === 'show') { G.skipShow(); run(5); } for (let n = 0; n < 40 && btn('evoTap'); n++) { tap(btn('evoTap')); run(5); if (G.mode === 'show') { G.skipShow(); run(5); } }
         tap(btn('campPlay')); run(10); if (G.save.petStage < NL && G.mode !== 'start' && G.mode !== 'play' && G.mode !== 'cut') throw new Error('宠物园点预告条没出关牌：' + G.mode); // 段 5：预告条直接开下一关的关牌（有打到一半的就接着打）
       }
       for (let n = 0; n < 40 && (G.mode !== 'play' || G.mural) && G.save.petStage < NL; n++) { if (G.mode === 'cut') { touch('down', 100, 300); run(1); touch('up', 100, 300); } else if (G.mode === 'start') tap(btn('startGo')); else if (G.mode === 'show' || G.mural) G.skipCuts(); run(8); }

@@ -36,10 +36,10 @@ const EXPECT = (() => { const o = [], p2 = (i) => String(i).padStart(2, '0'), P 
     if (e.kind === 'live') {
       await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.reelPick(id); }, e.id);
       const m = await page.evaluate(() => window.__game.mode); let back = false;
-      for (let w = 0; w < 40 && !back; w++) { await page.waitForTimeout(250); back = (await page.evaluate(() => window.__game.mode)) === 'reels'; }
+      for (let w = 0; w < 64 && !back; w++) { await page.waitForTimeout(250); back = (await page.evaluate(() => window.__game.mode)) === 'reels'; }
       res.push({ id: e.id, ok: m !== 'reels' && back });
     } else {
-      const r = await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.reelPick(id); const room = G.room; if (room.evo) room.evo.t = G.clock - 6.3; else if (room.r) room.r.seek(room.r.len); G.setDrawLog(true); G.redraw(); const d = G.drawLog.slice(); G.setDrawLog(false); const a = d.findIndex((x) => x.what === 'layer' && x.name === 'reelStage'), z = d.findIndex((x) => x.what === 'layer' && x.name === 'reelStageEnd'); return { n: a >= 0 && z > a ? z - a - 1 : 0, done: room.r ? room.r.done : !!room.evo }; }, e.id);
+      const r = await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.reelPick(id); const room = G.room; if (room.evo) { room.evo.t = G.clock - 6.3; G.redraw(); } if (room.r) room.r.seek(room.r.len); G.setDrawLog(true); G.redraw(); const d = G.drawLog.slice(); G.setDrawLog(false); const a = d.findIndex((x) => x.what === 'layer' && x.name === 'reelStage'), z = d.findIndex((x) => x.what === 'layer' && x.name === 'reelStageEnd'); return { n: a >= 0 && z > a ? z - a - 1 : 0, done: room.r ? room.r.done : !!room.evo }; }, e.id);
       res.push({ id: e.id, ok: r.n > 0 && r.done });
     }
   }
@@ -54,14 +54,15 @@ const EXPECT = (() => { const o = [], p2 = (i) => String(i).padStart(2, '0'), P 
   await S6.setState(page, ['', S6.SAVE({ dan: 7 }), '(G) => { G.setPlaytest(true); G.mode = "settings"; }'], 500);
   const before = await page.evaluate(() => { const G = window.__game; G.T.flush(); return { save: JSON.stringify(G.save), store: localStorage.getItem('luoshu_save_v1'), n: G.T.total() }; });
   await S6.click(page, 'setReels'); await page.waitForTimeout(200);
-  const pick10 = ready.filter((e) => e.kind !== 'live').slice(0, 7).map((e) => e.id).concat(ready.filter((e) => e.kind === 'live').slice(0, 3).map((e) => e.id));
-  for (const id of pick10) { await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.reelPick(id); }, id); for (let w = 0; w < 30; w++) { await page.waitForTimeout(200); if ((await page.evaluate(() => window.__game.mode)) === 'reels') break; } }
+  const pick10 = ready.filter((e) => e.kind !== 'live').slice(0, 7).map((e) => e.id).concat(['A04', 'X01', 'X04'].filter((id) => ready.find((e) => e.id === id)));
+  for (const id of pick10) { await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.reelPick(id); }, id); for (let w = 0; w < 50; w++) { await page.waitForTimeout(200); if ((await page.evaluate(() => window.__game.mode)) === 'reels') break; } }
   await page.evaluate(() => { window.__game.mode = 'reels'; }); await page.waitForTimeout(150);
   await S6.click(page, 'reelBack'); await page.waitForTimeout(300);
   const after = await page.evaluate((n0) => { const G = window.__game; G.T.flush(); const ev = G.T._all(), k = G.T.total() - n0; return { save: JSON.stringify(G.save), store: localStorage.getItem('luoshu_save_v1'), added: ev.slice(ev.length - k).map((e) => e[1] + ':' + (e[2] || '')), mode: G.mode }; }, before.n);
   const okLog = after.added.filter((x) => !/^b:setReels|^b:reelBack|^i:/.test(x)).every((x) => /^b:reelRoom/.test(x));
   if (after.save !== before.save) { const A = JSON.parse(after.save), B = JSON.parse(before.save); console.log('  存档变了：' + Object.keys(Object.assign({}, A, B)).filter((k) => JSON.stringify(A[k]) !== JSON.stringify(B[k])).join('、')); }
-  ok(after.save === before.save && after.store === before.store && after.mode === 'settings' && okLog && after.added.some((x) => /reelRoom/.test(x)), 'T613 进放映室放 ' + pick10.length + ' 段（含 ' + pick10.filter((id) => /^[AX]/.test(id)).length + ' 段实景）再出来：存档和手机里存的逐字相等；试玩记录只多出以 reelRoom 开头的几条（' + after.added.length + ' 条：' + after.added.slice(0, 4).join('、') + '）');
+  console.log('  多出来的：' + after.added.join(' '));
+  ok(after.save === before.save && after.store === before.store && after.mode === 'settings' && okLog && after.added.some((x) => /reelRoom/.test(x)), 'T613 进放映室放 ' + pick10.length + ' 段（含 ' + pick10.filter((id) => ready.find((e) => e.id === id && e.kind === 'live')).length + ' 段实景）再出来：存档和手机里存的逐字相等；试玩记录只多出以 reelRoom 开头的几条（' + after.added.length + ' 条：' + after.added.slice(0, 4).join('、') + '）');
   await page.close();
   // T614 三种尺寸上不叠
   const lay = [];

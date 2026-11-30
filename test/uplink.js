@@ -178,7 +178,7 @@ const queue = (ph) => ph.UP._st().q;
   const got = j.ev.filter((e) => e[1] !== 'G');
   ok(JSON.stringify(got) === JSON.stringify(keep), 'U11 去重拼回：除了缺的两段，和原始记录一条不差（' + got.length + ' 条）');
   ok(j.missing === all[1].n + all[2].n && j.ev.some((e) => e[1] === 'G' && e[2] === j.missing), 'U11 缺口插了 G 标记（缺 ' + j.missing + ' 条）');
-  let d = null; try { d = D.decode(JSON.stringify({ game: '九宫捉妖', fmt: 1, ev: j.ev })); } catch (e) { d = null; }
+  let d = null; try { d = D.decode(JSON.stringify({ game: '爆爆小妖', fmt: 1, ev: j.ev })); } catch (e) { d = null; }
   const tE = d && d.events.filter((e) => e.code === 'E').map((e) => e.t);
   ok(d && tE.length === 3 && tE.every((t) => t && Math.abs(t - 1.7e12) < 3600000), 'decode_log 解得开，缺口后面的时间也对得上');
 }

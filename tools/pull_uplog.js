@@ -67,7 +67,7 @@ function main(files) {
     for (const e of Object.keys(byE)) {
       const j = join(byE[e]);
       const out = path.join(dir, 'joined', pid + '_' + e + '.json');
-      fs.writeFileSync(out, JSON.stringify({ game: '九宫捉妖', fmt: 1, ver: j.ver, pid, ev: j.ev }));
+      fs.writeFileSync(out, JSON.stringify({ game: '爆爆小妖', fmt: 1, ver: j.ver, pid, ev: j.ev }));
       let report = '';
       try { report = require('child_process').execFileSync('node', [path.join(root, 'test', 'decode_log.js'), out, pid + '_' + e], { encoding: 'utf8' }).trim().split('\n').pop(); } catch (err) { report = '解码失败：' + String(err.message).slice(0, 80); }
       const levels = j.ev.filter((x) => x[1] === 'E' || x[1] === 'q').length, span = j.end - j.first;

@@ -20,6 +20,7 @@ const D = require('./draw.js'); // 段 4：画零件（方块、障碍、符号�
 const ART = require('./pets_art.js'); // 段 4：宠物 / 墨怪的画法表
 const REEL = require('./reel.js'); // 段 6：小棋盘动画播放器（壁画、演示板、出场、主线、放映室都用它放）
 const REELS = require('./reels.js'); // 段 6：全部分镜的表
+const TEACH = require('./teach.js'); // 段 6：「演给你看」的闸门（第一次不能点掉，最长 6 秒，演完等你点）
 // 方块颜色编号 → [本, 亮, 影]（段 4 第 1 步先照旧编号换算，第 2 步换成新 5 色编号）
 const blk = (ci) => { if (ci === -1) return [PAL.panelOn, PAL.panelOn, PAL.panel]; if (ci < 0) return [PAL.inkBody, PAL.inkBody, PAL.inkShade]; const t = PAL.elem(PAL.fromOld(ci)); return [t.base, t.lit, t.shade]; };
 let CH = PAL.chapter(0); // 这一章的染色（Cc 11-29 定跟五行走：第一章金、第二章土……），进关、翻章时换
@@ -71,12 +72,14 @@ function freshSave() {
     // 段 2：slots = 每关最好亮过几个丹槽、从槽里拿走了几颗 { [关]: { s, got } }；econ = 照段 2 换算过（新存档不用换算）
     petStage: 0, pets: {}, petOrder: [], dan: 0, slots: {}, econ: EC.ECON_VER, petSeen: {}, petTutDone: false,
     cutSeen: {}, // 0.6.1 过场：哪些看过（看过的第二次起播短版；「重新开始」也不清）
+    seen: {}, taught: {}, seenVer: 1, // 段 6（附录 A-6）：每段演示看完整过几遍；局内局外教学每项 { shows 演了几遍, ok 做对了没有, t0 第一次出现 }。老存档没有 seenVer：照老记号换算一次
     siegeRuns: 0, relicSeen: {}, relicGot: {}, // 守城玩过几局；哪些机关见过发动、拿到过（第一次发动打一句说明、卡上标「新」）
   };
 }
 const loadedSave = P.load(KEY); // 段 2：换算老存档之前原样留一份（见 fixSave）
 let save = Object.assign(freshSave(), P.load(KEY) || {});
 if (loadedSave && !(loadedSave.econ >= EC.ECON_VER)) delete save.econ; // 老存档：不能让 freshSave 的「换算过了」盖上去
+if (loadedSave && !loadedSave.seenVer) delete save.seenVer; // 段 6：同上，「看过」的表要照老记号换算
 if (!save.introSeen) save.introSeen = {};
 if (!save.relicSeen) save.relicSeen = {};
 if (!save.relicGot) save.relicGot = {};
@@ -137,6 +140,16 @@ REEL.init({ sound: (n, v) => P.sound(n, v), haptic: (lv) => haptic(lv), rules: {
 const CLIP = {}; REELS.CLIPS.forEach((c) => { CLIP[c.id] = c; });
 { let bad = []; try { bad = REEL.lint(REELS.CLIPS, { PG }); } catch (e) { bad = [{ id: '?', msg: String(e && e.message) }]; } bad.forEach((e) => { if (CLIP[e.id] && !CLIP[e.id].script) CLIP[e.id] = Object.assign({}, REEL.EMPTY, { id: e.id, group: CLIP[e.id].group }); }); if (bad.length) setTimeout(() => logErr('reelLint', bad.slice(0, 5).map((e) => e.id + ' ' + e.msg).join('；')), 0); }
 const clipOf = (id) => CLIP[id] || null;
+TEACH.init({ REEL, LY, clip: clipOf, save: () => save, persist: () => persist(), rec: (...a) => T.rec(...a), sound: (n, v) => P.sound(n, v), haptic: (lv) => haptic(lv), icon: (n, x, y, s2, c) => drawIcon(n, x, y, s2, c), button: (b) => buttons.push(b), W: scr.width, H: scr.height, T: TIMING.reel, bottom: () => SAFE.bottom || 0, onError: (w, e) => logErr(w, e) });
+// 段 6 第 3 步：开一段演示（盖在原来那页上面，原来那页停住）。全游戏只从这里进闸门
+let showPrev = 'play';
+function showClip(id, params, opts) {
+  opts = opts || {}; if (!clipOf(id)) { if (opts.then) opts.then(); return false; }
+  if (mode !== 'show') showPrev = mode;
+  const then = opts.then; mode = 'show';
+  return TEACH.show(id, params, Object.assign({}, opts, { then: () => { if (mode === 'show' && !TEACH.active && !TEACH.queued) mode = showPrev; if (then) then(); } }));
+}
+function skipShow() { let n = 0; while ((TEACH.active || TEACH.queued) && n++ < 30) TEACH.skipForTest(); if (mode === 'show' && !TEACH.active) mode = showPrev; }
 let reelShow = null; // 段 6 第 1 步：最薄的挂钩（测试、截图用）：盖在当前页面上放一段，不进闸门
 function showReel(id, params, frame, layout) { const c = id && clipOf(id); reelShow = c ? REEL.open(c, { params, frame: frame || LY.peek('show.card'), layout }) : null; return reelShow; }
 function withCtx(c2, fn) { const keep = ctx; ctx = c2; try { fn(); } finally { ctx = keep; } }
@@ -220,7 +233,7 @@ function endCuts() { mode = cutPrev; if (mode === 'over') overAt = clock; // 回
 let entranceShown = []; // 这一串过场里演了哪几只新宠物的出场
 // 段 3 规则 2：开机、进章页时，有到手了还没看过出场的（中途关掉游戏、老存档补发的），一次补演一只
 function catchUpEntrance() {
-  if (mode !== 'map' || CUT.playing || CUT.pending) return;
+  if (mode !== 'map' || CUT.playing || CUT.pending || TEACH.active) return;
   const id = (save.petOrder || []).find((x) => save.petSeen[x] === false);
   if (!id) return;
   CUT.petIntro(id); entranceShown.push(id); playCuts();
@@ -641,12 +654,13 @@ function hitButton(x, y) {
 function onTouch(type, id, x, y, live) { try { onTouchBody(type, id, x, y, live); } catch (err) { logErr('touch', err); drag = null; } }
 // 拖到一半作废：块回托盘（切后台、系统手势把手指「吃」了，微信没给抬起）
 function cancelDrag() { if (drag) { T.rec('x', drag.slot, -2, -2); drag = null; } }
-P.onVisibility((visible) => { if (!visible) { cancelDrag(); downBtn = null; downTouch = null; } if (P.bgm.pause) { if (visible) P.bgm.resume(); else P.bgm.pause(); } }); // 段 4：背景乐文件那一路也是切后台停、回来接着放
+P.onVisibility((visible) => { if (visible) TEACH.restartIfPlaying(); if (!visible) { cancelDrag(); downBtn = null; downTouch = null; } if (P.bgm.pause) { if (visible) P.bgm.resume(); else P.bgm.pause(); } }); // 段 4：背景乐文件那一路也是切后台停、回来接着放
 function onTouchBody(type, id, x, y, live) {
   // 0.9.14 debug 修两种「点什么都没反应」：live = 微信说现在还按在屏幕上的手指。
   // 拖着的那根早就不在了（没收到抬起）→ 这块作废，不然下面那句「只认一根手指」会把以后所有的点按都挡掉
   if (type === 'down' && live) { if (drag && live.indexOf(drag.id) < 0) cancelDrag(); if (downBtn && live.indexOf(downTouch) < 0) { downBtn = null; downTouch = null; } }
   if (type === 'cancel') { if (drag && drag.id === id) cancelDrag(); else if (downTouch === id) { downBtn = null; downTouch = null; } return; } // 被系统打断：不算松手
+  if (mode === 'show') { const b0 = type === 'down' ? hitButton(x, y) : null; if (b0 && b0.id === 'snap') { downBtn = 'snap'; downTouch = id; return; } if (type === 'up' && downBtn === 'snap' && downTouch === id) { const b1 = hitButton(x, y); downBtn = null; downTouch = null; if (b1 && b1.id === 'snap') { T.rec('b', 'snap'); b1.fn(); } return; } if (type === 'down') T.input(); TEACH.touch(type, x, y); return; } // 段 6 第 3 步：演示中全部交给闸门，只让「记一下」的笔通过
   if (mode === 'cut') { if (type === 'down') { CUT.skip(); if (!CUT.playing) endCuts(); } return; }
   if (evoAnim) { if (type === 'down' && clock - evoAnim.t > 3.2) { if (clock - evoAnim.t >= EVO_LEN) evoAnim = null; else evoAnim.t = clock - EVO_LEN; } return; } // 进化动画：前 3 秒不能点掉，之后点一下跳到结尾、再点关
   if (type === 'down') {
@@ -3521,7 +3535,7 @@ function fixSave() {
     save.ch1new = 1;
   }
   const int = (v, lo, hi) => { v = Math.floor(+v); return v >= lo ? Math.min(hi, v) : lo; }; // 不是数也落到 lo
-  ['introSeen', 'relicSeen', 'relicGot', 'pets', 'petSeen', 'cutSeen', 'items'].forEach((k) => { if (!obj(save[k])) save[k] = {}; });
+  ['introSeen', 'relicSeen', 'relicGot', 'pets', 'petSeen', 'cutSeen', 'items', 'seen', 'taught'].forEach((k) => { if (!obj(save[k])) save[k] = {}; });
   if (!Array.isArray(save.petOrder)) save.petOrder = [];
   if (!Array.isArray(save.playLog)) save.playLog = [];
   if (save.loss !== undefined && !obj(save.loss)) delete save.loss;
@@ -3554,9 +3568,27 @@ function fixSave() {
   if (!save.activePet || !save.pets[save.activePet]) save.activePet = save.petOrder[0] || null;
   if (!obj(save.slots)) save.slots = {};
   if (save.feedTaught && !save.gardenTaught) save.gardenTaught = true; // 段 5（附录 A-8）：以前喂过丹的老存档不再出宠物园引导
+  if (!save.seenVer) { migrateSeen(save); save.seenVer = 1; }
   if (save.switchTeach !== undefined && !(obj(save.switchTeach) && save.pets[save.switchTeach.id] && save.petOrder.length > 1)) delete save.switchTeach; // 段 3：教换宠物的记号坏了 / 那只没了就不教
 }
 
+// 段 6（附录 A-6）：老存档（没有「看过」的表）换算一次，打到第 N 关的人不会被重新教前面的东西。introSeen、cutSeen 留着不删（回退老版本还认得）
+const LESSON_LV = { L01: 1, L02: 1, L03: 2, L04: 3, L05: 3, L06: 4, L09: 7, L10: 8, L11: 10, L13: 12, L14: 13, L16: 17, L18: 20 };
+const MURAL_LV = { M02: 2, M11: 3, M03: 4, M12: 5, M10: 7, M08: 8, M06: 10, M09: 12, M04: 13, M05: 17, M07: 20 };
+const KFORM = { tongque: 'K01', jinchique: 'K06', dapeng: 'K11', huli: 'K02', sanweihu: 'K07', jiuweihu: 'K14', baozhu: 'K03', baozhuwang: 'K08', dilong: 'K12', modou: 'K04', canjian: 'K09', hudie: 'K13', lvgui: 'K05', dagui: 'K10', xuanwu: 'K15' };
+function migrateSeen(sv) {
+  const seen = sv.seen, taught = sv.taught, is = sv.introSeen || {}, cs = sv.cutSeen || {}, mark = (id) => { if (!seen[id]) seen[id] = 1; }, ok = (id) => { taught[id] = Object.assign({ shows: 1 }, taught[id] || {}, { ok: 1 }); };
+  [['catch', 'M02'], ['pet', 'M11'], ['pet', 'K01'], ['crawl', 'M03'], ['moss', 'M04'], ['sticky', 'M05'], ['boss', 'M06'], ['boss2', 'M07'], ['metal', 'M08'], ['dirt', 'M09'], ['rush', 'M10'], ['baozhu', 'K03'], ['modou', 'K04']].forEach(([o, n]) => { if (is[o]) mark(n); });
+  [['chapter0', 'S01'], ['chapter1', 'S02'], ['clear0', 'S03'], ['clear1', 'S04']].forEach(([o, n]) => { if (cs[o]) mark(n); });
+  Object.keys(PG.PETS).forEach((id) => { if (cs['pet_' + id] || (sv.petSeen && sv.petSeen[id] === true)) mark('E_' + PG.baseId(id)); });
+  if (sv.petTutDone) { ok('L01'); ok('L02'); }
+  if (sv.gardenTaught || sv.feedTaught) ok('O01');
+  const N = sv.petStage | 0;
+  Object.keys(LESSON_LV).forEach((id) => { if (LESSON_LV[id] <= N) ok(id); });
+  Object.keys(MURAL_LV).forEach((id) => { if (MURAL_LV[id] <= N) mark(id); });
+  Object.keys(sv.pets || {}).forEach((id) => { const r = sv.pets[id], b = PG.baseId(id), lv = (r && r.lv) || 1; if (KFORM[id]) mark(KFORM[id]); if (lv >= PG.EVO_LV) mark('V_' + b + '_5'); if (lv >= PG.ULT_LV) mark('V_' + b + '_10');
+    if (sv.gardenTaught || sv.feedTaught) for (let l = 1; l < lv; l++) { const gk = PG.petGain(b, l); if (gk === 'ring' || gk === 'n') mark('G_' + b + '_' + gk); } });
+}
 // ---------- 段 4 核对用的样张页（只给 Kira 截图核对，测试里 G.gallery('tiles' | 'pets' | 'foes') 打开；游戏里进不来）----------
 let galleryName = null;
 let drawLogArr = null; // 测试才开的画图记录
@@ -3613,7 +3645,8 @@ function frame() {
 function frameRescue() {
   const was = mode;
   drag = null; downBtn = null; downTouch = null;
-  if (mode === 'cut') { CUT.clear(); endCuts(); if (mode === 'cut') mode = 'map'; }
+  if (mode === 'show') { TEACH.clear(); mode = showPrev === 'show' ? 'play' : showPrev; }
+  else if (mode === 'cut') { CUT.clear(); endCuts(); if (mode === 'cut') mode = 'map'; }
   else if (mode === 'over') mode = 'map';
   else if (mode === 'start') { mode = (startCard && startCard.next) || 'play'; startCard = null; }
   else if (mode === 'intro') { if (introKind) { save.introSeen[introKind] = true; persist(); } introKind = null; mode = 'play'; }
@@ -3625,8 +3658,8 @@ function frameRescue() {
 function frameBody() {
   const now = P.now();
   if (live && (clock >= live.end || !['play', 'intro', 'start', 'over', 'ad', 'cut', 'show'].includes(mode))) liveEnd(); // 段 6：实景段演完、或者被点回去了：回放映室，存档放回
-  if (P.bgm.playing() !== null && !['play', 'intro', 'start', 'over', 'ad', 'cut'].includes(mode)) P.bgm.stop(); // 离开关卡（地图、宠物园、主菜单）：音乐停
-  if (mode !== lastModeRec) { if (mode !== 'cut' && lastModeRec !== 'cut' && !(mode === 'start' && startCard && startCard.from) && !(lastModeRec === 'start' && cardFlewBack)) transAt = clock; cardFlewBack = false; if (lastModeRec !== 'reels') T.rec('m', mode); lastModeRec = mode; if (mode === 'play' && g && g.pets && !g._recL) { g._recL = true; const pt = g.team[0]; T.rec('L', g.stage && g.stage.evolve ? 'evo' : petIdx + 1, pt ? pt.id : '', pt ? pt.lv : 0, ((save.loss || {})[petIdx] || 0) + 1); } // 真进了关里才算开一关（开机时垫底摆好的盘不算） // 段 5：飞成关牌 / 飞回去本身就是换页的动画，不再整屏淡入
+  if (P.bgm.playing() !== null && !['play', 'intro', 'start', 'over', 'ad', 'cut'].includes(mode === 'show' ? showPrev : mode)) P.bgm.stop(); // 离开关卡（地图、宠物园、主菜单）：音乐停
+  if (mode !== lastModeRec) { if (mode !== 'cut' && lastModeRec !== 'cut' && mode !== 'show' && lastModeRec !== 'show' && !(mode === 'start' && startCard && startCard.from) && !(lastModeRec === 'start' && cardFlewBack)) transAt = clock; cardFlewBack = false; if (lastModeRec !== 'reels') T.rec('m', mode); lastModeRec = mode; if (mode === 'play' && g && g.pets && !g._recL) { g._recL = true; const pt = g.team[0]; T.rec('L', g.stage && g.stage.evolve ? 'evo' : petIdx + 1, pt ? pt.id : '', pt ? pt.lv : 0, ((save.loss || {})[petIdx] || 0) + 1); } // 真进了关里才算开一关（开机时垫底摆好的盘不算） // 段 5：飞成关牌 / 飞回去本身就是换页的动画，不再整屏淡入
   if (mode === 'over' || mode === 'settings') T.prepare({ ver: VERSION, log: save.playLog || [] }); } // 到结算、设置页先把记录压好，点复制时马上能用
   const dt = frozen ? 0 : Math.min(0.05, (now - last) / 1000); // 段 5：测试冻住钟（T507 挪框跟着走要两帧画得一模一样）
   last = now;
@@ -3636,6 +3669,8 @@ function frameBody() {
   LY.setSafe(W, H, SAFE, { release: !PLAYTEST }); LY.beginFrame(); // 段 5：布局表 2.0 每帧量一次安全区（七页都量在这四条线上）
   if (L.board) { LY.setFrame('board', { x: L.bx - 9, y: L.by - 9, w: L.board + 18, h: L.board + 18 }); LY.setFrame('tray', { x: 8, y: L.trayY - 6, w: W - 16, h: L.trayH + 6 }); } // 关里锁住的两块：盘面（连框）、托盘
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (mode === 'show') { TEACH.update(dt * 1000); if (!TEACH.active && !TEACH.queued && mode === 'show') mode = showPrev; } // 段 6：演示走自己的钟（底下那页停住）
+  const inShow = mode === 'show'; if (inShow) mode = showPrev; // 画底下那一页时，页面代码照它自己那页的样子画（画完再换回来）
   if (mode !== 'cut' && CUT.playing) CUT.clear(); // 过场中被别的入口切走了（只有测试会这样）
   if (mode === 'cut') {
     CUT.update(dt * 1000);
@@ -3686,6 +3721,7 @@ function frameBody() {
     if (g.pets) drawInfo();
     if (mode === 'ad') drawAd();
   }
+  if (inShow) { if (mode !== showPrev) showPrev = mode; mode = 'show'; buttons = buttons.filter((b) => b.id === 'snap'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); TEACH.draw(ctx); }
   if (evoAnim) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); buttons = []; drawEvoAnim(); }
   if (g && g.pets && g.team && g.team.length && (mode === 'play' || mode === 'start') && clock - enterAt < 0.9 && clock - enterAt > -0.2) { // 0.9.20 进关：宠物从屏幕左边一路跑进右下角的宠物格
     const k = Math.min(1, Math.max(0, (clock - enterAt + 0.2) / 1.0)), to = slotCenter(3), x0 = -40, e = 1 - Math.pow(1 - k, 2);
@@ -3745,7 +3781,7 @@ const EDITOR_SCENES = [ // 段 5（细设计附录 A-4）：七页全部能拖�
   { id: 'reels', key: 'reels', name: '放映室', go: () => { CUT.clear(); PLAYTEST = true; mode = 'settings'; openReels(); } },
 ];
 P.exposeForTest('__app', {
-  get sceneName() { return mode === 'cut' ? cutPrev : mode === 'intro' ? 'play' : mode; },
+  get sceneName() { return mode === 'cut' ? cutPrev : mode === 'intro' ? 'play' : mode === 'show' ? showPrev : mode; },
   overlays: [], W, H, redraw() {}, editorScenes: EDITOR_SCENES,
 });
 P.exposeForTest('__layout', LY);
@@ -3754,9 +3790,9 @@ P.exposeForTest('__game', {
   get paintIdx() { return paintIdx; }, stats, L, fingerFor, fingerForHand, skillTarget, tutorialTarget, slotCenter, buttons: () => buttons.slice(),
   get stageIdx() { return stageIdx; }, get clearing() { return clearing; }, get clock() { return clock; }, TIMING, get chipPos() { return chipPos; },
   ART, D, PAL, SOUND_OF, bgm: P.bgm, musicFor(i) { startLevelMusic(PLV[i], i, true); }, PG, PLV, EC, newPetLevel, openCamp, get petIdx() { return petIdx; },
-  reset() { save = freshSave(); persist(); newPetLevel(0); },
-  setSave(o) { Object.assign(save, o); persist(); },
-  get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipCuts() { while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
+  reset() { TEACH.clear(); save = freshSave(); persist(); newPetLevel(0); },
+  setSave(o) { Object.assign(save, o); if (!('seenVer' in o)) { if (!save.seen || typeof save.seen !== 'object') save.seen = {}; if (!save.taught || typeof save.taught !== 'object') save.taught = {}; migrateSeen(save); save.seenVer = 1; } persist(); }, // 段 6：测试塞进来的老样子存档（没写 seenVer）由 fixSave 照老记号换算「看过」
+  get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipShow, showClip, TEACH, injectClip(c) { CLIP[c.id] = c; }, get showPrev() { return showPrev; }, skipCuts() { skipShow(); while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
   gallery(nm) { CUT.clear(); galleryName = nm; mode = 'gallery'; }, // 段 4：核对用的样张页
   demoFly(key, k, delay) { const at = { x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 }; fly({ icon: key === 'boss' ? 'star' : key === 'ring' ? 'light' : 'mon', kind: 'ink', from: at, to: key, n: 0, t0: clock + (delay || 0) }); }, // 段 4：截图用，摆一个飞到半路的东西
   ringFullDemo(delay) { const pt = g.team[0]; if (!ringSt) ringReset(); timeline.push({ t: clock + (delay || 0), fn: () => ringFull(pt, PG.energyMax(g, pt)) }); }, // 段 4：截图用

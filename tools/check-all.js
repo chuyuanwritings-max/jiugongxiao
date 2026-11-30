@@ -24,7 +24,7 @@ const TESTS = [
   // 段 5 各页重排（段 5 细设计第四节 T501–T550）
   ['seg5_safe', 'pw'], ['seg5_layout', 'pw', ['--quick']], ['seg5_hud', 'pw'], ['seg5_card', 'pw'], ['seg5_over', 'pw'], ['seg5_camp', 'pw'], ['seg5_fly', 'pw'], ['seg5_lvup', 'pw'], ['seg5_map', 'pw'], ['seg5_home', 'pw'], ['seg5_misc', 'node'], ['seg5_perf', 'pw'], ['seg5_editor', 'pw'],
   // 段 6 教学和动画（段 6 细设计第六节 T601–T680）
-  ['seg6_reel', 'pw'], ['seg6_room', 'pw'],
+  ['seg6_reel', 'pw'], ['seg6_room', 'pw'], ['seg6_gate', 'pw'],
   ['wx-play', 'pw'], ['newplayer', 'pw'], ['revive', 'pw'], ['chapter_pick', 'pw'], ['gnaw_cancel', 'pw'], ['rush_sound', 'pw'], ['rush_speed', 'pw'], ['logpages_real', 'pw'], ['logimg', 'node'], ['wx-smoke', 'pw'], ['wx-copy', 'node'], ['wx-full', 'node'], ['softlock', 'node'],
   // 试玩数据自动上传（上传线 11-29，设计稿 2.11）
   ['uplink', 'node'], ['uplink_wx', 'node'],

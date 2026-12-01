@@ -207,8 +207,8 @@ t('T326', () => {
   ok(r && r.gift === 'huli' && s.pets.huli && s.pets.huli.lv === 1 && s.pets.huli.exp === 1 && s.petSeen.huli === false && s.freshPet && s.freshPet.huli, 'T326 第 5 关赢的那一手：存档里已经有一尾狐（1 级、自己叼 1 颗），记着「还没看过出场」、「第一次出战只差 1 格」');
   ok(G.mode === 'over' && !/新宠物/.test(seenTxt) && !G.cutPlaying, 'T326 先出结算页：面板上不画新宠物，过场还没放（规则 2 第 ① 步）');
   ok(r.flow.join() === 'result,petEntrance,switchTeach,nextCard', 'T326 这一局的步子：' + r.flow.join(' → '));
-  E.tap(E.btn('tocamp')); run(3);
-  const inCut = G.mode === 'cut'; G.skipCuts(); run(5);
+  E.tap(E.btn('tocamp')); run(5);
+  const inCut = G.mode === 'show' && G.TEACH.active && G.TEACH.active.id === 'E'; G.skipCuts(); run(5); // 段 6：出场走闸门（宠物园上面放：出场 → 技能壁画）
   ok(inCut && G.mode === 'camp' && s.petSeen.huli === true && s.switchTeach && s.switchTeach.id === 'huli', 'T326 点「继续」：放一尾狐的出场 → 演完擦掉「没看过」的记号 → 回宠物园，下一关的关牌上要教换宠物');
   const n0 = s.petOrder.length; winNow(E, 4);
   ok(!G.result.gift && s.petOrder.length === n0 && G.result.flow.join() === 'result,nextCard', 'T326 重打第 5 关：不再送，步子只有结算 → 下一关');
@@ -216,12 +216,12 @@ t('T326', () => {
   // 第 10 关：先过章、再出场
   const E2 = boot({ seed: 5, store: { luoshu_save_v1: SAVE({ petStage: 9, pets: { tongque: { lv: 3, exp: 0 }, huli: { lv: 1, exp: 1 } }, petOrder: ['tongque', 'huli'], petSeen: { tongque: true, huli: true } }) } });
   winNow(E2, 9); E2.tap(E2.btn('tocamp')); E2.run(3);
-  const order = []; for (let k = 0; k < 4 && E2.G.mode === 'cut'; k++) { order.push(Object.keys(E2.G.save.cutSeen).filter((x) => /^(clear|pet_)/.test(x)).join('+')); E2.G.CUT.skip(); E2.run(2); }
-  ok(E2.G.result.flow.join() === 'result,chapterClear,petEntrance,switchTeach,nextCard' && order[0] === 'clear0' && /pet_baozhu/.test(order[1] || ''), 'T326 第 10 关第一次过：点「继续」先放过章，再放小穿山甲出场（' + order.join(' / ') + '）');
+  const order = []; for (let k = 0; k < 8; k++) { E2.run(3); const a = E2.G.TEACH.active; if (E2.G.mode === 'cut') { order.push('S03'); E2.G.CUT.skip(); E2.run(2); continue; } if (!a) break; order.push(a.id); E2.G.TEACH.close('ok'); E2.run(15); } // 段 6：章末壁画、出场、技能壁画都走闸门，一段段等点
+  ok(E2.G.result.flow.join() === 'result,chapterClear,petEntrance,switchTeach,nextCard' && order[0] === 'S03' && order[1] === 'E' && order[2] === 'K03', 'T326 第 10 关第一次过：点「继续」先放过章，再放小穿山甲出场（' + order.join(' / ') + '）');
   E2.restore();
   // 中途关掉：下次进章页补演
   const E3 = boot({ seed: 6, store: { luoshu_save_v1: SAVE({ petStage: 5, pets: { tongque: { lv: 3, exp: 0 }, huli: { lv: 1, exp: 1 } }, petOrder: ['tongque', 'huli'], petSeen: { huli: false } }) } });
-  E3.G.mode = 'map'; E3.run(3); const c3 = E3.G.mode === 'cut'; E3.G.skipCuts(); E3.run(3);
+  E3.G.mode = 'map'; E3.run(3); const c3 = E3.G.mode === 'show'; E3.G.skipCuts(); E3.run(3);
   ok(c3 && E3.G.save.petSeen.huli === true && E3.G.mode === 'map', 'T326 拿到了还没看出场就关掉游戏：下次进章页先补演，演完擦掉记号');
   E3.restore();
   // 老存档：打过第 5、13 关但手里没有一尾狐、蚕宝宝 → 开机补上，排队演

@@ -48,7 +48,8 @@ const inR = (e, r) => { const cx = e.x + (e.w || 0) / 2, cy = e.y + (e.h || 0) /
       const s1 = await page.evaluate(() => JSON.stringify(window.__game.save.switchTeach));
       await L5.click(page, 'cardPet_tongque'); await page.waitForTimeout(250);
       const s2 = await page.evaluate(() => window.__game.save.switchTeach);
-      ok(/"step":1/.test(s1) && !s2, tag + ' T521 教换宠物：点了新来的再指回原来那只（' + s1 + '），点回去教完');
+      const many = await page.evaluate(() => window.__game.save.petOrder.length > 2); // 段 6（O04）：第三只起每来一只新的只指「点新的」一下，不再指回去
+      ok(many ? s1 === undefined && !s2 : /"step":1/.test(s1) && !s2, tag + ' T521 教换宠物：' + (many ? '已经有三只以上：点了新来的就教完（O04）' : '点了新来的再指回原来那只（' + s1 + '），点回去教完'));
     }
     ok(!page.errs.length, tag + ' 没有报错' + (page.errs[0] ? '：' + page.errs[0] : ''));
     await page.close();

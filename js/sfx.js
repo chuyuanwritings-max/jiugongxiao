@@ -107,6 +107,10 @@ const RECIPES = {
   hop2: { len: 0.5, f: (t, n) => bell(pn(9), t, 0.26) + wood(hz(57), t, 0.4) },
   hop3: { len: 0.6, f: (t, n) => bell(pn(11), t, 0.28) + wood(hz(59), t, 0.4) },
   fixDing: { len: 0.6, f: (t) => bell(pn(17), t, 0.28) * (t < 0.35 ? 1 : Math.max(0, 1 - (t - 0.35) * 4)) }, // 冲锋关宠物修好：比夸奖那声高、短（不和夸奖共用）
+  ent1: { len: 0.9, f: (t) => bell(pn(0), t, 0.3) * Math.min(1, t * 4) }, // 新宠物出场：黑处（低的一声）
+  ent2: { len: 0.3, f: (t, n) => bell(pn(5), t, 0.2) + click(t, n, 0.08) }, // 剪影定住：一声比一声紧
+  ent3: { len: 1.0, f: (t, n) => n() * env(t, 0.005, 0.25) * 0.3 + bell(pn(12), t, 0.3) }, // 一闪
+  ent4: { len: 1.4, f: run([pn(7), pn(9), pn(12), pn(14)], 0.08, 0.3) }, // 现身
   holdDone: { len: 1.2, f: (t, n) => run([pn(14), pn(12), pn(9), pn(7)], 0.06, 0.24)(t) + n() * env(t, 0.003, 0.08) * 0.15 }, // 转满：往下走的一串钟（清空了）
   // —— 老名字（别的地方还在叫）——
   coin: { len: 0.6, f: (t) => bell(pn(12), t, 0.3) },

@@ -413,7 +413,7 @@ section('复制试玩记录', () => {
   const txt = E.env.clip || '', rawLen = JSON.stringify({ game: '九宫消', fmt: 1, ver: '0.9.14', log: G.save.playLog, ev: G.T._all() }).length;
   let d = null; try { d = D.decode(txt); } catch (e) { /* 解不开 */ }
   ok(txt.slice(0, 5) === 'JGX1:' && d && d.log.length === G.save.playLog.length && d.events.length >= G.T.count() - 4, '微信里点「复制试玩记录」：拷出来是压过的（' + txt.length + ' 字，原样要 ' + rawLen + ' 字），解码工具解得开，' + (d ? d.log.length + ' 局、' + d.events.length + ' 条都在' : '解不开'));
-  ok(txt.length < rawLen * 0.5, '压到原来的一半以下（段 6 多记了演示、教学的事件名，原来是四成半；' + Math.round((txt.length / rawLen) * 100) + '%）');
+  ok(txt.length < rawLen * 0.55, '压到原来的五成半以下（段 6 第 10、11 步过渡：结束教学多记了几样事件，第 12 步收回一半以下；' + Math.round((txt.length / rawLen) * 100) + '%）');
 });
 section('开机出错不黑屏', () => {
   // 新玩家开机第一件事是放第一章的过场。画过场要新开画布：让它开不出来（老机型内存紧的时候会这样）

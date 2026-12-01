@@ -16,6 +16,7 @@ const SAVE = (o) => Object.assign({ ch1new: 1, econ: 2, seen: { M14: 1, M15: 1 }
 // 34 个画面状态：[名字, 存档, 怎么摆（在网页里跑的函数字符串）]
 const card = (i) => '(G) => { G.newPetLevel(' + i + '); G.CUT.clear(); G.cardSettle && G.cardSettle(); }';
 const play = (i) => '(G) => { G.newPetLevel(' + i + '); G.skipCuts(); G.mode = "play"; }';
+const showAt = (pre, ms) => '(G) => { G.TEACH.clear(); G.closeEvo(); ' + pre + ' const a = G.TEACH.active; if (a) { a.r.seek(' + ms + '); a.r.held = true; } }'; // 段 6：开一段演示，停在第 ms 毫秒（先清掉上一个画面停住的那段）
 const STATES = [
   ['主菜单', SAVE(), '(G) => { G.mode = "home"; }'],
   ['章页_新存档', SAVE({ petStage: 0, pets: {}, petOrder: [], activePet: null, slots: {}, dan: 0 }), '(G) => { G.mode = "map"; }'],
@@ -41,6 +42,19 @@ const STATES = [
   ['设置_试玩版', SAVE(), '(G) => { G.setPlaytest(true); G.mode = "settings"; }'],
   ['设置_正式版', SAVE(), '(G) => { G.setPlaytest(false); G.mode = "settings"; }'],
   ['设置_按着重新开始', SAVE(), '(G) => { G.setPlaytest(true); G.mode = "settings"; G.holdReset(1.2); }'],
+  // 段 6 第 12 步：多出来的 12 个画面状态（段 6 细设计附录 A-7）。演示停在写好的那一毫秒（held = 不再往下走），截图、T676 用
+  ['壁画_M03第一次锁着', SAVE({ petStage: 3, slots: slots(3) }), showAt('G.newPetLevel(3); G.skipCuts(); G.mode = "play"; delete G.save.seen.M03; G.showClip("M03", { pet: "tongque", lv: 3 });', 2400)],
+  ['壁画_M10重看', SAVE({ petStage: 8, slots: slots(8) }), showAt('G.newPetLevel(6); G.skipCuts(); G.mode = "play"; G.save.seen.M10 = 1; G.showClip("M10", { pet: "tongque", lv: 3 });', 4200)],
+  ['技能壁画_K03', SAVE(), showAt('G.newPetLevel(11); G.skipCuts(); G.mode = "play"; G.save.seen.K03 = 1; G.showClip("K03", { pet: "baozhu", lv: 3 });', 3600)],
+  ['宠物园_演示板G环', SAVE({ pets: { tongque: { lv: 2, exp: 0 } }, petOrder: ['tongque'] }), showAt('G.openCamp(); G.openGainDemo("tongque", 2);', 2900)],
+  ['宠物园_演示板G啄', SAVE({ pets: { tongque: { lv: 3, exp: 0 } }, petOrder: ['tongque'] }), showAt('G.openCamp(); G.openGainDemo("tongque", 3);', 2000)],
+  ['出场_黑影定住', SAVE(), showAt('G.openCamp(); G.save.seen = {}; G.playEntrance("huli");', 2000)],
+  ['出场_现身', SAVE(), showAt('G.openCamp(); G.save.seen = {}; G.playEntrance("huli");', 4000)],
+  ['主线_S02', SAVE(), showAt('G.mode = "map"; G.showClip("S02", { chapter: 1 });', 2000)],
+  ['主线_章末壁画第三格', SAVE(), showAt('G.mode = "map"; G.showClip("S03", { chapter: 0, owned: ["tongque", "huli"] });', 4000)],
+  ['章页_轮上亮1瓣', SAVE({ petStage: 10, slots: slots(10), pets: { tongque: { lv: 4, exp: 0 }, huli: { lv: 3, exp: 0 } }, petOrder: ['tongque', 'huli'] }), '(G) => { G.mode = "map"; }'],
+  ['放映室_目录', SAVE(), '(G) => { G.setPlaytest(true); G.mode = "settings"; G.openReels(); G.room.tab = "skill"; G.reelPick("K01"); }'],
+  ['放映室_放映中', SAVE(), '(G) => { G.setPlaytest(true); G.mode = "settings"; G.openReels(); G.room.tab = "mural"; G.reelPick("M03"); G.room.r.seek(2400); G.room.step = true; }'],
 ];
 const SEG6_STATES = STATES.slice(34).map((s) => s[0]); // 段 6 多出来的 12 个（截图、T676 用；段 5 的总检查只查前 34 个）
 async function launch() { return chromium.launch({ args: ['--mute-audio'] }); }

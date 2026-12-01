@@ -1,5 +1,5 @@
 // 段 5 第 10、11 步：主菜单、设置（细设计三-6、三-7，第四节 T538–T542；R-008、R-164、R-178）
-// T538 主菜单有名字和版本号：画了「九宫捉妖」和「试玩版 + 版本号」；版本号在内容底以上
+// T538 主菜单有名字和版本号：画了「爆爆小妖」（R-193 改名）和「试玩版 + 版本号」；版本号在内容底以上
 // T539 主菜单的 ▶：有存盘直接回那一盘；没有到章页
 // T540 设置页的回去和开关：回去按钮在胶囊行；声音、震动关着时图标是灰的，没有画斜线
 // T541 重新开始要按住：按 1 秒松手存档不变；按满 2 秒回到新存档；按着的时候画了宠物、丹袋、关卡格
@@ -12,8 +12,8 @@ const { ok, done } = L5.counter();
     const page = await L5.open(browser, w, h), tag = w + '×' + h;
     await L5.setState(page, L5.STATES.find((s) => s[0] === '主菜单'), 500);
     const r = await page.evaluate(() => { const G = window.__game; G.setDrawLog(true); G.redraw(); const d = G.drawLog.slice(); G.setDrawLog(false); return { texts: d.filter((e) => e.what === 'text').map((e) => ({ s: e.s, y: e.y })), bottom: G.contentBottom(), ver: G.version, set: G.buttons().find((b) => b.id === 'homeSettings'), cap: G.capsule }; });
-    const name = r.texts.find((t) => t.s === '九宫捉妖'), ver = r.texts.find((t) => t.s === '试玩版 ' + r.ver);
-    ok(name && ver && ver.y < r.bottom && r.set && r.set.y + r.set.h / 2 >= r.cap.top && r.set.y + r.set.h / 2 <= r.cap.bottom, tag + ' T538 主菜单画了「九宫捉妖」和「试玩版 ' + r.ver + '」，版本号在内容底以上（' + (ver && Math.round(ver.y)) + ' < ' + r.bottom + '），设置在左上角胶囊那一行');
+    const name = r.texts.find((t) => t.s === '爆爆小妖'), ver = r.texts.find((t) => t.s === '试玩版 ' + r.ver);
+    ok(name && ver && ver.y < r.bottom && r.set && r.set.y + r.set.h / 2 >= r.cap.top && r.set.y + r.set.h / 2 <= r.cap.bottom, tag + ' T538 主菜单画了「爆爆小妖」和「试玩版 ' + r.ver + '」，版本号在内容底以上（' + (ver && Math.round(ver.y)) + ' < ' + r.bottom + '），设置在左上角胶囊那一行');
     if (w === 390) {
       // T539
       await L5.setState(page, L5.STATES.find((s) => s[0] === '主菜单'), 400);

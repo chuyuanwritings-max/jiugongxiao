@@ -1,0 +1,7 @@
+// 放映室目录上的短名（段 6 第 12 步从 main.js 挪出来；带字，只给测试员看，不进放映框）。tools/reel_list.js 也用它打印清单
+const NAMES = { L01: '第1关拖块', L02: '竖着大格也消', L03: '抓墨怪', L04: '能量环', L05: '拖羽毛', L06: '墨怪会爬', L07: '换宠物', L08: '拖火团', L09: '冲锋关只管塞', L10: '金属', L11: '头目', L12: '拖爪子', L13: '土堆', L14: '墨苔怪', L15: '拖丝', L16: '粘墨怪', L17: '拖水珠', L18: '泥沼怪', L19: '救命', L20: '请帮手',
+  O01: '喂丹升级', O02: '回宠物园', O03: '新宠物出场', O04: '换宠物', O05: '带对的发光', O06: '重打拿丹', O07: '每关拿几颗丹', O08: '长大完全体',
+  M01: '凑满就消', M02: '抓墨怪', M03: '墨怪会爬', M04: '墨苔怪', M05: '粘墨怪', M06: '大墨怪', M07: '泥沼怪', M08: '金属', M09: '土堆', M10: '冲锋关', M11: '能量环', M12: '丹槽', M13: '一拨一拨', M14: '救命', M15: '请帮手',
+  A04: '开局·墨怪爬走', A08: '开局·金属不炸', A10: '开局·头目跳', A12: '开局·土堆不炸', A13: '开局·墨苔留墨', A17: '开局·粘墨吐泥', A20: '开局·泥沼吐泥', X01: '堵住', X02_1: '救命跳3格', X02_2: '救命跳2格', X02_3: '救命跳1格', X04: '卡住提示', S01: '第一章开场', S02: '第二章开场', S03: '第一章章末', S04: '第二章章末', W1: '轮亮金', W2: '轮亮土' };
+const nameOf = (e, PG) => NAMES[e.id] || (e.group === 'skill' ? PG.PETS[PG.PETS[e.params.pet].evo && e.params.lv >= 5 ? (e.params.lv >= 10 ? PG.PETS[PG.PETS[e.params.pet].evo].evo : PG.PETS[e.params.pet].evo) : e.params.pet].name : e.group === 'gain' ? PG.PETS[e.pet].name + '升' + e.lv + '级' : /^E_/.test(e.id) ? PG.PETS[e.params.pet].name + '出场' : /^V_/.test(e.id) ? PG.PETS[e.pet].name + (e.lv === 5 ? '长大' : '完全体') : /^X03_/.test(e.id) ? PG.PETS[e.id.slice(4)].name + '冲锋修' : /^P_/.test(e.id) ? PG.PETS[e.id.slice(2)].name + '比划' : e.id);
+module.exports = { NAMES, nameOf };

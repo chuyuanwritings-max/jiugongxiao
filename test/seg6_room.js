@@ -34,16 +34,15 @@ const EXPECT = (() => { const o = [], p2 = (i) => String(i).padStart(2, '0'), P 
   const res = [];
   for (const e of ready) {
     if (e.kind === 'live') {
-      await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.reelPick(id); }, e.id);
-      const m = await page.evaluate(() => window.__game.mode); let back = false;
-      for (let w = 0; w < 64 && !back; w++) { await page.waitForTimeout(250); back = (await page.evaluate(() => window.__game.mode)) === 'reels'; }
-      res.push({ id: e.id, ok: m !== 'reels' && back });
+      // 实景段（段 6 第 12 步起 49 段）：钟由测试一帧帧往前推（每帧 50 毫秒，最多推 45 秒），不用真等；演完自己回到放映室、没有出错记录
+      const r = await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.T.flush(); const n0 = G.T.total(); G.reelPick(id); const m = G.mode; let n = 0; while (G.mode !== 'reels' && n++ < 900) G.teachTick(0.05); G.T.flush(); const errs = G.T._all().slice(n0).filter((x) => x[1] === 'X').map((x) => String(x.slice(2, 4))); return { m, back: G.mode === 'reels', sec: n * 0.05, errs }; }, e.id);
+      res.push({ id: e.id, ok: r.m !== 'reels' && r.back && !r.errs.length, why: r.m === 'reels' ? '没开演' : !r.back ? '45 秒没回来' : r.errs[0] });
     } else {
       const r = await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.reelPick(id); const room = G.room; if (room.evo) { room.evo.t = G.clock - 6.3; G.redraw(); } if (room.r) room.r.seek(room.r.len); G.setDrawLog(true); G.redraw(); const d = G.drawLog.slice(); G.setDrawLog(false); const a = d.findIndex((x) => x.what === 'layer' && x.name === 'reelStage'), z = d.findIndex((x) => x.what === 'layer' && x.name === 'reelStageEnd'); return { n: a >= 0 && z > a ? z - a - 1 : 0, done: room.r ? room.r.done : !!room.evo }; }, e.id);
       res.push({ id: e.id, ok: r.n > 0 && r.done });
     }
   }
-  const badPlay = res.filter((x) => !x.ok).map((x) => x.id);
+  const badPlay = res.filter((x) => !x.ok).map((x) => x.id + (x.why ? '（' + x.why + '）' : ''));
   ok(res.length && !badPlay.length, 'T611 能放的 ' + res.length + ' 项逐个点开、快进着放到完：不报错、每段都画出东西、放完停在最后一帧；实景段演完自己回到放映室' + (badPlay.length ? '：' + badPlay.join('、') + ' 不对' : '') + (notYet.length ? '（还没做的 ' + notYet.length + ' 项，后面几步补：' + notYet.slice(0, 6).join('、') + '……）' : ''));
   // T612 放映框里没有字：每隔 200 毫秒采一帧，画图记录里「字」0 条；再把写字的调用全接住，只许出现数字（计数器）
   const t12 = await page.evaluate(() => { const G = window.__game, out = { frames: 0, text: 0, words: [] }; const ctx = G.ctx2d(), f0 = ctx.fillText, s0 = ctx.strokeText; let grab = false; ctx.fillText = function (s, ...a) { if (grab && !/^\d+$/.test(String(s))) out.words.push(String(s)); return f0.call(this, s, ...a); }; ctx.strokeText = function (s, ...a) { if (grab && !/^\d+$/.test(String(s))) out.words.push(String(s)); return s0.call(this, s, ...a); };
@@ -54,8 +53,8 @@ const EXPECT = (() => { const o = [], p2 = (i) => String(i).padStart(2, '0'), P 
   await S6.setState(page, ['', S6.SAVE({ dan: 7 }), '(G) => { G.setPlaytest(true); G.mode = "settings"; }'], 500);
   const before = await page.evaluate(() => { const G = window.__game; G.T.flush(); return { save: JSON.stringify(G.save), store: localStorage.getItem('luoshu_save_v1'), n: G.T.total() }; });
   await S6.click(page, 'setReels'); await page.waitForTimeout(200);
-  const pick10 = ready.filter((e) => e.kind !== 'live').slice(0, 7).map((e) => e.id).concat(['A04', 'X01', 'X04'].filter((id) => ready.find((e) => e.id === id)));
-  for (const id of pick10) { await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.reelPick(id); }, id); for (let w = 0; w < 50; w++) { await page.waitForTimeout(200); if ((await page.evaluate(() => window.__game.mode)) === 'reels') break; } }
+  const pick10 = ready.filter((e) => e.kind !== 'live').slice(0, 7).map((e) => e.id).concat(['A04', 'X01', 'X04', 'L05', 'L19', 'O01', 'O02', 'O08'].filter((id) => ready.find((e) => e.id === id))); // 段 6 第 12 步：加几段会喂丹、结算、进化、输了的实景
+  for (const id of pick10) { await page.evaluate((id) => { const G = window.__game; G.mode = 'reels'; G.reelPick(id); }, id); await page.waitForTimeout(400); await page.evaluate(() => { const G = window.__game; let n = 0; while (G.mode !== 'reels' && n++ < 900) G.teachTick(0.05); }); }
   await page.evaluate(() => { window.__game.mode = 'reels'; }); await page.waitForTimeout(150);
   await S6.click(page, 'reelBack'); await page.waitForTimeout(300);
   const after = await page.evaluate((n0) => { const G = window.__game; G.T.flush(); const ev = G.T._all(), k = G.T.total() - n0; return { save: JSON.stringify(G.save), store: localStorage.getItem('luoshu_save_v1'), added: ev.slice(ev.length - k).map((e) => e[1] + ':' + (e[2] || '')), mode: G.mode }; }, before.n);

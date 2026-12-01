@@ -5,6 +5,7 @@
 // 不依赖 main.js：init 时把要用的东西传进来，Node 里也能读。
 const PAL = require('./palette.js'), D = require('./draw.js');
 let A = null; // init 传进来的：{ REEL, LY, clip(id), save(), persist(), rec(), sound(), haptic(), icon(), button(), W, H, T }
+let AUTO = null; // 放映室实景段里：所有演示不锁、演完多久自己收（毫秒）；平时 null
 const Q = []; // 排队的下一段
 let cur = null; // 正在演的：{ id, r, lock, layout, frame, then, t, done, doneAt, closeAt, shakeAt, opts }
 function init(o) { A = o; }
@@ -16,7 +17,8 @@ function show(id, params, opts) {
   opts = opts || {};
   const clip = A.clip(id);
   if (!clip) { if (opts.then) opts.then(); return false; }
-  const key = opts.key || id, lock = opts.lock !== undefined ? !!opts.lock : !!clip.lock && !seenN(key);
+  const key = opts.key || id, lockW = opts.lock !== undefined ? !!opts.lock : !!clip.lock && !seenN(key);
+  let lock = lockW; if (AUTO !== null) { lock = false; opts = Object.assign({}, opts, { autoClose: AUTO }); } // 放映室的实景段：不锁，演完 AUTO 毫秒自己收
   const layout = opts.layout || (clip.sides ? 'pair' : clip.panes ? 'mural' : 'full');
   let r = null; try { r = A.REEL.open(clip, { params, frame: { x: 0, y: 0, w: 10, h: 10 }, layout }); } catch (err) { const s = A.save(); if (!s.seen) s.seen = {}; s.seen[key] = Math.max(1, s.seen[key] || 0); A.persist(); A.rec('b', 'showErr_' + id); if (A.onError) A.onError('show ' + id, err); if (opts.then) opts.then(); return false; }
   cur = { id, key, r, lock, layout, okId: opts.okId || null, then: opts.then || null, t: 0, done: false, doneAt: -1, closeAt: -1, shakeAt: -9, opts, params };
@@ -101,4 +103,5 @@ function restartIfPlaying() { if (cur && !cur.done && cur.closeAt < 0) { cur.r.r
 // 测试专用：不管锁不锁，马上演完并关掉（G.skipShow / G.skipCuts 调它）。返回关掉了几段
 function skipForTest() { let n = 0; while (cur && n < 20) { const c = cur; if (c.closeAt < 0) close('ok'); finish(); n++; } return n; }
 function clear() { cur = null; Q.length = 0; }
-module.exports = { init, show, queue, update, draw, touch, close, skipForTest, clear, restartIfPlaying, seen: seenN, get active() { return cur; }, get queued() { return Q.length; }, okLit, frames: () => (cur ? frames() : null) };
+function setAuto(ms) { AUTO = ms === undefined ? null : ms; }
+module.exports = { setAuto, init, show, queue, update, draw, touch, close, skipForTest, clear, restartIfPlaying, seen: seenN, get active() { return cur; }, get queued() { return Q.length; }, okLit, frames: () => (cur ? frames() : null) };

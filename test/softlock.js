@@ -413,7 +413,45 @@ section('复制试玩记录', () => {
   const txt = E.env.clip || '', rawLen = JSON.stringify({ game: '九宫消', fmt: 1, ver: '0.9.14', log: G.save.playLog, ev: G.T._all() }).length;
   let d = null; try { d = D.decode(txt); } catch (e) { /* 解不开 */ }
   ok(txt.slice(0, 5) === 'JGX1:' && d && d.log.length === G.save.playLog.length && d.events.length >= G.T.count() - 4, '微信里点「复制试玩记录」：拷出来是压过的（' + txt.length + ' 字，原样要 ' + rawLen + ' 字），解码工具解得开，' + (d ? d.log.length + ' 局、' + d.events.length + ' 条都在' : '解不开'));
-  ok(txt.length < rawLen * 0.55, '压到原来的五成半以下（段 6 第 10、11 步过渡：结束教学多记了几样事件，第 12 步收回一半以下；' + Math.round((txt.length / rawLen) * 100) + '%）');
+  ok(txt.length < rawLen * 0.5, '压到原来的一半以下（段 6 第 10、11 步临时放宽到五成半，第 12 步收回；' + Math.round((txt.length / rawLen) * 100) + '%）');
+});
+// ---------- 段 6 第 12 步（T680）：演示、放映室也不许卡死 ----------
+const lockedMural = (seed) => { // 第 4 关第一次进：盘面进场后弹 M03（锁着）
+  const E = boot({ seed, store: { luoshu_save_v1: OLD({ petStage: 3, seen: { M02: 1, M11: 1 }, taught: { L19: { ok: 1 } } }) } }), { G, run, tap, btn } = E;
+  G.newPetLevel(3); run(3); for (let n = 0; n < 60 && G.mode !== 'show'; n++) { if (G.mode === 'start') { run(10); tap(btn('startGo')); } run(3); }
+  return E;
+};
+const finishShow = (E) => { const { G, run, tap, btn } = E; for (let n = 0; n < 600 && G.mode === 'show'; n++) { run(1); const b = btn('introOk'); if (b) tap(b); } };
+section('演示中切到后台', () => {
+  const E = lockedMural(61), { G, run } = E;
+  const a0 = G.TEACH.active && G.TEACH.active.id, lock0 = G.TEACH.active && G.TEACH.active.lock; run(120); const t1 = G.TEACH.active ? G.TEACH.active.r.t : -1;
+  E.env.hide(); run(30); E.env.show(); run(2); const t2 = G.TEACH.active ? G.TEACH.active.r.t : -1, lock2 = G.TEACH.active && G.TEACH.active.lock;
+  finishShow(E); run(80); for (let n = 0; n < 200 && G.g && G.g._dragAt && G.clock < G.g._dragAt; n++) run(5);
+  const m = G.PG.bestMove(G.g, 1); const moves0 = G.g.moves; if (m) dragTo(E, m.i, m.r, m.c); run(30);
+  ok(a0 === 'M03' && lock0 && t1 > 1000 && t2 >= 0 && t2 < t1 && lock2 && G.mode === 'play' && G.g.moves === moves0 + 1 && noWatchdog(E), 'T680 壁画演到第 ' + Math.round(t1) + ' 毫秒切到后台再回来：这一段从头放（回到第 ' + Math.round(t2) + ' 毫秒）、还是锁着；演完点 ▶ 回到关里，拖得动块' + (G.mode !== 'play' || G.g.moves !== moves0 + 1 ? '（' + G.mode + ' 手数 ' + moves0 + '→' + G.g.moves + '）' : ''));
+});
+section('演示中连点回去', () => {
+  const E = lockedMural(62), { G, run, touch, tap, btn } = E;
+  const bk = G.LY.rect('play.back');
+  for (let n = 0; n < 12; n++) { touch('down', bk.x + bk.w / 2, bk.y + bk.h / 2); run(1); touch('up', bk.x + bk.w / 2, bk.y + bk.h / 2); run(8); }
+  const still = G.mode === 'show' && G.TEACH.active && G.TEACH.active.id === 'M03';
+  finishShow(E); run(60);
+  const inPlay = G.mode === 'play'; tap(btn('map')); run(10);
+  ok(still && inPlay && G.mode === 'map' && !!btn('home') && noWatchdog(E), 'T680 壁画锁着时连点左上角回去的位置 12 下：壁画照演、不跳走；演完点 ▶ 回到关里，再点回去回到章页（' + G.mode + '），章页能点');
+});
+section('实景段演到一半退出放映室', () => {
+  const E = boot({ seed: 63, store: { luoshu_save_v1: OLD({ dan: 9 }) } }), { G, run, tap, btn } = E;
+  run(20); if (G.mode === 'show') G.skipShow(); G.setPlaytest(true); G.mode = 'settings'; run(5);
+  const before = JSON.stringify(G.save), store0 = E.store.luoshu_save_v1;
+  tap(btn('setReels')); run(5);
+  const res = [];
+  for (const id of ['L05', 'O01', 'X02_1', 'L19']) {
+    G.reelPick(id); run(150); const m1 = G.mode;
+    const back = btn('map') || btn('campBack') || btn('home') || btn('tomap'); if (back) tap(back); else G.mode = 'home'; run(10);
+    res.push(id + ':' + m1 + '→' + G.mode); if (G.mode !== 'reels') { G.liveEnd(); run(3); }
+  }
+  tap(btn('reelBack')); run(5);
+  ok(res.every((x) => /→reels$/.test(x)) && G.mode === 'settings' && !!btn('setReels') && JSON.stringify(G.save) === before && E.store.luoshu_save_v1 === store0 && noWatchdog(E), 'T680 放映室里实景段演到一半点回去（' + res.join('、') + '）：回到放映室，再回去是设置页、能点；存档和手机里存的原样');
 });
 section('开机出错不黑屏', () => {
   // 新玩家开机第一件事是放第一章的过场。画过场要新开画布：让它开不出来（老机型内存紧的时候会这样）

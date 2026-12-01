@@ -1,4 +1,5 @@
-// 洛书九宫 原型 0.3：旅程地图 + 15 关（照 Woodoku 旅程）、经典 3 分钟拼画、拖块、特效、结算、画册。规则全在 core.js，关卡在 levels.js。
+// 《爆爆小妖》主程序（九宫消 + 宠物）：章页、关牌、关里、结算、宠物园、设置、放映室的画面和流程。规则在 petgame.js / core.js，关卡在 chapter1.js、chapter2.js（petlevels.js 汇总），
+// 演示走 reel.js（播放器）+ reels.js（分镜表）+ teach.js（第一次不能点掉的闸门）。旧的旅程地图、经典拼画、三件道具（ITEMS）早拆了（段 6 第 12 步删掉最后的 ITEMS 表）。
 const P = require('./platform.js');
 const C = require('./config.js');
 const core = require('./core.js');
@@ -41,7 +42,7 @@ const TIMING = {
   shake: [[1, 6], [1.5, 10], [2, 16]], // 越抖越快三档：还剩 3 / 2 / 1 手 → [像素, 一秒抖几下]
   // 段 6（细设计附录 C，全是起始值；段 8 和 Cc 在放映室里一起调，只改这一节）
   reel: { handIn: 200, handPress: 160, handDrag: 700, handLift: 120, handHold: 420, handOut: 200, handRest: 400, handTapRest: 720, handHush: 250, handRetry: 1500, handAgain: 8000,
-    paneSwitch: 180, paneHold: 300, paneDim: 0.35, showIn: 180, showOut: 180, okReady: 150, greyShake: 240, showAutoClose: 800, lockMax: 6000,
+    paneSwitch: 180, paneHold: 300, paneDim: 0.35, showIn: 180, showOut: 180, okReady: 150, greyShake: 240, showAutoClose: 800, lockMax: 6000, liveAutoClose: 500,
     nod: 560, shakeHead: 560, bristle: 600, look: 300, hop2: 560, carryLand: 300, carryFly: 700, carryHover: 400, carryBack: 260,
     bumpLean: 120, bumpGo: 140, bumpBack: 120, bumpFoot: 200, revFly: 260, revLand: 120, revHop: 280, revBack: 260, revBreakStep: 40,
     openWait: 400, openAfter: 300, fixDingAt: 120, ent: [600, 900, 900, 500, 1100, 600], evoLock: 5400, wheelFly: 420, wheelHit: 220, wheelOn: 300, adSpin: 3000 },
@@ -54,11 +55,6 @@ const COL = {
   ink: PAL.BASE.line, steam: PAL.BASE.cream, text: PAL.BASE.cream, dim: PAL.grey, hot: PAL.brass.lit,
 };
 const KEY = 'luoshu_save_v1';
-const ITEMS = [
-  { id: 'sparrow', name: '铜雀', tip: '消掉正中间的大格 +5 秒' },
-  { id: 'crossbow', name: '连弩车', tip: '连击 3 射穿一行' },
-  { id: 'turtle', name: '蒸汽龟', tip: '堆死时送单格' },
-];
 
 function freshSave() {
   return {
@@ -226,7 +222,9 @@ const CUT = {
 };
 let startCard = null; // 进关前的关卡卡片：{ t, i, next }
 // 演完一段主线：记旧的「看过」（回退老版本还认得）；章末壁画记下回章页要点亮哪一瓣
-function storyDone(it) { save.cutSeen[it.key] = true; if (it.ch !== undefined) save.wheelQ = it.ch; persist(); }
+function storyDone(it) { save.cutSeen[it.key] = true; if (it.ch !== undefined) { save.wheelQ = it.ch; storyCoda(it.ch); } persist(); }
+// 附录 A-8：章末壁画后的那一句尾声（全量设计第 130 条）这一段不做，只留空口子（旋律不由 Claude 写，等音乐 AI）
+function storyCoda(ch) { return ch; }
 // 章末壁画第二格画的是存档里真有的那几只——刚送的、还没演出场的不算（第 145 条：新宠物先在出场里露面）
 const storyOwned = () => save.petOrder.filter((id) => save.petSeen[id] !== false && entranceQ.indexOf(id) < 0).slice(0, 5);
 // 排着的主线一段段放（盖在原来那页上面，原来那页停住）
@@ -800,8 +798,10 @@ const SOUND_OF = {
   cardOut: 'cardOut', cardBack: 'cardBack', slotOn1: 'slotOn1', slotOn2: 'slotOn2', slotOn3: 'slotOn3', danIn: 'danIn', bagOut: 'bagOut', waveDone: 'waveDone', holdTick: 'holdTick', holdDone: 'holdDone',
   // 段 6（附录 A-8）
   bump2: 'bump2', revHop1: 'hop1', revHop2: 'hop2', revHop3: 'hop3', fixDing: 'fixDing', ent1: 'ent1', ent2: 'ent2', ent3: 'ent3', ent4: 'ent4', wheelCrack: 'wheelCrack', inkFlow: 'inkFlow', wheelLit: 'wheelLit',
+  // 段 6 第 12 步：壁画板、▶、手指、环、广告页的小电视（teach.js / reel.js 直接叫同名的）
+  showOpen: 'showOpen', pane1: 'pane1', pane2: 'pane2', pane3: 'pane3', okReady: 'okReady', greyTap: 'greyTap', handTap: 'handTap', ringMerge: 'ringMerge', adSpin: 'tvSpin',
 };
-const NEW_SOUNDS = ['claw', 'spit', 'stomp', 'turn', 'bump', 'ringtick', 'ringfull', 'crack', 'ding', 'tick', 'cardOut', 'cardBack', 'slotOn1', 'slotOn2', 'slotOn3', 'danIn1', 'danIn2', 'danIn3', 'bagOut', 'waveDone', 'holdTick', 'holdDone', 'bump2', 'hop1', 'hop2', 'hop3', 'fixDing', 'ent1', 'ent2', 'ent3', 'ent4', 'wheelCrack', 'inkFlow', 'wheelLit']; // 段 4、段 5、段 6 新加的，第一次碰屏幕后预先算好
+const NEW_SOUNDS = ['claw', 'spit', 'stomp', 'turn', 'bump', 'ringtick', 'ringfull', 'crack', 'ding', 'tick', 'cardOut', 'cardBack', 'slotOn1', 'slotOn2', 'slotOn3', 'danIn1', 'danIn2', 'danIn3', 'bagOut', 'waveDone', 'holdTick', 'holdDone', 'bump2', 'hop1', 'hop2', 'hop3', 'fixDing', 'ent1', 'ent2', 'ent3', 'ent4', 'wheelCrack', 'inkFlow', 'wheelLit', 'showOpen', 'pane1', 'pane2', 'pane3', 'okReady', 'greyTap', 'handTap', 'ringMerge', 'tvSpin']; // 段 4、段 5、段 6 新加的，第一次碰屏幕后预先算好
 let soundsWarm = false;
 // ---------- 爽感：照点子卡的节拍表 ----------
 const BEATS = {
@@ -883,7 +883,7 @@ function endGame() {
 }
 function continueAfterAd(fn) {
   ad = { until: clock + C.adSec, done: fn };
-  mode = 'ad';
+  mode = 'ad'; P.sound(SOUND_OF.adSpin, 0.4); // 段 6 第 12 步：小电视转起来那一声（tvSpin）
 }
 
 // ---------- 更新 ----------
@@ -1468,7 +1468,7 @@ function flyPos(f, a) { const to = flyTarget(f), k = Math.max(0, Math.min(1, a))
 function flyTarget(f) { if (f.to === 'ring') return ringCenter(); const p = D.counter.pos[f.to]; return p ? { x: p.cx, y: p.cy } : { x: W / 2, y: L.top + 40 }; }
 function drawFlyer(f) {
   const t = clock - f.t0; if (t < 0) return;
-  const pop = TIMING.flyPop / 1000, travel = f.dur - pop, a = (t - pop) / travel, sc = t < pop ? 1 + 0.25 * Math.sin((t / pop) * Math.PI / 2) : 1.25 - 0.25 * Math.max(0, a);
+  const pop = TIMING.flyPop / 1000, travel = f.dur - pop, a = (t - pop) / travel, sc = t < pop ? 1 + 0.25 * Math.sin((t / pop) * Math.PI / 2) : 1.25 - 0.25 * Math.min(1, Math.max(0, a)); // 段 6 第 12 步：飞过头还没收掉的那一帧（放映室快进时撞到过）半径不许变负
   const p = t < pop ? f.from : flyPos(f, a);
   const tn = f.tone || (f.icon === 'flame' ? PAL.TONES.huo : f.icon === 'mon' ? PAL.foe : f.icon === 'light' ? PAL.TONES.jin : CH.elem !== undefined ? PAL.elem(CH.elem) : PAL.brass);
   if (t >= pop && a > 0.05) { const pts = []; for (let i = 6; i >= 0; i--) pts.push(flyPos(f, Math.max(0, a - i * 0.06))); D.stroke(ctx, pts, f.icon === 'light' ? 3 : 5, tn.lit, 1); } // 身后一道喷漆线
@@ -1924,7 +1924,7 @@ function drawHome() {
   // 段 5 第 10 步（细设计三-6，R-008）：左上角胶囊那一行放设置（主菜单没有回去）；游戏名在内容顶下面（小字那一行不留位置，正式的涂鸦 logo 换图时用同一个框）
   sysButton('homeSettings', LY.rect('home.settings'), 'gear', () => { settingsFrom = 'home'; mode = 'settings'; });
   const rTi = LY.rect('home.title'), kt = LY.k('home.title', rTi);
-  textW('九宫捉妖', rTi.x + rTi.w / 2, rTi.y + rTi.h / 2, Math.round(40 * kt), COL.brassLight); // 11-28 改名（Cc 定，小琦起的）；0.9.24 游戏名字一定留着（Cc：「主页上面得有游戏名字啊，大哥，那个文字你不能删啊」）
+  textW('爆爆小妖', rTi.x + rTi.w / 2, rTi.y + rTi.h / 2, Math.round(40 * kt), COL.brassLight); // 11-28 改名（Cc 定，小琦起的）；11-30 再改「爆爆小妖」（台账 R-193）；0.9.24 游戏名字一定留着（Cc：「主页上面得有游戏名字啊，大哥，那个文字你不能删啊」）
   drawHomeButtons();
 }
 // 主视觉整张底图（缩放 + 顶上夜空 + 上下渐暗）只画一次，存进离屏画布，以后每帧原样贴上（0.8.4：每帧缩放一张 1080×1920 的大图会卡）
@@ -2036,11 +2036,8 @@ function drawSettings() {
 // 目录带字（编号 + 中文短名，测试员才看得到）；放映框里一个字都没有（T612 只查放映框）
 const REEL_TABS = ['lesson', 'out', 'mural', 'skill', 'gain', 'scene', 'live', 'story'];
 const REEL_TAB_NAME = { lesson: '局内', out: '局外', mural: '壁画', skill: '技能', gain: '升级', scene: '出场进化', live: '关里演出', story: '主线' };
-const REEL_NAME = { L01: '第1关拖块', L02: '竖着大格也消', L03: '抓墨怪', L04: '能量环', L05: '拖羽毛', L06: '墨怪会爬', L07: '换宠物', L08: '拖火团', L09: '冲锋关只管塞', L10: '金属', L11: '头目', L12: '拖爪子', L13: '土堆', L14: '墨苔怪', L15: '拖丝', L16: '粘墨怪', L17: '拖水珠', L18: '泥沼怪', L19: '救命', L20: '请帮手',
-  O01: '喂丹升级', O02: '回宠物园', O03: '新宠物出场', O04: '换宠物', O05: '带对的发光', O06: '重打拿丹', O07: '每关拿几颗丹', O08: '长大完全体',
-  M01: '凑满就消', M02: '抓墨怪', M03: '墨怪会爬', M04: '墨苔怪', M05: '粘墨怪', M06: '大墨怪', M07: '泥沼怪', M08: '金属', M09: '土堆', M10: '冲锋关', M11: '能量环', M12: '丹槽', M13: '一拨一拨', M14: '救命', M15: '请帮手',
-  A04: '开局·墨怪爬走', A08: '开局·金属不炸', A10: '开局·头目跳', A12: '开局·土堆不炸', A13: '开局·墨苔留墨', A17: '开局·粘墨吐泥', A20: '开局·泥沼吐泥', X01: '堵住', X02_1: '救命跳3格', X02_2: '救命跳2格', X02_3: '救命跳1格', X04: '卡住提示', S01: '第一章开场', S02: '第二章开场', S03: '第一章章末', S04: '第二章章末', W1: '轮亮金', W2: '轮亮土' };
-const reelName = (e) => REEL_NAME[e.id] || (e.group === 'skill' ? PG.PETS[PG.PETS[e.params.pet].evo && e.params.lv >= 5 ? (e.params.lv >= 10 ? PG.PETS[PG.PETS[e.params.pet].evo].evo : PG.PETS[e.params.pet].evo) : e.params.pet].name : e.group === 'gain' ? PG.PETS[e.pet].name + '升' + e.lv + '级' : /^E_/.test(e.id) ? PG.PETS[e.params.pet].name + '出场' : /^V_/.test(e.id) ? PG.PETS[e.pet].name + (e.lv === 5 ? '长大' : '完全体') : /^X03_/.test(e.id) ? PG.PETS[e.id.slice(4)].name + '冲锋修' : /^P_/.test(e.id) ? PG.PETS[e.id.slice(2)].name + '比划' : e.id);
+const REELN = require('./reelnames.js');
+const reelName = (e) => REELN.nameOf(e, PG); // 短名表在 reelnames.js（tools/reel_list.js 也要用；分镜表 reels.js 里不许有汉字，T606）
 let REEL_CAT = null;
 const reelCat = () => REEL_CAT || (REEL_CAT = REELS.catalog(PG));
 const reelReady = (e) => (e.kind === 'live' ? !!e.live : e.kind === 'evo' ? true : !!(e.clip && CLIP[e.clip]));
@@ -2118,24 +2115,38 @@ function drawForgetHold(r) {
 // ---------- 实景段：存档整份拷到一边，用一份临时存档摆一个写好的小局面，照脚本自己走几手；演完回放映室、存档原样放回（不写进手机）----------
 function liveStart(L) {
   const keep = JSON.stringify(save), S = L.setup || {}, i = (S.level || 1) - 1;
-  live = { e: L, keep, end: clock + (L.len || 4000) / 1000, back: mode };
+  // free 的段：先给 12 秒的余量（壁画、开局先演），盘面空下来那一刻再照 len 定收场时间、排脚本（见 frame 里的 liveFree）
+  live = { e: L, keep, end: clock + ((L.len || 4000) + (L.free ? 12000 : 0)) / 1000, back: mode, t0: L.free ? null : clock };
   const pet = S.pet || 'tongque', lv = S.lv || 3, owned = S.owned || (i >= 1 ? [pet] : []);
-  save = Object.assign(freshSave(), { ch1new: 1, econ: EC.ECON_VER, petTutDone: i > 0 || S.tutDone === true, tutorialDone: i > 0, gardenTaught: true, feedTaught: true, petStage: S.stage !== undefined ? S.stage : i, introSeen: Object.assign({}, S.introSeen || {}), seen: Object.assign({}, S.seen || {}), taught: Object.assign({}, S.taught || {}), cutSeen: { chapter0: true, chapter1: true, clear0: true, clear1: true }, petSeen: {}, dan: S.dan || 0, slots: {}, loss: S.loss || {}, muted: JSON.parse(keep).muted, noVibrate: JSON.parse(keep).noVibrate });
-  owned.forEach((id) => { const f = lv >= 10 && PG.PETS[PG.PETS[id].evo] ? PG.PETS[PG.PETS[id].evo].evo : lv >= 5 && PG.PETS[id].evo ? PG.PETS[id].evo : id; save.pets[f] = { lv: id === pet ? lv : 3, exp: 0 }; save.petOrder.push(f); save.petSeen[f] = true; if (id === pet) save.activePet = f; });
-  try { CUT.clear(); newPetLevel(i, true); mode = 'play'; if (S.intro === false) startCard = null; } catch (err) { logErr('liveStart', err); liveEnd(); return; }
-  if (typeof S.prep === 'function') { try { S.prep(g); } catch (err) { logErr('livePrep', err); } }
-  (L.script || []).forEach((st) => timeline.push({ t: clock + st.at / 1000, fn: () => liveDo(st) }));
+  const slots = typeof S.slots === 'number' ? Object.fromEntries(Array.from({ length: S.slots }, (_, k) => [k, { s: 1 + (k % 3), got: 1 + (k % 3) }])) : {};
+  save = Object.assign(freshSave(), { ch1new: 1, econ: EC.ECON_VER, petTutDone: i > 0 || S.tutDone === true, tutorialDone: i > 0, gardenTaught: true, feedTaught: true, petStage: S.stage !== undefined ? S.stage : i, introSeen: Object.assign({}, S.introSeen || {}), seen: Object.assign({}, S.seen || {}), taught: Object.assign({}, S.taught || {}), cutSeen: { chapter0: true, chapter1: true, clear0: true, clear1: true }, petSeen: {}, dan: S.dan || 0, slots, loss: S.loss || {}, muted: JSON.parse(keep).muted, noVibrate: JSON.parse(keep).noVibrate }, S.save ? JSON.parse(JSON.stringify(S.save)) : {});
+  owned.forEach((id) => { const plv = (S.lvs && S.lvs[id]) || (id === pet ? lv : 3), f = plv >= 10 && PG.PETS[PG.PETS[id].evo] ? PG.PETS[PG.PETS[id].evo].evo : plv >= 5 && PG.PETS[id].evo ? PG.PETS[id].evo : id; save.pets[f] = { lv: plv, exp: 0 }; save.petOrder.push(f); save.petSeen[f] = true; if (id === pet) save.activePet = f; });
+  if (!save.activePet && save.petOrder.length) save.activePet = save.petOrder[0];
+  TEACH.clear(); TEACH.setAuto(TIMING.reel.liveAutoClose); // 实景段里的壁画、出场不锁，演完自己收（脚本接着走）
+  try { CUT.clear(); if (typeof L.go === 'function') L.go(GAME_API); else { newPetLevel(i, true); mode = 'play'; if (S.intro === false) startCard = null; } } catch (err) { logErr('liveStart', err); liveEnd(); return; }
+  if (typeof S.prep === 'function') { try { S.prep(g, GAME_API); } catch (err) { logErr('livePrep', err); } }
+  if (!L.free) liveScript(live);
 }
+// 盘面空下来（壁画收了、开局先演开始了）：脚本从这一刻起算
+function liveFree() {
+  if (!live || live.t0 !== null || mode !== 'play' || !g || TEACH.active || g._mural || !g._openTried) return;
+  live.t0 = clock; live.end = clock + (live.e.len || 4000) / 1000; liveScript(live);
+}
+function liveScript(lv) { (lv.e.script || []).forEach((st) => timeline.push({ t: clock + st.at / 1000, fn: () => { try { liveDo(st); } catch (err) { logErr('liveDo', err); } } })); }
 function liveDo(st) {
-  if (!live || !g || g.over && st.do !== 'revive' && st.do !== 'tap') return;
-  if (st.do === 'place') { const m = PG.bestMove(g, 1); if (!m) return; const colorsBefore = colorAt.slice(); const pev = g.place(m.i, m.r, m.c); if (!pev) return; for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juicePets(pev, colorsBefore); if (pev.win && !g._settled) settlePet(); }
-  else if (st.do === 'skill') { const tg = g.hand[3] && PG.smartSkill(g); if (!tg) return; const colorsBefore = colorAt.slice(); const pev = g.useSkill(tg); if (!pev) return; for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juicePets(pev, colorsBefore); }
-  else if (st.do === 'tap') { const b = buttons.find((x) => x.id === st.id); if (b && b.fn) b.fn(); }
-  else if (st.do === 'fn' && typeof st.fn === 'function') st.fn(g, { petFx, juicePets, ringFull, clock });
+  if (!live) return;
+  if (st.do === 'tap') { const b = buttons.find((x) => x.id === st.id); if (b && b.fn) b.fn(); return; }
+  if (st.do === 'fn' && typeof st.fn === 'function') { st.fn(g, GAME_API); return; }
+  if (!g || g.over) return;
+  if (st.do === 'place') { const m = PG.bestMove(g, 1); if (!m) return; const colorsBefore = colorAt.slice(), piece = g.hand[m.i]; const pev = g.place(m.i, m.r, m.c); if (!pev) return; for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juicePets(pev, colorsBefore); teachAfter(pev, colorsBefore, piece); if (pev.win && !g._settled) settlePet(); }
+  else if (st.do === 'skill') { const tg = g.hand[3] && ((les && les.tg && g.skillPlan(les.tg) && les.tg) || PG.smartSkill(g)); if (!tg) return; const colorsBefore = colorAt.slice(); const pev = g.useSkill(tg); if (!pev) return; for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juicePets(pev, colorsBefore); teachAfter(pev, colorsBefore); }
+  else if (st.do === 'gift') { const pt = g.team[0]; if (!pt || g.hand[3] || g.rush) return; g.hand[3] = PG.skillPieceOf(pt); g.handColor[3] = PG.PETS[pt.id].color; if (!ringSt) ringReset(); ringFull(pt, PG.energyMax(g, pt)); } // 宠物格直接给一块技能块，环满那一下照演
+  else if (st.do === 'lose') { g.over = true; g.won = false; g.reason = 'stuck'; g._ended = false; endGame(); }
 }
 function liveEnd() {
   if (!live) return;
-  const keep = live.keep; live = null; timeline = []; evoAnim = null; startCard = null;
+  const keep = live.keep; live = null; timeline = []; evoAnim = null; startCard = null; les = null; stuckHint = null; guide = null; lvScene = null; flyers = []; fx = [];
+  TEACH.clear(); TEACH.setAuto(null);
   try { save = JSON.parse(keep); } catch (e) { /* 不会发生 */ }
   P.bgm.stop(); CUT.clear(); mode = 'reels'; room.r = null; room.ended = 0;
 }
@@ -3343,7 +3354,7 @@ function drawLvScene(sz, u) {
 let guide = null; // { step: 'pet' | 'up' | 'scene' | 'demo' | 'strip', who, t, lv0 }
 function guideNext(step) { if (guide) { guide.step = step; guide.t = clock; } }
 function guideBlocks(id) {
-  if (!guide || id === 'snap') return false;
+  if (!guide || id === 'snap' || (live && id === 'campBack')) return false; // 段 6：放映室的实景段里，引导中也能点回去（回放映室）
   const allow = { pet: 'gpet_' + guide.who, up: 'feedG', demo: 'guideOk', strip: 'campPlay' }[guide.step];
   return id !== allow;
 }
@@ -3583,7 +3594,8 @@ function frameRescue() {
 }
 function frameBody() {
   const now = P.now();
-  if (live && (clock >= live.end || !['play', 'intro', 'start', 'over', 'ad', 'cut', 'show'].includes(mode))) liveEnd(); // 段 6：实景段演完、或者被点回去了：回放映室，存档放回
+  liveFree();
+  if (live && (clock >= live.end || !['play', 'intro', 'start', 'over', 'ad', 'cut', 'show'].concat(live.e.modes || []).includes(mode))) liveEnd(); // 段 6：实景段演完、或者被点回去了：回放映室，存档放回
   if (P.bgm.playing() !== null && !['play', 'intro', 'start', 'over', 'ad', 'cut'].includes(mode === 'show' ? showPrev : mode)) P.bgm.stop(); // 离开关卡（地图、宠物园、主菜单）：音乐停
   if (mode !== lastModeRec) { if (mode !== 'cut' && lastModeRec !== 'cut' && mode !== 'show' && lastModeRec !== 'show' && !(mode === 'start' && startCard && startCard.from) && !(lastModeRec === 'start' && cardFlewBack)) transAt = clock; cardFlewBack = false; if (lastModeRec !== 'reels') T.rec('m', mode); lastModeRec = mode; if (mode === 'play' && g && g.pets && !g._recL) { g._recL = true; const pt = g.team[0]; T.rec('L', g.stage && g.stage.evolve ? 'evo' : petIdx + 1, pt ? pt.id : '', pt ? pt.lv : 0, ((save.loss || {})[petIdx] || 0) + 1); } // 真进了关里才算开一关（开机时垫底摆好的盘不算） // 段 5：飞成关牌 / 飞回去本身就是换页的动画，不再整屏淡入
   if (mode === 'over' || mode === 'settings') T.prepare({ ver: VERSION, log: save.playLog || [] }); } // 到结算、设置页先把记录压好，点复制时马上能用
@@ -3702,7 +3714,7 @@ P.exposeForTest('__app', {
   overlays: [], W, H, redraw() {}, editorScenes: EDITOR_SCENES,
 });
 P.exposeForTest('__layout', LY);
-P.exposeForTest('__game', {
+const GAME_API = { // 测试口子；放映室的实景段（reels.js 的 go / fn）也用它摆局面
   get g() { return g; }, get mode() { return mode; }, set mode(v) { mode = v; }, get result() { return result; }, get save() { return save; },
   get paintIdx() { return paintIdx; }, stats, L, fingerFor, fingerForHand, skillTarget, tutorialTarget, slotCenter, buttons: () => buttons.slice(),
   get stageIdx() { return stageIdx; }, get clearing() { return clearing; }, get clock() { return clock; }, TIMING, get chipPos() { return chipPos; },
@@ -3726,4 +3738,5 @@ P.exposeForTest('__game', {
   campSelect(id) { gardenSel = id; bubbleAt = clock - 1; }, campGuideDemo() { const id = save.petOrder[0]; if (id) { guide = { step: 'scene', who: id, t: clock - 2, lv0: save.pets[id].lv }; openGainDemo(id, save.pets[id].lv); } }, openGainDemo, closeEvo, get evoAnim() { return evoAnim; }, get guide() { return guide; }, get lvScene() { return lvScene; }, get gardenSel() { return gardenSel; }, get garden() { return garden; },
   REEL, REELS: Object.assign({}, REELS, { byId: clipOf }), openReels, reelPick: (id) => reelPick(reelCat().find((e) => e.id === id)), get room() { return room; }, get live() { return live; }, reelCat, reelReady, reelName, liveEnd, ctx2d: () => ctx, showReel, get reelShow() { return reelShow; },
   get safe() { return SAFE; }, W, H, LY, levelInfo: LVI.levelInfo, get startCard() { return startCard; }, get flyers() { return flyers; }, flyTarget, crumbRect, setPlaytest(v) { PLAYTEST = !!v; }, get playtest() { return PLAYTEST; }, freeze(on) { frozen = !!on; }, redraw() { frame1(); }, get lastUsed() { return lastUsed; }, guides(on) { guidesOn = !!on; }, contentTop, contentBottom, get drag() { return drag; },
-});
+};
+P.exposeForTest('__game', GAME_API);

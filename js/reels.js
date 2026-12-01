@@ -233,10 +233,54 @@ module.exports.GAIN_N = { tongque: 'G_peck', baozhu: 'G_gnaw', modou: 'G_fill', 
 // 实景段：setup = 临时存档摆到哪一关、带谁几级；script = 照写好的脚本自己走几手（place 放最好的一手、skill 用技能块、lose 堵死、revive 救命、tap 点按钮、pose 宠物做姿势）
 const PETS5 = ['tongque', 'huli', 'baozhu', 'modou', 'lvgui'];
 const LIVE = {};
-const live = (id, group, setup, script, len) => { LIVE[id] = { id, group, setup, script, len }; };
+const live = (id, group, setup, script, len, o) => { LIVE[id] = Object.assign({ id, group, setup, script, len }, o || {}); };
 // 关里演出：开局先演 7 段（每次进关都演，不走闸门）
-[[4, 'A04'], [8, 'A08'], [10, 'A10'], [12, 'A12'], [13, 'A13'], [17, 'A17'], [20, 'A20']].forEach(([lv, id]) => live(id, 'live', { level: lv, pet: lv === 12 ? 'baozhu' : 'tongque', lv: 3 }, [{ at: 3000, do: 'place' }], 4200));
-live('X03_tongque', 'live', { level: 7, pet: 'tongque', lv: 3 }, [{ at: 2600, do: 'place' }, { at: 3400, do: 'place' }], 4200);
+[[4, 'A04'], [8, 'A08'], [10, 'A10'], [12, 'A12'], [13, 'A13'], [17, 'A17'], [20, 'A20']].forEach(([lv, id]) => live(id, 'live', { level: lv, pet: lv === 12 ? 'baozhu' : 'tongque', lv: 3, stage: 20 }, [{ at: 3000, do: 'place' }], 4200, { free: true })); // 段 6 第 12 步：摆成重打（不弹壁画、不教），开局先演照演；从盘面空下来起算
+live('X03_tongque', 'live', { level: 7, pet: 'tongque', lv: 3, stage: 20 }, [{ at: 2600, do: 'place' }, { at: 3400, do: 'place' }], 4200, { free: true });
+// ---------- 段 6 第 12 步：剩下的 42 段实景（局内 20、局外 8、关里演出 14），放映室里每段都能放 ----------
+// 多出来的写法：free = 脚本从「盘面空下来」那一刻起算（壁画演完、开局先演开始以后），len 也从那一刻起算；
+// go(H) = 不进关，换成摆到别的页面（关牌、宠物园、结算、章页），modes = 这一段允许停在哪几页（别的页 = 被点回去了，收场）；
+// setup.save = 临时存档里多放的几样；script 里 do: 'gift' 宠物格直接给一块技能块（环满那一下照演）、'lose' 堵死、'fn' 调 H（游戏给测试用的那套口子）
+const giftAt = (at) => ({ at, do: 'gift' });
+const skillAt = (at) => ({ at, do: 'skill' });
+const placeAt = (...ats) => ats.map((at) => ({ at, do: 'place' }));
+const tapAt = (at, id) => ({ at, do: 'tap', id });
+// 局内 20 项：照第五节甲的表摆到那一关、那一手。带壁画的几项先放壁画（放映室里不锁，演完自己收），手指、宠物示范照真的教学走
+live('L01', 'lesson', { level: 1, stage: 0, tutDone: false }, placeAt(4600), 6200, { free: true });
+live('L02', 'lesson', { level: 1, stage: 0, tutDone: true, taught: { L01: { ok: 1 } } }, placeAt(300, 3200, 5600), 7200, { free: true });
+live('L03', 'lesson', { level: 2, owned: [] }, placeAt(2800, 4200), 5400, { free: true });
+live('L04', 'lesson', { level: 3, lv: 1 }, placeAt(1200, 2600, 4000), 5400, { free: true });
+live('L05', 'lesson', { level: 3, lv: 1, seen: { M11: 1 }, taught: { L04: { ok: 1 } } }, [giftAt(200), skillAt(5600)], 7400, { free: true });
+live('L06', 'lesson', { level: 4 }, placeAt(2200, 3600), 5200, { free: true });
+live('L07', 'lesson', { level: 6, pet: 'tongque', owned: ['tongque', 'huli'], lvs: { huli: 1 }, save: { switchTeach: { id: 'huli' } } }, [tapAt(2600, 'cardPet_huli'), tapAt(4800, 'cardPet_tongque')], 6600, { go: (H) => H.newPetLevel(5), modes: ['start'] });
+live('L08', 'lesson', { level: 6, pet: 'huli', seen: { M12: 1 } }, [giftAt(200), skillAt(5600)], 7400, { free: true });
+live('L09', 'lesson', { level: 7 }, placeAt(2600), 4400, { free: true });
+live('L10', 'lesson', { level: 8 }, [giftAt(1600), skillAt(7000)], 8600, { free: true });
+live('L11', 'lesson', { level: 10, lv: 4 }, placeAt(2400, 3800, 5200), 6800, { free: true });
+live('L12', 'lesson', { level: 11, pet: 'baozhu' }, [giftAt(200), skillAt(5600)], 7400, { free: true });
+live('L13', 'lesson', { level: 12, pet: 'baozhu', taught: { L12: { ok: 1 } } }, [giftAt(1600), skillAt(2000)].concat(placeAt(6200)), 7600, { free: true });
+live('L14', 'lesson', { level: 13, lv: 4 }, placeAt(2400, 3800), 5400, { free: true });
+live('L15', 'lesson', { level: 13, pet: 'modou', seen: { M04: 1 }, taught: { L14: { ok: 1 } } }, [giftAt(200), skillAt(5600)], 7400, { free: true });
+live('L16', 'lesson', { level: 17, lv: 4 }, placeAt(2400, 3800), 5400, { free: true });
+live('L17', 'lesson', { level: 18, pet: 'lvgui' }, [giftAt(200), skillAt(5600)], 7400, { free: true });
+live('L18', 'lesson', { level: 20, lv: 4 }, placeAt(2600, 4000), 5800, { free: true });
+live('L19', 'lesson', { level: 4, seen: { M03: 1 }, taught: { L06: { ok: 1 } } }, [{ at: 400, do: 'lose' }], 400 + 1500 + 5400 + 3600, { free: true, modes: ['over'] });
+live('L20', 'lesson', { level: 8, pet: 'huli', owned: ['huli', 'tongque'], stage: 9, loss: { 7: 2 }, seen: { M08: 1 } }, [{ at: 400, do: 'lose' }], 400 + 1500 + 5200 + 3600, { free: true, modes: ['over'] });
+// 局外 8 项：临时存档摆到那个时刻
+live('O01', 'out', { level: 3, lv: 1, stage: 2, dan: 6, save: { gardenTaught: false, feedTaught: false } }, [tapAt(2400, 'gpet_tongque'), tapAt(4400, 'feedG')], 13000, { go: (H) => H.openCamp(), modes: ['camp'] });
+live('O02', 'out', { level: 4, stage: 3, dan: 40, slots: 3 }, [tapAt(3600, 'tocamp')], 5200, { go: (H) => H.demoWin(3), modes: ['over', 'camp'] });
+live('O03', 'out', { level: 6, owned: ['tongque', 'huli'], lvs: { huli: 1 } }, [], 11000, { go: (H) => { H.openCamp(); H.playEntrance('huli'); }, modes: ['camp'] });
+live('O04', 'out', { level: 11, owned: ['tongque', 'huli', 'baozhu'], lvs: { baozhu: 1 }, save: { switchTeach: { id: 'baozhu' } } }, [tapAt(2800, 'cardPet_baozhu')], 4600, { go: (H) => H.newPetLevel(10), modes: ['start'] });
+live('O05', 'out', { level: 8, owned: ['tongque', 'huli'] }, [], 4200, { go: (H) => { H.newPetLevel(7); if (H.cardSettle) H.cardSettle(); }, modes: ['start'] });
+live('O06', 'out', { level: 6, stage: 5, slots: 5, save: { danDay: {} } }, [tapAt(2800, 'cell1')], 4800, { go: (H) => { H.resetMap(); H.mode = 'map'; }, modes: ['map', 'start'] });
+live('O07', 'out', { level: 6, stage: 5, slots: 5 }, [{ at: 500, do: 'fn', fn: (g, H) => { H.save.petStage = 5; } }], 3600, { go: (H) => { H.resetMap(); H.save.petStage = 4; H.mode = 'map'; }, modes: ['map'] }); // 先摆成第 5 关没过，0.5 秒后算过了：章页演「那一格丹槽一个个亮、下一格亮起来」
+live('O08', 'out', { level: 6, lv: 4, dan: 999, seen: { V_first: 1 } }, [{ at: 1200, do: 'fn', fn: (g, H) => H.campSelect(H.save.activePet) }, tapAt(2200, 'feedG'), { at: 2200 + 600 + 5400 + 400, do: 'fn', fn: (g, H) => H.closeEvo() }], 2200 + 600 + 5400 + 400 + 5900, { go: (H) => H.openCamp(), modes: ['camp'] });
+// 关里演出：堵住、救命跳 × 3、另外四只的冲锋修、比划样张 × 5、卡住提示
+live('X01', 'live', { level: 4, stage: 20 }, [{ at: 1600, do: 'fn', fn: (g, H) => { const C = H.core.CELL; let k0 = -1, t = -1; for (let k = 0; k < 81 && k0 < 0; k++) if (g.board[k] === C.MON && g.mon[k] && g.mon[k].t === 'ink') for (const d of [9, -9, 1, -1]) { const x = k + d; if (x >= 0 && x < 81 && g.board[x] === 0 && (Math.abs(d) === 9 || Math.floor(x / 9) === Math.floor(k / 9))) { k0 = k; t = x; break; } } if (k0 < 0) return; g.mon[k0].step = t; g.mon[k0].walk = 3; g.hand[0] = H.core.PIECES['1']; H.placeLater(0, Math.floor(t / 9), t % 9, 0); } }], 3400, { free: true });
+[1, 2, 3].forEach((n) => live('X02_' + n, 'live', { level: 4, stage: 20 }, [{ at: 800, do: 'fn', fn: (g, H) => { g.adsUsed = n - 1; g.revivesUsed = n - 1; for (let k = 0; k < 81; k++) if (g.board[k] === 0 && (k % 4)) { g.board[k] = 1; g.color[k] = k % 5; } g.over = true; g.won = false; H.reviveFx(); } }], 800 + [1720, 1320, 920][n - 1] + 900, { free: true }));
+PETS5.slice(1).forEach((pet) => live('X03_' + pet, 'live', { level: 7, pet, lv: 3, stage: 20 }, placeAt(2600, 3400), 4200, { free: true }));
+PETS5.forEach((pet) => live('P_' + pet, 'live', { level: 3, pet, lv: 3, stage: 20 }, ['nod', 'shake', 'bristle', 'look', 'carry', 'hop2', 'sad'].map((pose, k) => ({ at: 400 + k * 800, do: 'fn', fn: (g, H) => H.petPose(pose, 0) })), 400 + 7 * 800 + 400, { free: true }));
+live('X04', 'live', { level: 3, stage: 20 }, [{ at: 600, do: 'fn', fn: (g, H) => H.idleFor(25100) }], 5200, { free: true });
 function catalog(PG) {
   const out = [], add = (id, group, kind, o) => out.push(Object.assign({ id, group, kind }, o || {}));
   for (let i = 1; i <= 20; i++) add('L' + String(i).padStart(2, '0'), 'lesson', 'live');

@@ -41,6 +41,7 @@ const STATES = [
   ['设置_正式版', SAVE(), '(G) => { G.setPlaytest(false); G.mode = "settings"; }'],
   ['设置_按着重新开始', SAVE(), '(G) => { G.setPlaytest(true); G.mode = "settings"; G.holdReset(1.2); }'],
 ];
+const SEG6_STATES = STATES.slice(34).map((s) => s[0]); // 段 6 多出来的 12 个（截图、T676 用；段 5 的总检查只查前 34 个）
 async function launch() { return chromium.launch({ args: ['--mute-audio'] }); }
 // 开一页：w×h；capKey 胶囊变体名（默认表里的）
 async function open(browser, w, h, capFn) {
@@ -56,9 +57,9 @@ async function setState(page, st, wait) {
   await page.evaluate(([s, fn]) => { const G = window.__game; G.CUT.clear(); G.setPlaytest && G.setPlaytest(true); G.setSave(JSON.parse(s)); G.fixSave(); Object.keys(G.save.pets).forEach((id) => { G.save.petSeen[id] = true; }); if (G.resetMap) G.resetMap(); (0, eval)('(' + fn + ')')(G); }, [JSON.stringify(st[1]), st[2]]); // 老存档补发的宠物也当看过出场（不然章页先补演出场）
   await page.waitForTimeout(wait === undefined ? 900 : wait);
 }
-const snap = (page) => page.evaluate(() => { const G = window.__game; return { mode: G.mode, used: JSON.parse(JSON.stringify(G.LY.used)), body: G.LY.body(), cap: G.LY.capsule(), safe: G.safe, buttons: G.buttons(), W: G.W, H: G.H }; });
+const snap = (page) => page.evaluate(() => { const G = window.__game; return { mode: G.mode === 'show' ? G.showPrev : G.mode, show: G.mode === 'show', used: JSON.parse(JSON.stringify(G.LY.used)), body: G.LY.body(), cap: G.LY.capsule(), safe: G.safe, buttons: G.buttons(), W: G.W, H: G.H }; });
 const hit = (a, b, e) => a.x < b.x + b.w - (e || 0.5) && b.x < a.x + a.w - (e || 0.5) && a.y < b.y + b.h - (e || 0.5) && b.y < a.y + a.h - (e || 0.5);
 const inside = (a, F, e) => a.x >= F.x - (e || 0.5) && a.y >= F.y - (e || 0.5) && a.x + a.w <= F.x + F.w + (e || 0.5) && a.y + a.h <= F.y + F.h + (e || 0.5);
 function counter() { let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('✓ ' + m); } else { fail++; console.log('✗ ' + m); } }; return { ok, done: () => { console.log(pass + ' 项通过，' + fail + ' 项没过'); return fail; } }; }
 async function click(page, id) { const b = await page.evaluate((id) => window.__game.buttons().find((x) => x.id === id), id); if (!b) return false; const off = await page.evaluate(() => { const r = document.getElementById('game').getBoundingClientRect(); return { x: r.left, y: r.top }; }); await page.mouse.click(off.x + b.x + b.w / 2, off.y + b.y + b.h / 2); await page.waitForTimeout(120); return true; }
-module.exports = { URL, VPS, CAPS, CAP_VARIANTS, STATES, SAVE, P5, slots, launch, open, setState, snap, hit, inside, counter, click };
+module.exports = { SEG6_STATES, URL, VPS, CAPS, CAP_VARIANTS, STATES, SAVE, P5, slots, launch, open, setState, snap, hit, inside, counter, click };

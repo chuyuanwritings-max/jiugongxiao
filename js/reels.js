@@ -159,6 +159,18 @@ const CLIPS = [
   { id: 'G_ring', group: 'gain', gain: 'ring', sides: true, len: 3600,
     stage: { cols: 4, rows: 1, rowsAt: ['....'], ring: { pet: '$form', max: '$ring0', lit: '$ring0-4' } },
     beats: [b(500, 'ring.merge', { side: 1, snd: 'ringMerge' })].concat(...[1100, 1700, 2300].map((t) => [b(t, 'cell.set', { cells: row(0, 0, 3), e: 0 }, 120), b(t + 120, 'unit.flash', { cells: row(0, 0, 3) }, 160), b(t + 240, 'unit.clear', { cells: row(0, 0, 3), from: [0, 0] }), b(t + 240, 'ring.light', { from: [0, 2] }, 360)]), [b(2900, 'ring.full', { side: 1, keep: true }, 400), b(3300, 'pet.pose', { side: 1, pose: 'hop' }, 300)]) },
+  { id: 'G_peck', group: 'gain', gain: 'n', pets: ['tongque'], sides: true, len: 3200,
+    stage: { cols: 5, rows: 1, rowsAt: ['.123.'], ring: { pet: '$form', max: '$ring', lit: '$ring' } },
+    beats: [b(0, 'skill.pop', {}, 200), b(600, 'hand.show', { to: 'ring' }, 100), b(650, 'hand.drag', { to: { rc: [0, 2], dx: 0.5, dy: 2.1 }, carry: 'skill' }, 700), b(1400, 'skill.use', { kind: 'peck', who: [0, 2] }, 700), b(1400, 'hand.lift', { hide: true }), b(2200, 'cell.edge', { side: 1, cells: [[0, 1], [0, 3]], n: 3 }, 900)] },
+  { id: 'G_gnaw', group: 'gain', gain: 'n', pets: ['baozhu'], sides: true, len: 3400,
+    stage: { cols: 4, rows: 1, rowsAt: ['....'], tray: ['2h', '2v', 'L3'], ring: { pet: '$form', max: '$ring', lit: '$ring' } },
+    beats: [b(0, 'skill.pop', {}, 200)].concat(...[0, 1, 2].map((k) => [b(600 + k * 450, 'skill.use', { kind: 'gnaw', i: k, cell: 0, min: k + 1, keep: true }, 420)]), [b(2400, 'cell.edge', { side: 1, who: 'ring', n: 3 }, 900)]) },
+  { id: 'G_fill', group: 'gain', gain: 'n', pets: ['modou'], sides: true, len: 3600,
+    stage: { cols: 5, rows: 1, rowsAt: ['01234'], runs: [{ r: 0, c: 1, n: '$n1', t: '.' }], ring: { pet: '$form', max: '$ring', lit: '$ring' } },
+    beats: [b(0, 'skill.pop', {}, 200), b(600, 'hand.show', { to: 'ring' }, 100), b(650, 'hand.drag', { to: { rc: [0, 1], dx: 0.5, dy: 2.1 }, carry: 'skill' }, 600), b(1300, 'skill.use', { kind: 'silk', run: { who: [0, 1] } }, 500), b(1300, 'hand.lift', { hide: true }), b(1900, 'unit.flash', { side: 1, cells: row(0, 0, 4) }, 240), b(2140, 'unit.clear', { side: 1, cells: row(0, 0, 4), from: [0, 1] })] },
+  { id: 'G_burn', group: 'gain', gain: 'n', pets: ['huli'], sides: true, len: 3600, params: { boss: 'spit' },
+    stage: { cols: 5, rows: 2, rowsAt: ['.Xx..', '.xx..'], tray: ['1', '1'], ring: { pet: '$form', max: '$ring', lit: '$ring' }, counter: { key: 'boss', n: 9 } },
+    beats: [b(0, 'skill.pop', {}, 200), b(600, 'skill.use', { kind: 'fire', who: [0, 1], flames: '$n-1' }, 500), b(900, 'counter.hit', { d: 1 }), b(1400, 'cell.set', { who: [1, 4], e: 2 }, 160), b(1600, 'counter.hit', { d: 1, min: 2, burn: [0, 1] }), b(2000, 'cell.set', { who: [0, 4], e: 3 }, 160), b(2200, 'counter.hit', { d: 1, min: 3, burn: [0, 1] })] },
 ];
 module.exports = { CLIPS, b, place, skillDrag, skillToTray, charge, row };
 module.exports.byId = (id) => CLIPS.find((c) => c.id === id) || null;

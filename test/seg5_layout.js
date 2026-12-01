@@ -96,7 +96,7 @@ function check(s, tag) {
     await page.close();
   }
   // ---- T510 / T502 / T506 / T507 / T511：34 个画面状态 ----
-  const states = L5.STATES.filter((st) => DONE.includes(modeOf(st[0])));
+  const states = L5.STATES.filter((st) => DONE.includes(modeOf(st[0])) && !(L5.SEG6_STATES || []).includes(st[0]) && st[0] !== '宠物园_演示板开着'); // 段 6 的 12 个演示画面由 seg6 的测试和三尺寸截图查；「宠物园_演示板开着」段 6 起演示板换成闸门放的 G-环（mode show），由 seg6_gain T636 和截图查
   const allBad = [], drawBad = [], moveBad = [], textBad = [];
   for (const [w, h] of L5.VPS) {
     for (const [cname, cf] of L5.CAP_VARIANTS) {

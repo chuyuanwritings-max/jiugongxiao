@@ -42,8 +42,8 @@ const { ok, done } = L5.counter();
   await L5.click(page, 'feedG'); await page.waitForTimeout(3400);
   const scene = await page.evaluate(() => { const d = window.__game.drawLog.slice(); return d.some((e) => e.what === 'lvScene'); });
   a = await look(); const demoOn = a.demo;
-  await page.waitForTimeout(1400); a = await look(); const hasOk = !!a.btn.find((b) => b.id === 'guideOk');
-  await L5.click(page, 'guideOk'); await page.waitForTimeout(200);
+  for (let w = 0; w < 40; w++) { await page.waitForTimeout(150); a = await look(); if (a.btn.find((b) => b.id === 'guideOk')) break; } const hasOk = !!a.btn.find((b) => b.id === 'guideOk'); // 段 6：演示板换成播放器的升级演示（第一次锁着，演完才出 ▶）
+  await L5.click(page, 'guideOk'); await page.waitForTimeout(450);
   a = await look(); steps.push(a.step); const sb = a.btn.find((b) => b.id === 'campPlay'), nearStrip = a.at && sb && a.at.x >= sb.x && a.at.x <= sb.x + sb.w && a.at.y >= sb.y && a.at.y <= sb.y + sb.h;
   await L5.click(page, 'campPlay'); await page.waitForTimeout(700);
   const end = await page.evaluate(() => ({ taught: window.__game.save.gardenTaught, mode: window.__game.mode }));

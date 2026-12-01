@@ -8,6 +8,7 @@ let A = null; // init 传进来的：{ REEL, LY, clip(id), save(), persist(), re
 const Q = []; // 排队的下一段
 let cur = null; // 正在演的：{ id, r, lock, layout, frame, then, t, done, doneAt, closeAt, shakeAt, opts }
 function init(o) { A = o; }
+const clipGain = (id) => { const c = A.clip(id); return c && c.gain === 'ring' ? 'ring' : c && c.gain ? 'n' : ''; };
 const TM = () => (A && A.T) || { okReady: 150, showIn: 180, showOut: 180, greyShake: 240, showAutoClose: 800, lockMax: 6000 };
 function seenN(id) { const s = A.save(); return (s.seen && s.seen[id]) || 0; }
 // 开一段。opts：{ then 关掉以后, lock 不写 = 这段的 lock 且没看过, layout, frame, params, autoClose 不锁时演完多久自己收（毫秒）, key 记「看过」用的名字（默认 = 编号）}
@@ -18,7 +19,7 @@ function show(id, params, opts) {
   const key = opts.key || id, lock = opts.lock !== undefined ? !!opts.lock : !!clip.lock && !seenN(key);
   const layout = opts.layout || (clip.sides ? 'pair' : clip.panes ? 'mural' : 'full');
   let r = null; try { r = A.REEL.open(clip, { params, frame: { x: 0, y: 0, w: 10, h: 10 }, layout }); } catch (err) { const s = A.save(); if (!s.seen) s.seen = {}; s.seen[key] = Math.max(1, s.seen[key] || 0); A.persist(); A.rec('b', 'showErr_' + id); if (A.onError) A.onError('show ' + id, err); if (opts.then) opts.then(); return false; }
-  cur = { id, key, r, lock, layout, then: opts.then || null, t: 0, done: false, doneAt: -1, closeAt: -1, shakeAt: -9, opts, params };
+  cur = { id, key, r, lock, layout, okId: opts.okId || null, then: opts.then || null, t: 0, done: false, doneAt: -1, closeAt: -1, shakeAt: -9, opts, params };
   A.rec('b', 'showStart_' + id); A.sound('showOpen', 0.4);
   return true;
 }
@@ -54,6 +55,7 @@ function draw(ctx) {
     ctx.save(); const cx = Fr.card.x + Fr.card.w / 2, cy = Fr.card.y + Fr.card.h / 2, sc = 0.85 + 0.15 * k; ctx.globalAlpha *= k; ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
     if (c.layout !== 'full') { ctx.fillStyle = PAL.a(PAL.BASE.line, 0.3); D.rrp(ctx, Fr.card.x, Fr.card.y + 3, Fr.card.w, Fr.card.h, 18); ctx.fill(); ctx.fillStyle = PAL.panelOn; D.rrp(ctx, Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, 18); ctx.fill(); ctx.strokeStyle = PAL.brass.base; ctx.lineWidth = 2; D.rrp(ctx, Fr.card.x + 1, Fr.card.y + 1, Fr.card.w - 2, Fr.card.h - 2, 18); ctx.stroke(); }
     c.r.draw(ctx);
+    if (c.layout === 'pair') D.rec('demo', Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, { kind: clipGain(c.id), id: c.id });
     // ▶：演的时候灰的（不进按钮表），演完变黄铜、亮边一明一暗；不锁的段不画 ▶（点哪儿都关）
     const ok = Fr.ok, lit = okLit(), sh = c.t - c.shakeAt < TM().greyShake ? Math.sin(((c.t - c.shakeAt) / TM().greyShake) * Math.PI * 6) * 5 : 0;
     if (c.lock || c.layout === 'pair') {
@@ -87,7 +89,7 @@ function close(how) {
   A.rec('b', how === 'ok' ? c.okId || 'introOk' : how === 'auto' ? 'showAuto' : 'showTap'); A.rec('b', 'showEnd_' + c.id); A.sound('tap', 0.4); A.haptic('light');
   c.closeAt = c.t;
 }
-function finish() { const c = cur; cur = null; if (c && c.then) { try { c.then(); } catch (err) { if (A.onError) A.onError('showThen', err); } } else if (!cur) next(); }
+function finish() { const c = cur; cur = null; if (c && c.then) { try { c.then(); } catch (err) { if (A.onError) A.onError('showThen', err); } } if (!cur) next(); } // 排着队的下一段接着演（演完这一段的 then 没接着开新的）
 function fail(err) {
   const c = cur; if (!c) return; cur = null;
   const s = A.save(); if (!s.seen) s.seen = {}; s.seen[c.key] = Math.max(1, s.seen[c.key] || 0); A.persist();

@@ -30,7 +30,7 @@ RUNS.forEach((R, n) => {
       const g = G.g, mode = G.mode;
       const key = mode + '|' + G.petIdx + '|' + (g && g.moves) + '|' + (g && g.hand.map((p) => (p ? p.id + (p.uses || '') : '-')).join('')) + '|' + G.buttons().map((b) => b.id).join(',');
       same = key === last ? same + 1 : 0; last = key;
-      if (same > 300) { stuckAt = key; break; }
+      if (same > 300) { const a = G.TEACH.active; stuckAt = key + (G.mode === 'show' ? '（演示 ' + (a ? a.id + ' 锁' + a.lock + ' t' + Math.round(a.r.t) + ' done' + a.done + ' close' + a.closeAt : '没有') + '，底下 ' + G.showPrev + '，排队 ' + G.TEACH.queued + '）' : ''); break; }
       if (mode === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); continue; }
       if (mode === 'show') { run(10); const b = btn('introOk') || btn('showTap'); if (b) { const a = G.TEACH.active; if (a && /^M/.test(a.id)) seen.intro.add(G.petIdx + 1); tap(b); } continue; } // 段 6：说明壁画走闸门（第一次锁着，演完等点）
       if (mode === 'start') {
@@ -44,6 +44,7 @@ RUNS.forEach((R, n) => {
       if (mode === 'map') { const b = (btn('play') || btn('cell' + Math.min(G.save.petStage, G.PLV.length - 1))); if (b) tap(b); continue; } // 段 5：点正在打的那一格
       if (mode === 'ad') { run(10); continue; }
       if (mode === 'camp') {
+        if (btn('evoTap')) { tap(btn('evoTap')); run(5); continue; } // 段 6：第一次进化演完才点得了
         if (btn('guideOk')) { tap(btn('guideOk')); run(5); continue; } // 段 5：第一次进宠物园的引导，演示板演完点 ▶
         const act = G.save.activePet || G.save.petOrder[0], fd = btn('feedG'), ev = btn('evolveG');
         if (ev) { seen.evolve++; tap(ev); } else if (fd && G.save.dan >= G.danToLevel(act)) tap(fd);
@@ -52,6 +53,7 @@ RUNS.forEach((R, n) => {
       }
       if (mode === 'over') {
         run(80);
+        if (G.mode === 'show') continue; // 段 6：第一次堵死 / 能请帮手先弹一块壁画
         const r = G.result; if (!r) { stuckAt = '结算页没有结果'; break; }
         let b;
         if (r.won) { if (r.gift) seen.gift.push(G.petIdx + 1 + ':' + r.gift); if (G.PLV[G.petIdx] && G.PLV[G.petIdx].goal.boss && !G.g.stage.evolve) seen.boss.push(G.petIdx + 1); b = btn('tocamp'); }
@@ -93,8 +95,8 @@ RUNS.forEach((R, n) => {
   console.log('  输过的关（关号: 次数）：' + JSON.stringify(tries) + '；宠物：' + G.save.petOrder.map((id) => id + ' ' + G.save.pets[id].lv + ' 级').join('、') + '；试玩记录 ' + (G.save.playLog || []).length + ' 局、' + G.T.count() + ' 条');
   // 全部打完以后：地图、宠物园、主菜单都还点得动
   if (G.save.petStage >= N && !thrown) {
-    for (let k = 0; k < 40 && G.mode !== 'camp'; k++) { if (G.mode === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); } else if (G.mode === 'over') { run(80); const b = btn('tocamp'); if (b) tap(b); } run(10); }
-    for (let k = 0; k < 40 && G.lvScene; k++) run(10); // 升级小场面演完再点（演的时候别的点了没反应）
+    for (let k = 0; k < 40 && G.mode !== 'camp'; k++) { if (G.mode === 'show') { G.skipShow(); run(5); continue; } if (G.mode === 'cut') { touch('down', 195, 420); run(2); touch('up', 195, 420); } else if (G.mode === 'over') { run(80); const b = btn('tocamp'); if (b) tap(b); } run(10); }
+    for (let k = 0; k < 40 && (G.lvScene || G.mode === 'show'); k++) { if (G.mode === 'show') G.skipShow(); run(10); } // 升级小场面演完再点（演的时候别的点了没反应）
     const a = G.mode === 'camp'; if (a) tap(btn('campPlay')); run(10);
     // 0.9.21 起「选哪关玩哪关」（Cc 11-27）：全部打完以后，章页按钮是「再玩」选中的那一关，点了就进关。进去再退回地图、回主菜单
     const b = G.mode === 'map' && !!btn('cell19'); if (b) { tap(btn('cell19')); run(40); } // 段 5：点第 20 格，飞成关牌（下面点 ▶ 进关）

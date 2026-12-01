@@ -43,7 +43,7 @@ const inR = (a, r) => a.x >= r.x - 0.5 && a.y >= r.y - 0.5 && a.x + a.w <= r.x +
     await page.waitForTimeout(1200);
     const s = await page.evaluate(() => { const G = window.__game; G.setDrawLog(true); G.redraw(); const P = G.LY.used['over.panel'], d0 = G.drawLog.slice(), li = d0.findIndex((e) => e.what === 'layer' && e.name === 'over'), d = (li >= 0 ? d0.slice(li) : []).filter((e) => e.x >= P.x - 1 && e.y >= P.y - 1 && e.x <= P.x + P.w + 1 && e.y <= P.y + P.h + 1); G.setDrawLog(false); return { panel: G.LY.used['over.panel'], btn: G.buttons().filter((b) => !['snap', 'overSendLog', 'overCopyLog', 'map'].includes(b.id)), texts: d.filter((e) => e.what === 'text').map((e) => e.s) }; });
     const ids = s.btn.map((b) => b.id).sort().join(',');
-    const want = { '再试 + 救命': 'again,revive,tomap', '再试 + 请帮手': 'again,lend,tomap', '救命用完': 'again,tomap', '冲锋关': 'again,tomap' }[nm];
+    const want = { '再试 + 救命': 'again,revive,reviveDots,tomap', '再试 + 请帮手': 'again,lend,tomap', '救命用完': 'again,tomap', '冲锋关': 'again,tomap' }[nm];
     if (ids !== want) bad24.push(nm + ' 按钮是 ' + ids);
     s.btn.forEach((b, j) => { if (!inR(b, s.panel)) bad24.push(nm + ' ' + b.id + ' 出了板'); s.btn.slice(j + 1).forEach((c) => { if (L5.hit(b, c)) bad24.push(nm + ' ' + b.id + ' 和 ' + c.id + ' 叠了'); }); });
     if (s.texts.length) bad24.push(nm + ' 有字：' + s.texts.join('、'));

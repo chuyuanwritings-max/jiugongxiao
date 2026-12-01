@@ -61,6 +61,7 @@ const DEFS = {
   'over.left': { name: '输：还差几个', screen: 'over', frame: 'over.panel', ax: 'c', ay: 't', x: 0, y: 104, w: 81, h: 36, layer: 1, when: 'lost' },
   'over.again': { name: '输：再试一次', screen: 'over', frame: 'over.panel', ax: 'c', ay: 't', x: 0, y: 160, w: 282, h: 56, layer: 1, tap: 1, when: 'lost' },
   'over.side1': { name: '输：救命 / 请帮手', screen: 'over', frame: 'over.panel', ax: 'l', ay: 't', x: 24, y: 226, w: 163, h: 44, layer: 1, tap: 1, when: 'side1' },
+  'over.dots': { name: '救命还剩几次的小点（段 6）', screen: 'over', frame: 'over.side1', ax: 'c', ay: 'a', x: 0, y: 3, w: 36, h: 12, layer: 1, when: 'side1' },
   'over.side2': { name: '输：回章页 / 宠物园', screen: 'over', frame: 'over.panel', ax: 'r', ay: 't', x: 24, y: 226, w: 107, h: 44, layer: 1, tap: 1, when: 'lost', solo: { ax: 's', x: 24, r: 24 } },
   'over.test': { name: '试玩记录两个按钮', screen: 'over', frame: 'body', ax: 's', ay: 'b', x: 62, r: 16, y: 8, h: 44, tap: 1, when: 'playtest' },
   // ---- 设置 ----

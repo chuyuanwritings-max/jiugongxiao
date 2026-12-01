@@ -29,7 +29,7 @@ const SNAP_NEED = ['board', 'color', 'hand', 'team', 'mon', 'moves', 'got', 'wav
 const near8 = (k) => { const r = Math.floor(k / 9), c = k % 9, out = []; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { if (!dr && !dc) continue; const a = r + dr, b = c + dc; if (a >= 0 && a < 9 && b >= 0 && b < 9) out.push(a * 9 + b); } return out; };
 const CLEARABLE = (v) => v === CELL.BLOCK || IS_MON(v); // 消得掉的：方块、墨怪
 
-// 宠物的本事：peck 啄（铜雀）｜gnaw 啃（爆竹鼠）｜silk 吐丝（墨斗蚕）｜fire 火珠（小狮子）｜turn 转块（绿龟）
+// 宠物的本事：peck 啄（小铜雀）｜gnaw 挖（小穿山甲）｜silk 吐丝（蚕宝宝）｜fire 狐火（一尾狐）｜turn 转块（小龟）
 const at = (arr, lv) => arr[Math.min(arr.length, Math.max(1, lv)) - 1];
 // 段 1 第二节：每只宠物 1–10 级。n = 打几格 / 几口 / 补几格 / 火苗 / 转几块；ring = 表盘几格（攒满要消几排）
 // 每升一级只变一样（打得多 / 攒得快 / 5 级长大 / 10 级绝招）；没有「开局带能量」（Cc 11-27「B 轮流两样」）
@@ -640,7 +640,7 @@ function createPetGame(opts) {
           if (m.t === 'moss') { inkAt(b, k); g.monStats.moss++; (ev.moss = ev.moss || []).push({ from: t, k }); }
           (ev.crawl = ev.crawl || []).push({ from: k, to: t, t: m.t }); g.monStats.crawls = (g.monStats.crawls || 0) + 1;
           crawlClear(b, [t, k], ev);
-        } else (ev.crawlBlocked = ev.crawlBlocked || []).push(k);
+        } else { (ev.crawlBlocked = ev.crawlBlocked || []).push(k); (ev.crawlBlockedTo = ev.crawlBlockedTo || []).push({ from: k, to: t }); } // 段 6（R-093）：并排加「从哪格、要去哪格」，画面演墨怪一头撞上去弹回来；规则的结果一点不变
         continue;
       }
       if (m.walk === undefined) m.walk = st.crawl;

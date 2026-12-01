@@ -28,7 +28,7 @@ const TESTS = [
   // 0.9.27 三样留人小东西 + 右上角转发（全量设计第 275、280 条；R-212、R-161）
   ['retain', 'pw'],
   // 新皮肤（全量设计第 279 条，R-198；《风格规矩表 1.0》）第 1 块：颜色表 + 线 + 阴影 + 背景
-  ['skin_paper', 'pw'],
+  ['skin_paper', 'pw'], ['skin_blocks', 'pw'], // 第 2 块：方块四层 + 字形高光、墨怪奶白大眼、障碍、盘面
   ['wx-play', 'pw'], ['newplayer', 'pw'], ['revive', 'pw'], ['chapter_pick', 'pw'], ['gnaw_cancel', 'pw'], ['rush_sound', 'pw'], ['rush_speed', 'pw'], ['logpages_real', 'pw'], ['logimg', 'node'], ['wx-smoke', 'pw'], ['wx-copy', 'node'], ['wx-full', 'node'], ['softlock', 'node'],
   // 试玩数据自动上传（上传线 11-29，设计稿 2.11）
   ['uplink', 'node'], ['uplink_wx', 'node'],

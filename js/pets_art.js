@@ -256,7 +256,7 @@ function drawPet(ctx, id, x, y, size, pose, k, o) {
   else if (pose === 'shake') { const h = Math.sin(k * Math.PI * 4); dx = h * size * 0.06; rot = -h * 0.087; }
   else if (pose === 'look') { const h = Math.sin(k * Math.PI); rot = (Math.cos(dir) >= 0 ? 1 : -1) * h * 0.14; }
   else if (pose === 'bristle') { const t = k * 600, pre = t < 120 ? t / 120 : 0, on = t < 120 ? 0 : Math.min(1, (t - 120) / 100); sy = 1 - 0.12 * on + 0.04 * pre; sx = 1 + 0.06 * on; rot = (Math.cos(dir) >= 0 ? 1 : -1) * 0.105 * on - (Math.cos(dir) >= 0 ? 1 : -1) * 0.05 * pre; if (on > 0) spikes(ctx, id, x, y, size, dir, on); }
-  if (pose === 'carry') carryGhost(ctx, x, y, size, dir);
+  if (pose === 'carry') carryGhost(ctx, x, y, size, dir, id);
   if (RECS.log && pose && pose !== 'idle') RECS.log({ pose, x, y, size, dir, k });
   if (!mk) { // 没有离屏画布（Node 测试）：直接画
     ctx.save(); ctx.translate(x - size / 2 + dx, y - size / 2 + dy); ctx.scale(size, size); c = ctx; U = size; try { (DRAW[id])(PAL.elem(PET_ART[id].elem), PET_ART[id], tiny); } finally { c = null; } ctx.restore(); return;
@@ -276,37 +276,80 @@ function spikes(ctx, id, x, y, size, dir, on) {
     const bx = x + Math.cos(a) * r0, by = y + Math.sin(a) * r0, tx = x + Math.cos(a) * (r0 + len), ty = y + Math.sin(a) * (r0 + len), nx = -Math.sin(a) * w, ny = Math.cos(a) * w;
     ctx.beginPath(); ctx.moveTo(bx + nx, by + ny); ctx.lineTo(tx, ty); ctx.lineTo(bx - nx, by - ny); ctx.closePath(); ctx.fillStyle = T.lit; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, size * 0.02); ctx.stroke(); });
 }
-function carryGhost(ctx, x, y, size, dir) { const s = size * 0.42, gx = x + Math.cos(dir) * size * 0.45 - s / 2, gy = y + size * 0.15 - s / 2; ctx.save(); ctx.globalAlpha *= 0.5; ctx.fillStyle = PAL.a(CREAM, 0.35); ctx.fillRect(gx, gy, s, s); ctx.setLineDash([3, 3]); ctx.strokeStyle = LINE; ctx.lineWidth = 1.5; ctx.strokeRect(gx, gy, s, s); /* 新皮肤第 1 块（临时）：浅底上奶白虚线看不见，改墨线 */ ctx.setLineDash([]); ctx.restore(); }
+// 宠物叼着的块的影子（新皮肤第 2 块：和落点预览同一种画法 = 这只宠物的五行正面色、四成、不描边的圆角方块，规矩表第四节）
+function carryGhost(ctx, x, y, size, dir, id) { const s = size * 0.42, gx = x + Math.cos(dir) * size * 0.45 - s / 2, gy = y + size * 0.15 - s / 2, tn = PAL.elem(PET_ART[id] ? PET_ART[id].elem : 0); ctx.save(); ctx.globalAlpha *= 0.4; ctx.fillStyle = tn.face; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(gx, gy, s, s, s * 0.18); else ctx.rect(gx, gy, s, s); ctx.fill(); ctx.restore(); }
 
-// ---------- 墨怪、头目（第三节第 15 项）：墨黑圆身子 + 一对玫红角 + 奶白大眼黑眼珠（新皮肤，段 4 表第 8 行，第 277 条）；墨线描边，左上一道玫红细亮边 ----------
-// (cx, cy) 中心、r 半径；o：{ scared 吓一跳的脸, blink, wob 晃 }
+// ---------- 墨怪、头目（新皮肤第 2 块；规矩表第一节、第二节、第三节第 2–3 条；全量设计第 277 条）----------
+// 墨黑身体平涂 + 玫红角 + 奶白大眼黑眼珠；身下几道墨滴色的滴墨，滴墨末端一个玫红亮点；左上一道白高光弧；墨线描边；往右下错开的纸影色硬影（自己宽度的 8%）。
+// 玫红只给角、滴墨的亮点、泥巴的湿光，眼睛不用它。五种剪影各不一样：小墨怪 = 圆 + 一对短角；墨苔怪 = 扁圆、头顶三团苔；粘墨怪 = 尖顶水滴 + 独角 + 嘴边挂一大滴泥；
+// 吐墨头目 = 大圆 + 一对弯大角 + 头顶喷嘴；泥头目 = 更宽的扁圆 + 一对弯大角 + 脚下一摊泥。
+// (cx, cy) 中心、r 半径；o：{ scared 吓一跳的脸, blink, wob 晃, dark 转暗（第 4 块用：身体换玫红，眼睛不变）, noShadow }
+const MON_SHAPE = {
+  ink: { sx: 1, sy: 1, horns: 2, hr: 1, drips: [[-0.42, 0.34], [0.3, 0.26]] },
+  moss: { sx: 1.12, sy: 0.9, horns: 2, hr: 0.8, drips: [[-0.5, 0.26], [0.1, 0.36], [0.55, 0.22]], moss: true },
+  sticky: { sx: 0.95, sy: 1, horns: 1, hr: 1.1, drips: [[-0.38, 0.28]], tear: true },
+  boss_spit: { sx: 1, sy: 1, horns: 2, hr: 1.5, curl: true, drips: [[-0.55, 0.3], [-0.12, 0.42], [0.42, 0.34]], nozzle: true },
+  boss_mud: { sx: 1.16, sy: 0.92, horns: 2, hr: 1.4, curl: true, drips: [[-0.6, 0.26], [0.0, 0.34], [0.58, 0.28]], puddle: true },
+};
+// 线宽照第二节：大图（160 以上）3、卡片上（96 以上）2、局内（26 以上）1.5、最小的图标脸 1
+const monLW = (r) => (r * 2 >= 160 ? 3 : r * 2 >= 96 ? 2 : r * 2 >= 26 ? 1.5 : 1);
 function drawMon(ctx, kind, cx, cy, r, o) {
   o = o || {};
-  const F = PAL.foe, big = kind === 'boss_spit' || kind === 'boss_mud';
+  const R = PAL.roles(o.dark), S = MON_SHAPE[kind] || MON_SHAPE.ink;
   const im = MON_ART[kind] && MON_ART[kind].im;
   if (im) { ctx.drawImage(im, cx - r * 1.25, cy - r * 1.4, r * 2.5, r * 2.5); return; }
-  const wob = o.wob || 0;
+  const wob = o.wob || 0, lw = monLW(r), rx = r * S.sx, ry = r * S.sy;
   ctx.save(); ctx.translate(cx, cy + wob);
-  if (kind === 'boss_mud') { ctx.fillStyle = PAL.inkBody; ctx.beginPath(); ctx.ellipse(0, r * 0.95, r * 1.15, r * 0.3, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = F.lit; ctx.lineWidth = Math.max(1.5, r * 0.06); for (let n = 0; n < 3; n++) { ctx.beginPath(); ctx.arc(-r * 0.7 + n * r * 0.7, r * 0.95, r * 0.22, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); } } // 一圈泥浪
-  // 角
-  const hr = big ? 1.5 : 1;
-  for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * r * 0.32, -r * 0.72); ctx.lineTo(sx * r * (0.62 + 0.12 * hr), -r * (1.05 + 0.3 * hr)); ctx.lineTo(sx * r * 0.7, -r * 0.5); ctx.closePath(); ctx.fillStyle = F.lit; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, r * 0.07); ctx.stroke(); }
-  // 身子
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = PAL.inkShade; ctx.fill();
-  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip(); ctx.beginPath(); ctx.arc(-r * 0.1, -r * 0.1, r * 0.95, 0, Math.PI * 2); ctx.fillStyle = PAL.inkBody; ctx.fill(); ctx.restore();
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1.2, r * 0.09); ctx.stroke();
-  ctx.beginPath(); ctx.arc(0, 0, r * 0.8, Math.PI * 1.08, Math.PI * 1.45); ctx.strokeStyle = F.lit; ctx.lineWidth = Math.max(1, r * 0.08); ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = 'butt';
-  // 头顶各自的招牌
-  if (kind === 'moss') { ctx.fillStyle = F.base; [[-0.32, -0.9, 0.2], [0.02, -1.02, 0.24], [0.34, -0.88, 0.19]].forEach(([x, y, rr]) => { ctx.beginPath(); ctx.arc(x * r, y * r, rr * r, 0, Math.PI * 2); ctx.fill(); }); ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, r * 0.05); ctx.beginPath(); ctx.arc(0.02 * r, -1.02 * r, 0.24 * r, Math.PI, Math.PI * 2); ctx.stroke(); }
-  if (kind === 'boss_spit') { ctx.fillStyle = F.base; ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1.5, r * 0.06); ctx.beginPath(); ctx.rect(-r * 0.16, -r * 1.22, r * 0.32, r * 0.36); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, -r * 1.22, r * 0.24, r * 0.09, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } // 一个喷嘴
-  // 眼睛
-  const sc = o.scared, blink = o.blink;
-  for (const sx of [-1, 1]) {
-    ctx.fillStyle = F.eye; ctx.beginPath(); ctx.ellipse(sx * r * 0.36, -r * 0.08, r * (sc ? 0.24 : 0.2), blink ? r * 0.04 : r * (sc ? 0.28 : 0.22), 0, 0, Math.PI * 2); ctx.fill();
-    if (!blink) { ctx.fillStyle = F.pupil; ctx.beginPath(); ctx.arc(sx * r * 0.33 - (sc ? 0 : r * 0.04), -r * 0.04, r * (sc ? 0.07 : 0.1), 0, Math.PI * 2); ctx.fill(); }
+  // 身体的路径（不含角）：圆 / 扁圆 / 尖顶水滴；墨苔怪头顶三团苔、吐墨头目头顶的喷嘴算身体的一部分
+  const bodyParts = [];
+  if (S.tear) bodyParts.push(() => { ctx.beginPath(); ctx.moveTo(0, -ry * 1.28); ctx.bezierCurveTo(rx * 0.55, -ry * 0.9, rx * 1.02, -ry * 0.35, rx, ry * 0.08); ctx.arc(0, ry * 0.08, rx, 0, Math.PI); ctx.bezierCurveTo(-rx * 1.02, -ry * 0.35, -rx * 0.55, -ry * 0.9, 0, -ry * 1.28); ctx.closePath(); });
+  else bodyParts.push(() => { ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); });
+  if (S.moss) [[-0.42, -0.78, 0.26], [0.02, -0.92, 0.3], [0.44, -0.76, 0.24]].forEach(([x, y, rr]) => bodyParts.push(() => { ctx.beginPath(); ctx.arc(x * r, y * r, rr * r, 0, Math.PI * 2); }));
+  if (S.nozzle) { bodyParts.push(() => { ctx.beginPath(); ctx.rect(-r * 0.16, -r * 1.24, r * 0.32, r * 0.4); }); bodyParts.push(() => { ctx.beginPath(); ctx.ellipse(0, -r * 1.24, r * 0.25, r * 0.1, 0, 0, Math.PI * 2); }); }
+  // 角：玫红，墨线
+  const hornParts = [];
+  const hornAt = (sx, len) => () => {
+    ctx.beginPath();
+    if (S.curl) { ctx.moveTo(sx * r * 0.3, -ry * 0.78); ctx.quadraticCurveTo(sx * r * 0.62, -ry * (1.05 + 0.3 * len), sx * r * (0.98 + 0.05 * len), -ry * (1.12 + 0.28 * len)); ctx.quadraticCurveTo(sx * r * 0.86, -ry * 0.82, sx * r * 0.72, -ry * 0.52); }
+    else { ctx.moveTo(sx * r * 0.3, -ry * 0.8); ctx.lineTo(sx * r * (0.58 + 0.12 * len), -ry * (1.04 + 0.3 * len)); ctx.lineTo(sx * r * 0.7, -ry * 0.52); }
+    ctx.closePath();
+  };
+  if (S.horns === 1) hornParts.push(() => { ctx.beginPath(); ctx.moveTo(-r * 0.2, -ry * 1.0); ctx.lineTo(r * 0.1, -ry * (1.5 + 0.2 * S.hr)); ctx.lineTo(r * 0.24, -ry * 0.92); ctx.closePath(); });
+  else { hornParts.push(hornAt(-1, S.hr)); hornParts.push(hornAt(1, S.hr)); }
+  // 滴墨：从身体下沿往下淌（墨滴色），末端一个圆头
+  const dripParts = S.drips.map(([x, len]) => () => { const w = r * 0.17, x0 = x * rx, y0 = ry * Math.sqrt(Math.max(0, 1 - x * x)) - w * 0.9; ctx.beginPath(); ctx.moveTo(x0 - w / 2, y0); ctx.lineTo(x0 - w / 2, y0 + len * r); ctx.arc(x0, y0 + len * r, w / 2, Math.PI, 0, true); ctx.lineTo(x0 + w / 2, y0); ctx.closePath(); });
+  const dripTip = (n) => { const [x, len] = S.drips[n], w = r * 0.17, y0 = ry * Math.sqrt(Math.max(0, 1 - x * x)) - w * 0.9; return [x * rx, y0 + len * r]; };
+  // 硬影：纸影色，往右下错开自己宽度的 8%
+  if (!o.noShadow) {
+    const off = Math.max(1, Math.round(rx * 2 * 0.08 * 2) / 2);
+    ctx.save(); ctx.translate(off, off); ctx.fillStyle = R.paperShadow; [...hornParts, ...bodyParts, ...dripParts].forEach((p) => { p(); ctx.fill(); }); if (S.puddle) { ctx.beginPath(); ctx.ellipse(0, ry * 0.98, rx * 1.12, r * 0.26, 0, 0, Math.PI * 2); ctx.fill(); } ctx.restore();
   }
-  if (sc) { ctx.fillStyle = LINE; ctx.beginPath(); ctx.ellipse(0, r * 0.45, r * 0.14, r * 0.18, 0, 0, Math.PI * 2); ctx.fill(); }
-  if (kind === 'sticky') { ctx.fillStyle = PAL.inkBody; ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, r * 0.06); ctx.beginPath(); ctx.moveTo(r * 0.18, r * 0.42); ctx.quadraticCurveTo(r * 0.62, r * 0.7, r * 0.42, r * 1.12); ctx.quadraticCurveTo(r * 0.12, r * 0.8, r * 0.18, r * 0.42); ctx.fill(); ctx.stroke(); ctx.fillStyle = F.lit; ctx.beginPath(); ctx.arc(r * 0.34, r * 0.78, r * 0.08, 0, Math.PI * 2); ctx.fill(); } // 嘴边挂一大滴泥（靠剪影和小墨怪分开）
+  // 泥头目脚下一摊泥：墨滴色，墨线，左边一道玫红湿光
+  if (S.puddle) {
+    ctx.beginPath(); ctx.ellipse(0, ry * 0.98, rx * 1.12, r * 0.26, 0, 0, Math.PI * 2); ctx.fillStyle = R.drip; ctx.fill(); ctx.strokeStyle = R.line; ctx.lineWidth = lw; ctx.stroke();
+    ctx.strokeStyle = R.monHorn; ctx.lineWidth = Math.max(1.5, r * 0.06); ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(0, ry * 0.98, rx * 0.9, r * 0.15, 0, Math.PI * 1.05, Math.PI * 1.3); ctx.stroke(); ctx.lineCap = 'butt';
+  }
+  // 角（压在身体后面）
+  hornParts.forEach((p) => { p(); ctx.fillStyle = R.monHorn; ctx.fill(); ctx.strokeStyle = R.line; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); });
+  // 身体：几块拼起来的剪影只描外沿（先每块描两倍宽的线，再整体平涂盖掉里面那半）
+  ctx.lineJoin = 'round'; ctx.strokeStyle = R.line; ctx.lineWidth = lw * 2; bodyParts.forEach((p) => { p(); ctx.stroke(); });
+  ctx.fillStyle = R.monBody; bodyParts.forEach((p) => { p(); ctx.fill(); });
+  // 滴墨（压在身体前面）+ 末端玫红亮点
+  dripParts.forEach((p, n) => { p(); ctx.fillStyle = R.drip; ctx.fill(); ctx.strokeStyle = R.line; ctx.lineWidth = lw; ctx.stroke(); if (r >= 8) { const [tx, ty] = dripTip(n); ctx.fillStyle = R.monHorn; ctx.beginPath(); ctx.arc(tx - r * 0.03, ty - r * 0.01, Math.max(0.8, r * 0.045), 0, Math.PI * 2); ctx.fill(); } });
+  ctx.lineJoin = 'miter';
+  // 左上一道白高光弧（规矩表第三节第 3 条、第九节）
+  if (r >= 6) { ctx.strokeStyle = PAL.A.white; ctx.lineWidth = Math.max(1, r * 0.09); ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.74, ry * 0.74, 0, Math.PI * 1.1, Math.PI * 1.36); ctx.stroke(); ctx.lineCap = 'butt'; }
+  // 眼睛：奶白大眼 + 黑眼珠（第 277 条）。吓一跳 = 眼睛更圆更大、眼珠缩小；眨眼 = 一条缝
+  const sc = o.scared, blink = o.blink, ey = S.tear ? ry * 0.02 : -ry * 0.08, ex = rx * (S.sx > 1.05 ? 0.4 : 0.36), er = r * (sc ? 0.25 : 0.22);
+  for (const sx of [-1, 1]) {
+    ctx.fillStyle = R.monEye; ctx.beginPath(); ctx.ellipse(sx * ex, ey, er * (sc ? 0.96 : 0.9), blink ? r * 0.04 : er * (sc ? 1.12 : 1.05), 0, 0, Math.PI * 2); ctx.fill();
+    if (!blink) { ctx.fillStyle = R.monPupil; ctx.beginPath(); ctx.arc(sx * ex - (sc ? 0 : r * 0.04), ey + r * 0.04, r * (sc ? 0.07 : 0.11), 0, Math.PI * 2); ctx.fill(); }
+  }
+  if (sc) { ctx.fillStyle = R.drip; ctx.beginPath(); ctx.ellipse(0, ry * 0.45, r * 0.13, r * 0.17, 0, 0, Math.PI * 2); ctx.fill(); } // 吓一跳张开的嘴（墨滴色：墨线落在墨黑身体上看不见）
+  if (S.tear) { // 粘墨怪嘴边挂一大滴泥（靠剪影和小墨怪分开）
+    ctx.fillStyle = R.drip; ctx.strokeStyle = R.line; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(r * 0.08, r * 0.4); ctx.bezierCurveTo(r * 0.5, r * 0.36, r * 0.72, r * 0.86, r * 0.44, r * 1.14); ctx.bezierCurveTo(r * 0.22, r * 1.3, r * 0.0, r * 0.98, r * 0.08, r * 0.4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = R.monHorn; ctx.beginPath(); ctx.arc(r * 0.3, r * 0.86, Math.max(0.8, r * 0.07), 0, Math.PI * 2); ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -341,4 +384,4 @@ function skillIcon(ctx, kind, cx, cy, s, tn, closed) {
   ctx.restore();
 }
 
-module.exports = { PET_ART, MON_ART, init, drawPet, drawMon, skillIcon, setImg, clear, BUCKETS, spikeAngles, POSES: ['nod', 'shake', 'bristle', 'look', 'carry', 'hop2', 'sad'], RECS };
+module.exports = { MON_SHAPE, PET_ART, MON_ART, init, drawPet, drawMon, skillIcon, setImg, clear, BUCKETS, spikeAngles, POSES: ['nod', 'shake', 'bristle', 'look', 'carry', 'hop2', 'sad'], RECS };

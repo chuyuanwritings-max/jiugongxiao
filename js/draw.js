@@ -26,105 +26,142 @@ function rrp(c, x, y, w, h, r) {
   c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
 }
 const L = PAL.BASE.line, CREAM = PAL.BASE.cream;
-const GREY = { base: PAL.grey, lit: PAL.grey, shade: PAL.greyDim, edge: L };
-const OLD = { base: PAL.A.stone, lit: PAL.A.stone, shade: PAL.A.stone, edge: PAL.A.stoneLine }; // 新皮肤第 1 块：预放的旧块 = 障碍石色 + 石线（浅底上原来的面板色和空格分不清）；正式画法（没有影带、横白条、纸影）第 2 块做
-const INK = { base: PAL.inkBody, lit: PAL.mix(PAL.inkBody, PAL.foe.base, 0.45), shade: PAL.inkShade, edge: L };
 
-// ---------- 方块的高光：五行各一种形状（给色弱的人分，第三节第 1 项）----------
-function highlight(c, e, s) {
-  c.fillStyle = CREAM; c.strokeStyle = CREAM; c.lineCap = 'round';
-  if (e === 0) { // 金：一道斜杠
-    c.lineWidth = Math.max(1.2, s * 0.09); c.beginPath(); c.moveTo(s * 0.2, s * 0.42); c.lineTo(s * 0.42, s * 0.2); c.stroke();
-  } else if (e === 2) { // 木：一片叶子
-    c.save(); c.translate(s * 0.32, s * 0.3); c.rotate(-Math.PI / 4); c.beginPath(); c.ellipse(0, 0, s * 0.15, s * 0.065, 0, 0, Math.PI * 2); c.fill(); c.restore();
-  } else if (e === 4) { // 水：一道弧
-    c.lineWidth = Math.max(1.2, s * 0.075); c.beginPath(); c.arc(s * 0.48, s * 0.48, s * 0.27, Math.PI * 1.02, Math.PI * 1.48); c.stroke();
-  } else if (e === 3) { // 火：一个火苗尖
-    c.beginPath(); c.moveTo(s * 0.3, s * 0.13); c.quadraticCurveTo(s * 0.4, s * 0.3, s * 0.32, s * 0.4); c.quadraticCurveTo(s * 0.22, s * 0.42, s * 0.21, s * 0.33); c.quadraticCurveTo(s * 0.21, s * 0.24, s * 0.3, s * 0.13); c.fill();
-  } else if (e === 1) { // 土：两个小圆点
-    c.beginPath(); c.arc(s * 0.25, s * 0.27, s * 0.06, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.arc(s * 0.4, s * 0.21, s * 0.045, 0, Math.PI * 2); c.fill();
+// ---------- 新皮肤第 2 块：方块、障碍、泥巴格（《风格规矩表 1.0》第三节、第四节；全量设计第 272 条）----------
+// 一格里：方块四边各留 padOf(s)（盘上 3、375 屏 2；托盘小格 1），四层 = 正面平涂 + 影带 + 左上高光（五种小图案）+ 墨线，再加往右下错开的墨色硬影（盘上 3、托盘 2、拖在手上 3→7）。
+// 硬影会伸出这一格右下角一点点，所以缓存的小画布比格子大 MARGIN（画的时候照比例一起放大），格子坐标、点的范围都不变。
+const padOf = (s) => (s >= 28 ? (s < 38 ? 2 : 3) : 1);
+const isMini = (s) => s < 28;
+const MARGIN = 8;
+let lift = 0; // 拖在手上的方块：硬影错开多远（0 = 照盘上 / 托盘的默认值）。main.js 画手上那块前 setLift(…)，画完 setLift(0)
+function setLift(v) { lift = Math.max(0, Math.min(OFF.drag, Math.round(v || 0))); }
+// 方块高光的五种小图案（第 272 条，Cc 12-01 定 B）：面板色实心、不描边，画在框 (x, y, w, h) 里（离左 14%、离上 12%，框宽 34%、高 40%）；最细笔画不小于 2；托盘小方块省掉叶脉
+// 金一道斜杠、木一片叶子、水一道弧、火一个火苗尖、土两个小圆点
+function glyph(c, e, x, y, w, h, s) {
+  const sw = Math.max(2, s * 0.09), mini = isMini(s);
+  c.fillStyle = PAL.A.panel; c.strokeStyle = PAL.A.panel; c.lineCap = 'round'; c.lineJoin = 'round';
+  if (e === 0) { c.lineWidth = sw; c.beginPath(); c.moveTo(x + w * 0.18, y + h * 0.84); c.lineTo(x + w * 0.82, y + h * 0.16); c.stroke(); }
+  else if (e === 2) {
+    const x0 = x + w * 0.08, y0 = y + h * 0.92, x1 = x + w * 0.94, y1 = y + h * 0.08;
+    c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x - w * 0.05, y + h * 0.1, x1, y1); c.quadraticCurveTo(x + w * 1.0, y + h * 0.95, x0, y0); c.fill();
+    if (!mini) { c.strokeStyle = c.vein || PAL.A.panel; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0 + w * 0.12, y0 - h * 0.12); c.lineTo(x1 - w * 0.22, y1 + h * 0.22); c.stroke(); }
+  } else if (e === 4) { c.lineWidth = sw; c.beginPath(); c.arc(x + w * 0.98, y + h * 0.98, Math.min(w, h) * 0.78, Math.PI * 1.02, Math.PI * 1.48); c.stroke(); }
+  else if (e === 3) {
+    const cx = x + w * 0.5, cy = y + h * 0.68, r = w * 0.36;
+    c.beginPath(); c.moveTo(x + w * 0.58, y + h * 0.02); c.quadraticCurveTo(cx + r * 1.15, cy - r * 0.6, cx + r, cy); c.arc(cx, cy, r, 0, Math.PI); c.quadraticCurveTo(cx - r * 0.95, cy - r * 1.1, x + w * 0.58, y + h * 0.02); c.fill();
+  } else if (e === 1) {
+    c.beginPath(); c.arc(x + w * 0.34, y + h * 0.66, Math.max(1.6, w * 0.3), 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(x + w * 0.78, y + h * 0.24, Math.max(1.2, w * 0.19), 0, Math.PI * 2); c.fill();
   }
-  c.lineCap = 'butt';
+  c.lineCap = 'butt'; c.lineJoin = 'miter';
 }
-// 一块满格的方块（盘格描 1.5 像素，托盘小格描 1 像素）
+// 一块方块：state 'lit'（这一排马上会消：正面换高光色）/ 'dim'（放不下：正面不行灰，去掉影带和高光，描边灰线）
 function paintBlock(c, tn, s, state, e) {
-  const lw = s >= 28 ? 1.5 : 1, rad = Math.max(2, s * 0.14), lit = state === 'lit';
-  c.fillStyle = tn.edge; rrp(c, 0, 0, s, s, rad); c.fill();
-  c.save(); rrp(c, lw, lw, s - lw * 2, s - lw * 2, rad - lw); c.clip();
-  c.fillStyle = lit ? tn.lit : tn.base; c.fillRect(0, 0, s, s);
-  const w = s * 0.16; c.fillStyle = lit ? tn.base : tn.shade; // 右下一条 L 形硬影
-  c.fillRect(s - lw - w, 0, w + lw, s); c.fillRect(0, s - lw - w, s, w + lw);
-  c.restore();
-  if (s > 10 && e !== undefined && state !== 'dim') highlight(c, e, s);
+  const p = padOf(s), b = s - p * 2, mini = isMini(s), dim = state === 'dim';
+  const off = lift || (mini ? OFF.blockMini : OFF.block);
+  const t = dim ? { face: PAL.A.no, shade: PAL.A.no, hi: PAL.A.no } : state === 'lit' ? { face: tn.hi || tn.lit, shade: tn.shade, hi: tn.face || tn.base } : tn;
+  layers(c, p, p, b, b, t, {
+    lw: mini ? LW.blockMini : LW.block, off, shadow: dim ? PAL.A.noLine : PAL.A.ink, line: dim ? PAL.A.noLine : PAL.A.ink, noHi: dim, noBand: dim,
+    hiShape: e !== undefined && !dim ? (cc, x, y, w, h) => { cc.vein = t.face; glyph(cc, e, x, y, w, h, b); cc.vein = null; } : undefined,
+  });
 }
-// 坑：比别的格暗一层，内沿一圈影子（表里第 11 行「这格被挡着」）
+// 障碍石（预放的旧块）：和方块同样大小、同样内边距；圆角 16%；没有影带；高光是一条横的白条（宽 50%、高 10%、透明度 18%）；纸影色硬影（自己宽度的 8%）；石线 1.5
+function paintStone(c, s, state) {
+  if (state === 'dim') { paintBlock(c, null, s, 'dim'); return; }
+  const p = padOf(s), b = s - p * 2, r = b * 0.16, off = unitOff(b);
+  c.fillStyle = PAL.A.paperShade; rrp(c, p + off, p + off, b, b, r); c.fill();
+  c.fillStyle = PAL.A.stone; rrp(c, p, p, b, b, r); c.fill();
+  c.fillStyle = PAL.a(PAL.A.white, state === 'lit' ? 0.4 : 0.18); rrp(c, p + b * 0.14, p + b * 0.12, b * 0.5, b * 0.1, b * 0.05); c.fill();
+  c.strokeStyle = PAL.A.stoneLine; c.lineWidth = LW.stone; rrp(c, p, p, b, b, r); c.stroke();
+}
+// 坑：障碍坐的凹坑 = 纸影色，左上内沿一道灰线色的影（凹下去）
 function paintPit(c, s) {
-  c.fillStyle = PAL.pit; rrp(c, 1, 1, s - 2, s - 2, Math.max(2, s * 0.1)); c.fill();
-  c.fillStyle = L; c.fillRect(2, 2, s - 4, Math.max(1.5, s * 0.1)); c.fillRect(2, 2, Math.max(1.5, s * 0.1), s - 4);
+  const p = padOf(s), b = s - p * 2, r = b * 0.16, w = Math.max(1.5, b * 0.09);
+  c.fillStyle = PAL.A.paperShade; rrp(c, p, p, b, b, r); c.fill();
+  c.save(); rrp(c, p, p, b, b, r); c.clip(); c.fillStyle = PAL.A.noLine; c.fillRect(p, p, b, w); c.fillRect(p, p, w, b); c.restore();
 }
-function paintMetal(c, s, lit) { // 坑里坐一块金色的锭子（梯形，一道奶白高光）
+// 金属：坑里坐一块金色的锭子（四层：正面、贴底影带、左上高光条 + 白芯、墨线 1.5）
+function paintMetal(c, s, lit) {
   paintPit(c, s);
-  const t = PAL.TONES.jin, top = s * 0.32, bot = s * 0.76, l = s * 0.14, r = s * 0.86, ins = s * 0.15;
+  const t = PAL.TONES.jin, top = s * 0.3, bot = s * 0.76, l = s * 0.15, r = s * 0.85, ins = s * 0.13;
   const path = () => { c.beginPath(); c.moveTo(l, bot); c.lineTo(r, bot); c.lineTo(r - ins, top); c.lineTo(l + ins, top); c.closePath(); };
-  path(); c.fillStyle = t.edge; c.lineWidth = Math.max(1.5, s * 0.05); c.strokeStyle = t.edge; c.stroke();
-  path(); c.fillStyle = lit ? t.lit : t.base; c.fill();
-  c.fillStyle = lit ? t.base : t.shade; c.fillRect(l + 1, bot - (bot - top) * 0.3, r - l - 2, (bot - top) * 0.3 - 1);
-  c.fillStyle = CREAM; c.fillRect(l + ins + s * 0.04, top + s * 0.06, (r - l - ins * 2) * 0.55, Math.max(1.2, s * 0.05));
+  path(); c.fillStyle = lit ? t.hi : t.face; c.fill();
+  c.save(); path(); c.clip(); c.fillStyle = t.shade; c.fillRect(0, bot - (bot - top) * 0.32, s, s); c.restore();
+  c.fillStyle = lit ? t.face : t.hi; rrp(c, l + ins + s * 0.03, top + s * 0.05, (r - l - ins * 2) * 0.5, Math.max(2, s * 0.08), s * 0.03); c.fill();
+  c.fillStyle = PAL.A.white; rrp(c, l + ins + s * 0.05, top + s * 0.06, Math.max(1.5, s * 0.06), Math.max(1.2, s * 0.05), s * 0.02); c.fill();
+  path(); c.strokeStyle = PAL.A.ink; c.lineWidth = LW.stone; c.lineJoin = 'round'; c.stroke(); c.lineJoin = 'miter';
 }
-function paintDirt(c, s, lit) { // 坑里一座土色的小土包，上面三粒石子
+// 土堆：坑里一座土色的小土包（正面、右下一块影、左上一个高光圆点、墨线 1.5），上面三粒墨色石子
+function paintDirt(c, s, lit) {
   paintPit(c, s);
   const t = PAL.TONES.tu;
-  const hump = () => { c.beginPath(); c.moveTo(s * 0.12, s * 0.78); c.quadraticCurveTo(s * 0.26, s * 0.22, s * 0.52, s * 0.26); c.quadraticCurveTo(s * 0.8, s * 0.3, s * 0.88, s * 0.78); c.closePath(); };
-  hump(); c.strokeStyle = t.edge; c.lineWidth = Math.max(1.5, s * 0.05); c.stroke();
-  hump(); c.fillStyle = lit ? t.lit : t.base; c.fill();
-  c.save(); hump(); c.clip(); c.fillStyle = lit ? t.base : t.shade; c.fillRect(s * 0.5, 0, s, s); c.restore();
-  c.fillStyle = t.edge; [[0.34, 0.52, 0.05], [0.58, 0.46, 0.045], [0.48, 0.64, 0.04]].forEach(([x, y, r]) => { c.beginPath(); c.arc(s * x, s * y, s * r, 0, Math.PI * 2); c.fill(); });
+  const hump = () => { c.beginPath(); c.moveTo(s * 0.13, s * 0.78); c.quadraticCurveTo(s * 0.26, s * 0.22, s * 0.52, s * 0.26); c.quadraticCurveTo(s * 0.8, s * 0.3, s * 0.87, s * 0.78); c.closePath(); };
+  hump(); c.fillStyle = lit ? t.hi : t.face; c.fill();
+  c.save(); hump(); c.clip(); c.fillStyle = t.shade; c.fillRect(0, s * 0.6, s, s); c.restore();
+  c.fillStyle = lit ? t.face : t.hi; c.beginPath(); c.arc(s * 0.33, s * 0.4, Math.max(1.6, s * 0.07), 0, Math.PI * 2); c.fill();
+  hump(); c.strokeStyle = PAL.A.ink; c.lineWidth = LW.stone; c.lineJoin = 'round'; c.stroke(); c.lineJoin = 'miter';
+  c.fillStyle = PAL.A.ink; [[0.5, 0.48, 0.045], [0.66, 0.54, 0.04], [0.42, 0.66, 0.035]].forEach(([x, y, r]) => { c.beginPath(); c.arc(s * x, s * y, Math.max(1, s * r), 0, Math.PI * 2); c.fill(); });
 }
-function paintInk(c, s, state) { // 泥巴格、墨块：满格的紫黑色块，上沿往下淌两道泥，左上一道敌亮色的湿光
-  paintBlock(c, state === 'lit' ? Object.assign({}, INK, { base: INK.lit }) : INK, s, '', undefined);
-  c.fillStyle = PAL.inkShade; const lw = s >= 28 ? 1.5 : 1;
-  [[0.3, 0.42], [0.62, 0.3]].forEach(([x, len]) => { c.fillRect(s * x - s * 0.05, lw, s * 0.1, s * len); c.beginPath(); c.arc(s * x, lw + s * len, s * 0.07, 0, Math.PI * 2); c.fill(); });
-  c.strokeStyle = PAL.foe.lit; c.lineWidth = Math.max(1, s * 0.05); c.lineCap = 'round';
-  c.beginPath(); c.arc(s * 0.5, s * 0.5, s * 0.33, Math.PI * 1.05, Math.PI * 1.42); c.stroke(); c.lineCap = 'butt';
+// 泥巴格、墨块：满格，墨怪身体色平涂，上沿往下淌两道墨滴色的泥，左上一道玫红湿光，墨线 2（托盘里 1.5）
+function paintInk(c, s, state) {
+  if (state === 'dim') { paintBlock(c, null, s, 'dim'); return; }
+  const lw = isMini(s) ? LW.blockMini : LW.block, r = s * 0.18, lit = state === 'lit';
+  const box = () => rrp(c, lw / 2, lw / 2, s - lw, s - lw, r);
+  box(); c.fillStyle = lit ? PAL.A.inkDrip : PAL.A.inkBody; c.fill();
+  c.save(); box(); c.clip(); c.fillStyle = lit ? PAL.A.inkBody : PAL.A.inkDrip;
+  [[0.36, 0.42], [0.66, 0.3]].forEach(([x, len]) => { c.fillRect(s * x - s * 0.06, 0, s * 0.12, s * len); c.beginPath(); c.arc(s * x, s * len, s * 0.085, 0, Math.PI * 2); c.fill(); });
+  c.restore();
+  c.strokeStyle = PAL.A.horn; c.lineWidth = Math.max(2, s * 0.07); c.lineCap = 'round';
+  c.beginPath(); c.arc(s * 0.5, s * 0.5, s * 0.32, Math.PI * 1.06, Math.PI * 1.36); c.stroke(); c.lineCap = 'butt';
+  c.strokeStyle = PAL.A.ink; c.lineWidth = lw; box(); c.stroke();
 }
-function paintBrick(c, s) { // 冲锋关的砖：黄铜色，两行错开的砖缝，四角四颗铆钉，没有高光
-  paintBlock(c, PAL.brass, s, '', undefined);
-  const t = PAL.brass, lw = Math.max(1, s * 0.04);
-  c.fillStyle = t.edge; c.fillRect(s * 0.08, s * 0.48, s * 0.84, lw);
-  c.fillRect(s * 0.5 - lw / 2, s * 0.1, lw, s * 0.38); c.fillRect(s * 0.28 - lw / 2, s * 0.5, lw, s * 0.36); c.fillRect(s * 0.72 - lw / 2, s * 0.5, lw, s * 0.36);
-  [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].forEach(([x, y]) => { c.beginPath(); c.arc(s * x, s * y, Math.max(1, s * 0.05), 0, Math.PI * 2); c.fill(); });
+// 冲锋关的砖：黄铜正面、左上一道黄铜亮的高光条（色板 A 里黄铜没有影色，所以不画影带），两行错开的墨线砖缝、四颗铆钉，墨线 2，纸影色硬影
+function paintBrick(c, s) {
+  const p = padOf(s), b = s - p * 2, off = unitOff(b);
+  layers(c, p, p, b, b, { face: PAL.A.brass, shade: PAL.A.brass, hi: PAL.A.brassLit }, { lw: isMini(s) ? LW.blockMini : LW.block, off, shadow: PAL.A.paperShade, noBand: true,
+    hiShape: (cc, x, y, w, h) => { cc.fillStyle = PAL.A.brassLit; rrp(cc, x, y, w * 1.4, Math.max(2, h * 0.22), 2); cc.fill(); } });
+  const lw = 1; c.fillStyle = PAL.A.ink;
+  c.fillRect(p + b * 0.08, p + b * 0.5 - lw / 2, b * 0.84, lw);
+  c.fillRect(p + b * 0.5 - lw / 2, p + b * 0.5, lw, b * 0.4); c.fillRect(p + b * 0.28 - lw / 2, p + b * 0.12, lw, b * 0.38); c.fillRect(p + b * 0.72 - lw / 2, p + b * 0.12, lw, b * 0.38);
+  [[0.16, 0.84], [0.84, 0.84]].forEach(([x, y]) => { c.beginPath(); c.arc(p + b * x, p + b * y, Math.max(1, b * 0.045), 0, Math.PI * 2); c.fill(); });
 }
 function paintTile(c, kind, s, state) {
   const art = TILE_ART[kind];
   if (art && art.img) { c.drawImage(art.img, 0, 0, s, s); return; }
-  if (/^b\d$/.test(kind)) { const e = +kind[1]; paintBlock(c, state === 'dim' ? GREY : PAL.elem(e), s, state, e); return; }
-  if (kind === 'old') { paintBlock(c, state === 'dim' ? GREY : OLD, s, state, undefined); return; }
-  if (kind === 'ink') { if (state === 'dim') paintBlock(c, GREY, s, '', undefined); else paintInk(c, s, state); return; }
+  if (/^b\d$/.test(kind)) { const e = +kind[1]; paintBlock(c, PAL.elem(e), s, state, e); return; }
+  if (kind === 'old') { paintStone(c, s, state); return; }
+  if (kind === 'ink') { paintInk(c, s, state); return; }
   if (kind === 'metal') { paintMetal(c, s, state === 'lit'); return; }
   if (kind === 'dirt') { paintDirt(c, s, state === 'lit'); return; }
   if (kind === 'brick') { paintBrick(c, s); return; }
   if (kind === 'pit') { paintPit(c, s); return; }
 }
+// 落点预览（第四节）：要落下的那几格里画一块正面色、不描边的方块（四成），和方块同样的内边距、圆角
+function ghost(ctx, x, y, s, tn, alpha) {
+  const p = padOf(s), b = s - p * 2;
+  rec('ghost', x, y, s, s);
+  ctx.save(); ctx.globalAlpha *= alpha === undefined ? 0.4 : alpha; ctx.fillStyle = tn.face || tn.base; rrp(ctx, x + p, y + p, b, b, b * 0.18); ctx.fill(); ctx.restore();
+}
 // 方块颜色编号 → 零件名：0–4 五行；-1 预放的旧块；-2 墨块、-3 泥巴格（同一种画法）
 const kindOf = (ci) => (ci === -2 || ci === -3 ? 'ink' : ci === -1 ? 'old' : 'b' + (ci >= 0 && ci <= 4 ? ci : 0));
 function tile(ctx, kind, x, y, s, state, noLog) {
   state = state || '';
-  if (!noLog) rec('tile', x, y, s, s, { kind, state });
+  if (!noLog) rec('tile', x, y, s, s, { kind, state, lift });
   if (s <= 0.5) return;
   if (!mk) { ctx.save(); ctx.translate(x, y); paintTile(ctx, kind, s, state); ctx.restore(); return; }
   const S = s <= sizes.mini * 1.25 ? sizes.mini : s <= sizes.cell * 1.3 ? sizes.cell : Math.round(s);
-  const key = kind + '|' + state + '|' + S;
+  const key = kind + '|' + state + '|' + S + '|' + lift;
   let cv = cache[key];
+  const T = S + MARGIN;
   if (!cv) {
     if (cacheN > 300) clearCache();
-    const px = Math.max(2, Math.ceil(S * DPR));
+    const px = Math.max(2, Math.ceil(T * DPR));
     try { cv = mk(px, px); } catch (e) { cv = null; }
     if (!cv || !cv.getContext) { mk = null; ctx.save(); ctx.translate(x, y); ctx.scale(s / S, s / S); paintTile(ctx, kind, S, state); ctx.restore(); return; } // 开不出新画布（老机型内存紧）：以后不缓存，直接画
-    const c = cv.getContext('2d'); c.scale(px / S, px / S); paintTile(c, kind, S, state);
+    const c = cv.getContext('2d'); c.scale(px / T, px / T); paintTile(c, kind, S, state);
     cache[key] = cv; cacheN++;
   }
-  ctx.drawImage(cv, x, y, s, s);
+  const k = s / S; ctx.drawImage(cv, x, y, T * k, T * k);
 }
 
 // ---------- 符号 1：爆炸星（八个尖、一长一短交错；平涂 + 深边 + 一道奶白高光）----------
@@ -178,7 +215,7 @@ function foot(ctx, cx, cy, size, ang, tn, alpha) {
   tn = tn || PAL.foe;
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang || 0); if (alpha !== undefined) ctx.globalAlpha *= alpha;
   const one = (fx, fy) => {
-    ctx.fillStyle = tn.lit; ctx.strokeStyle = tn.edge; ctx.lineWidth = Math.max(1, size * 0.035);
+    ctx.fillStyle = tn === PAL.foe ? PAL.A.inkBody : tn.lit; ctx.strokeStyle = tn === PAL.foe ? PAL.A.inkDrip : tn.edge; ctx.lineWidth = size >= 30 ? LW.fx : LW.dot; // 新皮肤第 2 块：墨怪的脚印 = 墨怪身体色（规矩表第一节），描一圈墨滴色（墨线落在墨黑上看不见），线宽 2（第二节）
     ctx.beginPath(); ctx.ellipse(fx, fy, size * 0.11, size * 0.15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     for (let t = -1; t <= 1; t++) { ctx.beginPath(); ctx.arc(fx + t * size * 0.085, fy - size * 0.2 - (t ? 0 : size * 0.03), size * 0.052, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
   };
@@ -375,4 +412,4 @@ const ring = {
   merge() { /* 段 6：升级后少一格的合并动画，这一段只留接口 */ },
 };
 
-module.exports = { LW, LW_SET, OFF, OFF_INK, unitOff, shadow, slab, layers, roundHi, barHi, hiPulse, tape, paper, paperBuilt: () => paperCache.built || 0, cacheCount: () => cacheN, init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };
+module.exports = { padOf, setLift, ghost, glyph, LW, LW_SET, OFF, OFF_INK, unitOff, shadow, slab, layers, roundHi, barHi, hiPulse, tape, paper, paperBuilt: () => paperCache.built || 0, cacheCount: () => cacheN, init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };

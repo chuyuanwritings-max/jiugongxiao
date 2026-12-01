@@ -1149,11 +1149,9 @@ function chapterTag(fx, fy) {
 function drawBoard(showGhost) {
   const { bx, by, cell, board: B } = L;
   D.setSizes(L.cell, L.mini);
-  // 黄铜框（平涂 + 深边，不描高光、不打铆钉）
-  ctx.fillStyle = PAL.brass.edge; rr(bx - 9, by - 9, B + 18, B + 18, 10); ctx.fill();
-  ctx.fillStyle = PAL.brass.base; rr(bx - 7, by - 7, B + 14, B + 14, 8); ctx.fill();
-  ctx.fillStyle = PAL.brass.shade; ctx.fillRect(bx - 7, by + B + 2, B + 14, 4);
-  ctx.fillStyle = COL.ink; ctx.fillRect(bx - 2, by - 2, B + 4, B + 4);
+  // 盘面（新皮肤第 2 块，规矩表第二节、第三节第 2 条）：盘面板底 #FFF3DA、外框墨线 3.5、纸影色硬影往右下 5；格子铺在板上，四周露出一圈板底。外框位置、大小和原来的黄铜框一样
+  D.slab(ctx, bx - 7, by - 7, B + 14, B + 14, 9, { face: PAL.A.board, line: PAL.A.ink, lw: D.LW.board, off: D.OFF.board, shadow: PAL.A.paperShade, kind: '' });
+  D.rec('boardFrame', bx - 7, by - 7, B + 14, B + 14, { lw: D.LW.board, off: D.OFF.board });
   chapterTag(bx - 9, by - 9);
   // 连消中：棋盘边框跟着这一章的亮色烧起来，连得越久越亮、越跳（红只当火用，这里不用红）
   if (g.streak >= 2) {
@@ -1170,7 +1168,7 @@ function drawBoard(showGhost) {
   ctx.strokeStyle = CH.grid; ctx.lineWidth = 1; ctx.beginPath();
   for (let i = 1; i < 9; i++) { if (i % 3 === 0) continue; ctx.moveTo(bx + i * cell + 0.5, by); ctx.lineTo(bx + i * cell + 0.5, by + B); ctx.moveTo(bx, by + i * cell + 0.5); ctx.lineTo(bx + B, by + i * cell + 0.5); }
   ctx.stroke();
-  ctx.strokeStyle = PAL.brass.base; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.strokeStyle = PAL.A.ink; ctx.lineWidth = D.LW.boardBox; ctx.beginPath(); // 3×3 大格线：墨线 2.5（原来黄铜 2）
   for (let i = 1; i < 3; i++) { ctx.moveTo(bx + i * 3 * cell, by); ctx.lineTo(bx + i * 3 * cell, by + B); ctx.moveTo(bx, by + i * 3 * cell); ctx.lineTo(bx + B, by + i * 3 * cell); }
   ctx.stroke();
 
@@ -1251,7 +1249,7 @@ function drawBoard(showGhost) {
   }
   if (ghost && ghost.plan) {
     // 技能块对准的格子：松手这格会被打掉 = 描一个空心爆炸星（吐丝要补的空格淡淡的宠物色）
-    ghost.plan.fill.forEach((k) => block(cellX(k % 9), cellY(Math.floor(k / 9)), cell, 0.45, PG.PETS[ghost.p.pet].color));
+    ghost.plan.fill.forEach((k) => D.ghost(ctx, cellX(k % 9), cellY(Math.floor(k / 9)), cell, petTone(ghost.p.pet), 0.45));
     const tn = petTone(ghost.p.pet), tx = cellX(ghost.s.c) + cell / 2, ty = cellY(ghost.s.r) + cell / 2, pk = ghost.p.kind === 'peck';
     if (pk && (ghost.p.lv || 1) >= PG.EVO_LV && (ghost.p.lv || 1) < PG.ULT_LV) { // 5 级（铜隼）起：横着扫还是竖着扫
       const v = ghost.plan.dir === 'v', fl = drag.dirT ? Math.min(1, (clock - drag.dirT) / 0.1) : 1, a0 = v ? Math.PI / 2 * fl : Math.PI / 2 * (1 - fl), ang = drag.dirT ? a0 : v ? Math.PI / 2 : 0;
@@ -1265,7 +1263,7 @@ function drawBoard(showGhost) {
   }
   if (ghost) {
     ghost.p.cells.forEach(([dr, dc], n) => {
-      block(cellX(ghost.s.c + dc), cellY(ghost.s.r + dr), cell, 0.4, ghost.ci);
+      D.ghost(ctx, cellX(ghost.s.c + dc), cellY(ghost.s.r + dr), cell, toneOf(ghost.ci), 0.4); // 新皮肤第 2 块：落点预览 = 正面色、四成、不描边（规矩表第四节）
     });
   }
   if (g.pets) drawPetBoard();
@@ -1384,7 +1382,9 @@ function drawTray() {
     const cr = crumbRect(), from = drag.slot === 4 ? { x: cr.x + 22, y: cr.y + 22 } : slotCenter(drag.slot), ms = drag.slot === 3 ? Math.min(L.mini * 1.5, SLOT3W() - 26) : drag.slot === 4 ? L.mini : trayPieceSize(drag.slot);
     const tx = drag.x, ty = drag.y - liftOf(p), x = from.x + (tx - from.x) * e, y = from.y + (ty - from.y) * e, sz = ms + (L.cell - ms) * e;
     const live = p.special === 'skill' ? skillLive(drag) : true;
+    D.setLift(D.OFF.blockMini + (D.OFF.drag - D.OFF.blockMini) * e); // 新皮肤第 2 块：拿起来硬影从 2 拉到 7（规矩表第四节「拖着的时候」）
     if (p.special === 'skill' && drawSkillDrag(p, x, y, sz, live)) { /* 夹子、水珠、羽毛各画各的 */ } else drawPiece(p, x, y, sz, 0.95, drag.slot === 4 ? 1 : handColor(drag.slot), false, p.special === 'skill' ? (live ? 'lit' : 'dim') : '');
+    D.setLift(0);
     D.rec('drag', x - (p.w * sz) / 2, y - (p.h * sz) / 2, p.w * sz, p.h * sz, { fingerX: drag.x, fingerY: drag.y, skill: p.special === 'skill', live, settled: k >= 1 });
   }
 }
@@ -2518,7 +2518,7 @@ function drawTeach() {
   if (L2.demo && hushA > 0) { const dt = (now - L2.demo.t0) * 1000, land = T2.carryLand, fly = land + T2.carryFly, hov = fly + T2.carryHover, back = hov + 200 + T2.carryBack;
     if (dt < back) { const from = ringCenter(), tgp = L2.tg.hand !== undefined ? fingerForHand(L2.tg.hand, L2.tg.cell || 0) : { x: cellX(L2.tg.c) + L.cell / 2, y: cellY(L2.tg.r) + L.cell / 2 }, to = { x: tgp.x, y: tgp.y - L.cell * 0.9 };
       const k = dt < land ? 0 : dt < fly ? (dt - land) / T2.carryFly : dt < hov + 200 ? 1 : 1 - (dt - hov - 200) / T2.carryBack, e = k * k * (3 - 2 * k), px = from.x + (to.x - from.x) * e, py = from.y + (to.y - from.y) * e - Math.sin(e * Math.PI) * 50 - (dt < land ? Math.sin((dt / land) * Math.PI) * 10 : 0);
-      ctx.save(); ctx.globalAlpha *= hushA; if (dt < hov + 200) { ctx.globalAlpha *= 0.5; ctx.setLineDash([3, 3]); ctx.strokeStyle = PAL.BASE.line; ctx.lineWidth = 1.5; rr(px - 13, py + 10, 26, 26, 6); ctx.stroke(); ctx.setLineDash([]); ART.skillIcon(ctx, PG.skillKind(g.team[0].id), px, py + 23, 20, petTone(g.team[0].id)); ctx.globalAlpha /= 0.5; }
+      ctx.save(); ctx.globalAlpha *= hushA; if (dt < hov + 200) { ctx.globalAlpha *= 0.5; D.ghost(ctx, px - 13, py + 10, 26, petTone(g.team[0].id), 1); ART.skillIcon(ctx, PG.skillKind(g.team[0].id), px, py + 23, 20, petTone(g.team[0].id)); ctx.globalAlpha /= 0.5; }
       if (dt >= hov && dt < hov + 600) { ctx.globalAlpha *= 0.3 + 0.3 * Math.sin(dt / 80); D.tile(ctx, 'b' + PAL.fromOld(0), tgp.x - L.cell / 2, tgp.y - L.cell / 2, L.cell, 'lit', true); }
       ctx.restore(); petIcon(g.team[0].id, px, py, 40, 0, 0); D.rec('carry', px - 20, py - 20, 40, 40, { id: L2.id, fly: true }); L2.carrying = true; return; }
     L2.demo = null; L2.carrying = false; L2.t0 = now; }
@@ -2643,7 +2643,7 @@ function drawStuckHint() {
   if (h.back >= 0) { const bk = Math.min(1, (clock - h.back) / (T2.handHush / 1000)), at = h.backFrom || (h.backFrom = stuckPos(Math.min(ms, home), from, tx, ty, land, fly, hov, home)); if (bk >= 1) { h.out = false; h.fin = true; return; } const e = bk * bk * (3 - 2 * bk); h.out = true; petIcon(g.team[0].id, at.x + (from.x - at.x) * e, at.y + (from.y - at.y) * e, 40, 0, 0); return; }
   if (ms >= home) { h.out = false; h.fin = true; return; }
   const at = stuckPos(ms, from, tx, ty, land, fly, hov, home); carry = ms >= land && ms < hov; h.out = true;
-  if (carry) { ctx.save(); ctx.globalAlpha *= 0.5; p.cells.forEach(([dr, dc]) => { const s2 = L.cell * 0.5; ctx.setLineDash([3, 3]); ctx.strokeStyle = PAL.BASE.line; ctx.lineWidth = 1.5; ctx.strokeRect(at.x - s2 + dc * s2, at.y + 14 + dr * s2, s2, s2); ctx.setLineDash([]); }); ctx.restore(); }
+  if (carry) { p.cells.forEach(([dr, dc]) => { const s2 = L.cell * 0.5; D.ghost(ctx, at.x - s2 + dc * s2, at.y + 14 + dr * s2, s2, toneOf(handColor(h.i)), 0.5); }); } // 新皮肤第 2 块：叼着的块的影子 = 落点预览的画法（原来墨线虚线框）
   ART.drawPet(ctx, g.team[0].id, at.x, at.y, 44, ms < land ? 'hop' : carry ? 'carry' : 'idle', ms < land ? ms / land : 0, { dir: Math.atan2(ty - from.y, tx - from.x) });
   D.rec('hintPet', at.x - 20, at.y - 20, 40, 40, { carry: !!carry, fly: true });
 }

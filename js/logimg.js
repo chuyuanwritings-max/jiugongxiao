@@ -8,6 +8,7 @@
 //   一圈黑框（1 格粗）+ 1 格白边 + 数据区：每格 1 比特，黑 = 1，白 = 0，一行 COLS 格，从左到右、从上到下
 //   数据 = 'JGXI'(4 字节) + 长度(4 字节，大端) + CRC32(4 字节) + 压缩好的记录字节（deflate-raw，和 JGX1: 后面那串 base64 解开是同一份）
 // 方格画得大（每格 5 像素），微信发图会压缩、缩小，解码时按黑框算格子大小、取每格中间的颜色，压过也认得出。
+const PAL = require('./palette.js'); // 黑白两个数据色在色表里（DATA_ON / DATA_OFF，段 6 第 11 步）
 const COLS = 208; // 一行几格：宽 1080 像素 = (208 + 4 圈框) × 5 + 两边留白
 const CELL = 5;
 const PAD = 20; // 图边上留白（像素）
@@ -42,10 +43,10 @@ function draw(data, makeCanvas, info) {
   const h = HEAD + PAD * 2 + (rows + 4) * CELL;
   const c = makeCanvas(w, h);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = PAL.DATA_OFF;
   ctx.fillRect(0, 0, w, h);
   // 顶上的字
-  ctx.fillStyle = '#000000';
+  ctx.fillStyle = PAL.DATA_ON;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.font = 'bold 40px sans-serif';
@@ -82,8 +83,8 @@ function splitPages(data, rows) {
 // 在 (x0, y0) 起画一页：cell = 每格几个像素（画布真像素）；先画一圈黑框、空一格白，再画数据
 function drawPage(ctx, bytes, x0, y0, cell, rows) {
   const bits = bytes.length * 8, w = (PCOLS + 4) * cell, h = (rows + 4) * cell;
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(x0 - cell, y0 - cell, w + 2 * cell, h + 2 * cell);
-  ctx.fillStyle = '#000000';
+  ctx.fillStyle = PAL.DATA_OFF; ctx.fillRect(x0 - cell, y0 - cell, w + 2 * cell, h + 2 * cell);
+  ctx.fillStyle = PAL.DATA_ON;
   ctx.fillRect(x0, y0, w, cell); ctx.fillRect(x0, y0 + h - cell, w, cell); ctx.fillRect(x0, y0, cell, h); ctx.fillRect(x0 + w - cell, y0, cell, h);
   const dx = x0 + 2 * cell, dy = y0 + 2 * cell;
   for (let i = 0; i < bits; i++) if ((bytes[i >> 3] >> (7 - (i & 7))) & 1) ctx.fillRect(dx + (i % PCOLS) * cell, dy + Math.floor(i / PCOLS) * cell, cell, cell);

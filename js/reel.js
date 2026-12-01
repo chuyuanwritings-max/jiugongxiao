@@ -99,10 +99,10 @@ const V = {
   pane() {}, wait() {}, sound() {}, haptic() {},
   dim(st, k, b) { st.dim = (b.to !== undefined ? b.to : 0.6) * k; },
   'layer.add'(st, k, b) { st.layers[b.id] = Object.assign({}, b, { a: k, dx: 0, dy: 0 }); if (st.order.indexOf(b.id) < 0) st.order.push(b.id); },
-  'layer.pan'(st, k, b) { const L = st.layers[b.id] || st.props[b.id]; if (L) { L.dx = lerp(L.dx0 !== undefined ? L.dx0 : L.dx || 0, b.dx || 0, ease(k)); L.dy = lerp(L.dy0 !== undefined ? L.dy0 : L.dy || 0, b.dy || 0, ease(k)); if (k >= 1) { L.dx0 = L.dx; L.dy0 = L.dy; } } },
-  'prop.add'(st, k, b) { st.props[b.id] = Object.assign({ a: 1, s: 0.2, rot: 0, lit: 1 }, b, { a: (b.a !== undefined ? b.a : 1) * k }); if (st.order.indexOf(b.id) < 0) st.order.push(b.id); },
+  'layer.pan'(st, k, b) { const L = b.id === 'cam' ? (st.cam || (st.cam = { dx: 0, dy: 0, z: 1, zx: 0.5, zy: 0.5 })) : st.layers[b.id] || st.props[b.id]; if (!L) return; const e = b.lin ? k : ease(k); if (b.zx !== undefined) L.zx = b.zx; if (b.zy !== undefined) L.zy = b.zy; ['dx', 'dy', 'z'].forEach((f) => { if (b[f] === undefined) return; if (L['_' + f + 'b'] !== b) { L['_' + f + '0'] = L[f] === undefined ? (f === 'z' ? 1 : 0) : L[f]; L['_' + f + 'b'] = b; } L[f] = lerp(L['_' + f + '0'], b[f], e); }); }, // 段 6 第 11 步：id 写 'cam' = 整个镜头（横走、竖走、推近 z）
+  'prop.add'(st, k, b) { st.props[b.id] = Object.assign({ a: 1, s: 0.2, rot: 0, lit: 1 }, b, { a: (b.a !== undefined ? b.a : 1) * k }, b.upTo !== undefined ? { petals: [0, 1, 2, 3, 4].map((i) => (i < b.upTo ? 1 : 0)) } : {}); if (st.order.indexOf(b.id) < 0) st.order.push(b.id); },
   'prop.move'(st, k, b) { const p = st.props[b.id]; if (!p) return; const e = b.lin ? k : ease(k); ['x', 'y', 's', 'rot', 'a', 'sq', 'reveal', 'pk', 'fast', 'open'].forEach((f) => { if (b[f] === undefined) return; if (p['_' + f + '0'] === undefined || p['_' + f + 'b'] !== b) { p['_' + f + '0'] = p[f] === undefined ? (f === 'sq' ? 0 : 0) : p[f]; p['_' + f + 'b'] = b; } p[f] = lerp(p['_' + f + '0'], b[f], e); }); },
-  'prop.tint'(st, k, b) { const p = st.props[b.id]; if (!p) return; if (p._tb !== b) { p._t0 = p.lit; p._tb = b; } p.lit = lerp(p._t0, b.lit, k); if (b.petal !== undefined) { p.petals = Object.assign({}, p.petals); p.petals[b.petal] = k; } if (b.crack !== undefined) p.crack = k; },
+  'prop.tint'(st, k, b) { const p = st.props[b.id] || st.layers[b.id]; if (!p) return; if (p._tb !== b) { p._t0 = p.lit; p._m0 = p.mud || 0; p._tb = b; } if (b.lit !== undefined) p.lit = lerp(p._t0, b.lit, k); if (b.mud !== undefined) p.mud = lerp(p._m0, b.mud, k); if (b.petal !== undefined) { p.petals = Object.assign({}, p.petals); p.petals[b.petal] = b.off ? 1 - k : k; } if (b.crack !== undefined) p.crack = k; }, // mud：梯田一层层糊上墨泥（0–1）；petal + off：那一瓣暗掉
   'ink.flow'(st, k, b) { st.props[b.id || 'ink' + b.who] = { kind: 'ink', path: b.path, w: b.w || 0.04, k: ease(k), a: 1 }; const id = b.id || 'ink' + b.who; if (st.order.indexOf(id) < 0) st.order.push(id); },
   flash(st, k, b) { st.flash = k < 0.4 ? k / 0.4 : 1 - (k - 0.4) / 0.6; if (k >= 1) st.flash = 0; st.flashCol = b.col; },
   wipe(st, k) { st.wipe = k < 1 ? k : 0; st.wiped = k >= 1; },
@@ -261,20 +261,24 @@ function drawFull(ctx, st, F) {
   const W = F.w, H = F.h, X = (v) => F.x + v * W, Y = (v) => F.y + v * H, S = Math.min(W, H);
   ctx.save(); ctx.beginPath(); ctx.rect(F.x, F.y, W, H); ctx.clip();
   ctx.fillStyle = LINE; ctx.fillRect(F.x, F.y, W, H);
-  st.order.forEach((id) => { const L = st.layers[id], p = st.props[id]; if (L) drawLayer(ctx, L, F, X, Y, W, H); else if (p) drawProp(ctx, st, p, F, X, Y, S); });
+  // 镜头（段 6 第 11 步）：横走 dx、竖走 dy（单位：一屏宽、一屏高），推近 z（以 zx、zy 那一点为中心）。par = 这一层跟镜头走多少（天 0 = 不动）
+  const cam = st.cam || { dx: 0, dy: 0, z: 1, zx: 0.5, zy: 0.5 }, view = (par) => { const z = 1 + (cam.z - 1) * par, cx = X(cam.zx), cy = Y(cam.zy); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy); ctx.translate(-cam.dx * W * par, -cam.dy * H * par); };
+  st.order.forEach((id) => { const L = st.layers[id], p = st.props[id]; ctx.save(); view(L ? (L.par !== undefined ? L.par : 1) : p && p.par !== undefined ? p.par : 1); if (L) drawLayer(ctx, L, F, X, Y, W, H); else if (p) drawProp(ctx, st, p, F, X, Y, S); ctx.restore(); });
   if (st.flash > 0) { ctx.fillStyle = PAL.a(st.flashCol === 'ink' ? PAL.inkBody : CREAM, st.flash); ctx.fillRect(F.x, F.y, W, H); rec('flash', F.x, F.y, W, H, { a: Math.round(st.flash * 100) / 100 }); }
   if (st.wipe > 0) { ctx.fillStyle = PAL.inkBody; ctx.fillRect(F.x + W * st.wipe, F.y, W * (1 - st.wipe), H); }
   ctx.restore();
 }
 function drawLayer(ctx, L, F, X, Y, W, H) {
-  ctx.save(); ctx.globalAlpha *= L.a; ctx.translate((L.dx || 0) * W, (L.dy || 0) * H);
-  const col = L.col === 'sky' ? PAL.mix(PAL.BASE.dark, PAL.ELEM[ELEM5[L.e || 0]][0], 0.18) : L.col === 'far' ? PAL.mix(PAL.BASE.dark, PAL.BASE.cream, 0.1) : L.col === 'mid' ? PAL.mix(PAL.BASE.dark, PAL.ELEM[ELEM5[L.e || 0]][0], 0.3) : L.col === 'near' ? PAL.mix(PAL.BASE.dark, PAL.BASE.line, 0.5) : PAL.panel;
+  if (L.a <= 0) return;
+  ctx.save(); ctx.globalAlpha *= C01(L.a); ctx.translate((L.dx || 0) * W, (L.dy || 0) * H);
+  const col = L.col === 'sky' ? PAL.mix(PAL.BASE.dark, PAL.ELEM[ELEM5[L.e || 0]][0], 0.18) : L.col === 'far' ? PAL.mix(PAL.BASE.dark, PAL.BASE.cream, 0.1) : L.col === 'mid' ? PAL.mix(PAL.BASE.dark, PAL.ELEM[ELEM5[L.e || 0]][0], 0.3) : L.col === 'near' ? PAL.mix(PAL.BASE.dark, PAL.BASE.line, 0.5) : L.col === 'night' ? PAL.mix(PAL.BASE.line, PAL.ELEM.mu[0], 0.08) : L.col === 'wall' ? PAL.mix(B.shade, PAL.BASE.dark, 0.55) : PAL.panel;
   ctx.fillStyle = col;
-  if (L.kind === 'sky') ctx.fillRect(X(-0.5), Y(0), W * 2, H);
-  else if (L.kind === 'hills') { ctx.beginPath(); ctx.moveTo(X(-0.5), Y(1)); for (let i = 0; i <= 12; i++) { const x = -0.5 + i * 0.2; ctx.lineTo(X(x), Y((L.y || 0.5) - 0.12 * Math.abs(Math.sin(i * 1.7 + (L.seed || 0))))); } ctx.lineTo(X(2), Y(1)); ctx.closePath(); ctx.fill(); }
-  else if (L.kind === 'terrace') { for (let i = 0; i < 6; i++) { const y = (L.y || 0.35) + i * 0.1, mud = L.mud !== undefined ? C01(L.mud * 6 - i) : 0; ctx.fillStyle = mud > 0.5 ? PAL.inkBody : i % 2 ? PAL.mix(PAL.BASE.dark, PAL.ELEM.tu[0], 0.5) : PAL.mix(PAL.BASE.dark, PAL.ELEM.mu[0], 0.45); ctx.beginPath(); ctx.moveTo(X(-0.5), Y(y + 0.1)); ctx.quadraticCurveTo(X(0.5), Y(y - 0.03), X(1.5), Y(y + 0.1)); ctx.lineTo(X(1.5), Y(y + 0.2)); ctx.lineTo(X(-0.5), Y(y + 0.2)); ctx.fill(); } }
-  else if (L.kind === 'ground') ctx.fillRect(X(-0.5), Y(L.y || 0.75), W * 2, H);
-  D.rec('reel', F.x, F.y, W, H, { clip: REC, actor: 'layer', kind: L.kind });
+  if (L.kind === 'sky') ctx.fillRect(X(-0.5), Y(-1), W * 3, H * 3);
+  else if (L.kind === 'hills') { ctx.beginPath(); ctx.moveTo(X(-0.5), Y((L.y || 0.5) + 2)); for (let i = 0; i <= 12; i++) { const x = -0.5 + i * 0.2; ctx.lineTo(X(x), Y((L.y || 0.5) - (L.h || 0.12) * Math.abs(Math.sin(i * 1.7 + (L.seed || 0))))); } ctx.lineTo(X(2), Y((L.y || 0.5) + 2)); ctx.closePath(); ctx.fill(); }
+  else if (L.kind === 'terrace') { for (let i = 0; i < 6; i++) { const y = (L.y || 0.35) + i * 0.1, mud = L.mud !== undefined ? C01(L.mud * 6 - i) : 0; ctx.fillStyle = mud > 0.5 ? PAL.inkBody : i % 2 ? PAL.mix(PAL.BASE.dark, PAL.ELEM.tu[0], 0.5) : PAL.mix(PAL.BASE.dark, PAL.ELEM.mu[0], 0.45); ctx.beginPath(); ctx.moveTo(X(-0.5), Y(y + 0.1)); ctx.quadraticCurveTo(X(0.5), Y(y - 0.03), X(1.5), Y(y + 0.1)); ctx.lineTo(X(1.5), Y(y + 0.3)); ctx.lineTo(X(-0.5), Y(y + 0.3)); ctx.fill(); ctx.strokeStyle = PAL.a(mud > 0.5 ? PAL.foe.base : PAL.BASE.cream, mud > 0.5 ? 0.5 : 0.18); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(-0.5), Y(y + 0.1)); ctx.quadraticCurveTo(X(0.5), Y(y - 0.03), X(1.5), Y(y + 0.1)); ctx.stroke(); } } // 每层田埂的上沿一道细线（糊上泥的那几层是紫的）
+  else if (L.kind === 'ground') ctx.fillRect(X(-0.5), Y(L.y || 0.75), W * 3, H * 2);
+  else if (L.kind === 'wall') { ctx.fillRect(X(-0.5), Y(-1), W * 3, H * 3); ctx.fillStyle = PAL.a(B.edge, 0.9); for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { ctx.beginPath(); ctx.arc(X(0.06 + j * 0.88), Y(0.08 + i * 0.17), Math.max(2, W * 0.008), 0, Math.PI * 2); ctx.fill(); } } // 铜板墙：四边几颗铆钉
+  D.rec('reel', F.x, F.y, W, H, { clip: REC, actor: 'layer', kind: L.kind, id: L.id, mud: L.mud !== undefined ? Math.round(L.mud * 100) / 100 : undefined });
   ctx.restore();
 }
 function wheel(ctx, x, y, r, rot, petals, crack, lit) {
@@ -301,17 +305,31 @@ function drawProp(ctx, st, p, F, X, Y, S) {
   else if (k === 'plate') { ctx.fillStyle = PAL.mix(B.shade, PAL.BASE.dark, 0.3); D.rrp(ctx, x - s / 2, y - s * 0.32, s, s * 0.64, s * 0.05); ctx.fill(); ctx.strokeStyle = C01(p.lit) > 0.5 ? B.lit : B.edge; ctx.lineWidth = 2; ctx.stroke(); if (p.scene && p.lit > 0) vignette(ctx, st, p, x, y, s); }
   else if (k === 'block') D.tile(ctx, 'b' + (p.e || 0), x - s / 2, y - s / 2, s, '', true);
   else if (k === 'mud') { ctx.fillStyle = PAL.inkBody; ctx.beginPath(); ctx.arc(x, y, s / 2, 0, Math.PI * 2); ctx.fill(); }
-  else if (k === 'spark') { ctx.fillStyle = PAL.TONES[p.tone || 'jin'].lit; ctx.beginPath(); ctx.arc(x, y, s * 0.12, 0, Math.PI * 2); ctx.fill(); }
+  else if (k === 'spark') { const tn = PAL.TONES[p.tone || 'jin']; ctx.fillStyle = PAL.a(tn.lit, 0.3); ctx.beginPath(); ctx.arc(x, y, s * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = tn.lit; ctx.beginPath(); ctx.arc(x, y, s * 0.12, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(x, y, s * 0.05, 0, Math.PI * 2); ctx.fill(); }
   else if (k === 'grid') { ctx.strokeStyle = PAL.a(B.lit, C01(p.lit)); ctx.lineWidth = 1.5; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * s * 0.2, y - s * 0.5); ctx.lineTo(x + i * s * 0.2, y + s * 0.5); ctx.moveTo(x - s * 0.5, y + i * s * 0.2); ctx.lineTo(x + s * 0.5, y + i * s * 0.2); ctx.stroke(); } }
-  D.rec('reel', x - s / 2, y - s / 2, s, s, { clip: REC, actor: 'prop', kind: k, id: p.id, pet: p.pet });
+  else if (k === 'board') { const n = p.n || 9, c = s / n, tint = PAL.chapter(p.ch || 0); if (p.bg) { ctx.fillStyle = tint.bgTop; ctx.fillRect(F.x - F.w, F.y - F.h, F.w * 3, F.h * 3); } for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) { ctx.fillStyle = (Math.floor(r / 3) + Math.floor(q / 3)) % 2 ? tint.cellB : tint.cellA; ctx.fillRect(x - s / 2 + q * c, y - s / 2 + r * c, c - 1, c - 1); } ctx.strokeStyle = tint.grid; ctx.lineWidth = 2; ctx.strokeRect(x - s / 2, y - s / 2, s, s); } // 盘面（第 11 关被擦开露出来的那一块）
+  else if (k === 'cells') { ctx.strokeStyle = PAL.a(B.lit, C01(p.lit)); ctx.lineWidth = 1.5; ctx.beginPath(); for (let i = 0; i <= 5; i++) { const o = (i - 2.5) * s * 0.2; ctx.moveTo(x + o, y - s * 0.5); ctx.lineTo(x + o, y + s * 0.5); ctx.moveTo(x - s * 0.5, y + o); ctx.lineTo(x + s * 0.5, y + o); } ctx.stroke(); } // 线条收成盘面的格子：正中那一格框住墨怪
+  else if (k === 'hole') { ctx.fillStyle = PAL.BASE.line; ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.45); ctx.beginPath(); ctx.arc(0, 0, s / 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  else if (k === 'lip') { ctx.fillStyle = PAL.mix(PAL.BASE.dark, PAL.ELEM.tu[0], 0.5); ctx.fillRect(x - s / 2, y, s, s * 0.6); } // 洞口前沿（挡住缩回去的那一截）
+  else if (k === 'forest') forest(ctx, x, y, s, p.lit);
+  else if (k === 'veil') { ctx.fillStyle = PAL.mix(PAL.BASE.line, PAL.ELEM.mu[0], 0.06); ctx.fillRect(F.x - F.w, F.y - F.h, F.w * 3, F.h * 3); } // 整屏暗下去（换到夜里的树林）
+  else if (k === 'eyes') { const op = C01(p.open === undefined ? 1 : p.open), tn = PAL.TONES.mu; [-1, 1].forEach((d) => { ctx.fillStyle = tn.lit; ctx.save(); ctx.translate(x + d * s * 0.28, y); ctx.scale(1, Math.max(0.08, op)); ctx.beginPath(); ctx.arc(0, 0, s * 0.16, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }); } // 林子里一双眼睛（第三章的东西，木的亮色）
+  D.rec('reel', x - s / 2, y - s / 2, s, s, { clip: REC, actor: 'prop', kind: k, id: p.id, pet: p.pet, mon: p.mon, lit: p.lit !== undefined ? Math.round(p.lit * 100) / 100 : undefined, petals: p.petals ? [0, 1, 2, 3, 4].map((i) => Math.round((p.petals[i] || 0) * 100) / 100) : undefined, open: p.open !== undefined ? Math.round(p.open * 100) / 100 : undefined, scene: p.scene });
   ctx.restore();
+}
+// 一片树林的黑剪影（S04 末尾露第三章、章页第二章后面锁着的那一格都用它）：一排高矮不一的尖顶树，lit 0–1 = 透出多少木的颜色
+function forest(ctx, x, y, s, lit) {
+  ctx.fillStyle = PAL.mix(PAL.BASE.line, PAL.ELEM.mu[0], 0.2 + 0.3 * C01(lit || 0));
+  ctx.beginPath(); ctx.moveTo(x - s / 2, y + s * 0.2);
+  for (let i = 0; i <= 8; i++) { const tx = x - s / 2 + (i / 8) * s, h = s * (0.22 + 0.14 * Math.abs(Math.sin(i * 2.3 + 1))); ctx.lineTo(tx - s * 0.045, y + s * 0.05); ctx.lineTo(tx, y + s * 0.05 - h); ctx.lineTo(tx + s * 0.045, y + s * 0.05); }
+  ctx.lineTo(x + s / 2, y + s * 0.2); ctx.closePath(); ctx.fill();
 }
 // 章末壁画一格里的小场面：crack 轮裂了墨流进工坊 / face 你的宠物对着头目 / win 头目碎了颜色回来 / mud 墨泥糊住梯田 / terrace 梯田变回来
 function vignette(ctx, st, p, x, y, s) {
   ctx.save(); ctx.globalAlpha *= C01(p.lit); ctx.beginPath(); ctx.rect(x - s * 0.47, y - s * 0.29, s * 0.94, s * 0.58); ctx.clip();
   const owned = (st.P.owned || []).slice(0, 5);
   if (p.scene === 'crack') { wheel(ctx, x, y - s * 0.12, s * 0.12, 0, [0, 0, 0, 0, 0], 1, 0); ctx.strokeStyle = PAL.inkBody; ctx.lineWidth = s * 0.04; ctx.beginPath(); ctx.moveTo(x, y - s * 0.02); ctx.lineTo(x - s * 0.1, y + s * 0.12); ctx.lineTo(x - s * 0.25, y + s * 0.2); ctx.stroke(); ctx.fillStyle = PAL.greyDim; ctx.fillRect(x - s * 0.38, y + s * 0.12, s * 0.2, s * 0.12); }
-  else if (p.scene === 'face' || p.scene === 'faceMud') { owned.forEach((id, n) => { ART.drawPet(ctx, id, x - s * 0.36 + n * s * 0.1, y + s * 0.04, s * 0.14, 'idle'); }); for (let n = 0; n < 5; n++) D.tile(ctx, 'b' + n, x - s * 0.42 + n * s * 0.1, y + s * 0.13, s * 0.09, '', true); ART.drawMon(ctx, p.scene === 'faceMud' ? 'boss_mud' : 'boss_spit', x + s * 0.28, y, s * 0.12, {}); }
+  else if (p.scene === 'face' || p.scene === 'faceMud') { owned.forEach((id, n) => { ART.drawPet(ctx, id, x - s * 0.36 + n * s * 0.1, y + s * 0.04, s * 0.14, 'idle'); rec('owned', x - s * 0.43 + n * s * 0.1, y - s * 0.03, s * 0.14, s * 0.14, { pet: id }); }); for (let n = 0; n < 5; n++) D.tile(ctx, 'b' + n, x - s * 0.42 + n * s * 0.1, y + s * 0.13, s * 0.09, '', true); ART.drawMon(ctx, p.scene === 'faceMud' ? 'boss_mud' : 'boss_spit', x + s * 0.28, y, s * 0.12, {}); }
   else if (p.scene === 'win') { for (let n = 0; n < 6; n++) { ctx.fillStyle = PAL.a(PAL.foe.lit, 0.6); ctx.beginPath(); ctx.arc(x + Math.cos(n) * s * 0.2, y + Math.sin(n * 2) * s * 0.12, s * 0.02, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = PAL.ELEM.jin[0]; ctx.fillRect(x - s * 0.15, y + s * 0.02, s * 0.3, s * 0.15); ctx.fillStyle = PAL.ELEM.tu[0]; ctx.beginPath(); ctx.moveTo(x - s * 0.2, y + s * 0.02); ctx.lineTo(x, y - s * 0.12); ctx.lineTo(x + s * 0.2, y + s * 0.02); ctx.fill(); }
   else if (p.scene === 'mud' || p.scene === 'terrace') { for (let i = 0; i < 4; i++) { ctx.fillStyle = p.scene === 'mud' && i < 3 ? PAL.inkBody : i % 2 ? PAL.ELEM.tu[0] : PAL.ELEM.mu[0]; ctx.fillRect(x - s * 0.46, y - s * 0.2 + i * s * 0.12, s * 0.92, s * 0.1); } }
   ctx.restore();
@@ -416,4 +434,4 @@ function clearLen(b) { const f = b.from || (b.cells && b.cells[0]) || [0, 0]; re
 function connected(cells) { if (!cells.length) return false; const key = (q) => q.r + ',' + q.c, set = new Set(cells.map(key)), seen = new Set([key(cells[0])]), st = [cells[0]]; while (st.length) { const q = st.pop(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const k2 = (q.r + a) + ',' + (q.c + b); if (set.has(k2) && !seen.has(k2)) { seen.add(k2); st.push({ r: q.r + a, c: q.c + b }); } }); } return seen.size === cells.length; }
 // 一段报错时换上的「一格空板」
 const EMPTY = { id: '_empty', group: 'mural', len: 600, panes: [[0, 200], [200, 400], [400, 600]], stage: { cols: 5, rows: 2 }, beats: [] };
-module.exports = { init, open, lint, prep, stateAt, paramsOf, drawHand, VOCAB, DUR, SHAPES, GROUPS, EMPTY, pieceOf };
+module.exports = { init, open, lint, prep, stateAt, paramsOf, drawHand, VOCAB, DUR, SHAPES, GROUPS, EMPTY, pieceOf, wheel, forest };

@@ -179,6 +179,52 @@ const CLIPS = [
       b(2400, 'flash', { snd: 'ent3', hap: 'heavy' }, 500),
       b(2900, 'prop.add', { id: 'spray', kind: 'spray', x: 0.5, y: 0.5, s: 0.6, tone: '$tone', a: 0 }, 50), b(2900, 'prop.move', { id: 'spray', a: 1 }, 400), b(2900, 'prop.move', { id: 'sil', reveal: 1 }, 1100), b(2900, 'prop.move', { id: 'sil', sq: 0.08 }, 550), b(3450, 'prop.move', { id: 'sil', sq: 0 }, 550), b(2900, 'sound', { name: 'ent4', hap: 'medium' }), b(3100, 'sound', { name: 'chirp' }),
       b(4000, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.5, s: 0.55, reveal: 1, pose: 'hop2', pk: 0 }, 1), b(4000, 'prop.move', { id: 'sil', pk: 1, lin: true }, 600)] },
+  // ---------- 庚 无字主线（细设计第五节庚，方案 A：不出人，只出五行轮、墨、地方、宠物和墨怪；Cc 12-01 定）----------
+  // 坐标：x、y 是一屏宽、一屏高的几分之几，s 是短边的几分之几；镜头 layer.pan id 'cam'（dx 横走、dy 竖走、z 推近），天那一层 par 0 不跟镜头走
+  // S01 第一章开场（4400，第一次锁着）：远山顶上的五行轮慢慢转 → 咔，裂开一道缝、五瓣从金开始一瓣瓣暗掉 → 墨从裂缝淌下来顺着山流，镜头跟着往下走到山脚的工坊 →
+  // 工坊暗下去、地上鼓起三个墨泡睁开眼变成小墨怪 → 镜头推近中间那只，它眨一下眼，周围的线条收成盘面的格子，它正好坐在一格里
+  { id: 'S01', group: 'story', lock: true, len: 4400,
+    beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: 0, par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.5, h: 0.16, seed: 2.5 }, 1), b(0, 'layer.add', { id: 'mid', kind: 'hills', col: 'mid', e: 0, y: 1.25, h: 0.1, seed: 3 }, 1), b(0, 'layer.add', { id: 'gnd', kind: 'ground', col: 'near', y: 1.7 }, 1),
+      b(0, 'prop.add', { id: 'shop', kind: 'workshop', x: 0.5, y: 1.66, s: 0.5, lit: 1 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.26, s: 0.34, petals: [1, 1, 1, 1, 1] }, 1), b(0, 'prop.move', { id: 'wh', rot: 1.2566, lin: true }, 800),
+      b(800, 'prop.tint', { id: 'wh', crack: 1, snd: 'wheelCrack', hap: 'medium' }, 160)].concat([0, 1, 2, 3, 4].map((i) => b(880 + i * 110, 'prop.tint', { id: 'wh', petal: i, off: true }, 140)),
+      [b(1500, 'ink.flow', { id: 'ink', path: [[0.5, 0.19], [0.47, 0.36], [0.42, 0.56], [0.47, 0.8], [0.43, 1.05], [0.5, 1.3], [0.46, 1.5], [0.5, 1.64]], w: 0.035, snd: 'inkFlow' }, 1200), b(1500, 'layer.pan', { id: 'cam', dy: 1 }, 1200),
+        b(2700, 'prop.tint', { id: 'shop', lit: 0.12 }, 600)],
+      ...[0, 1, 2].map((i) => [b(2800 + i * 120, 'prop.add', { id: 'bb' + i, kind: 'bubble', x: 0.35 + 0.15 * i, y: 1.84, s: 0.03, open: 0, mon: 'ink' }, 120), b(2800 + i * 120, 'prop.move', { id: 'bb' + i, s: 0.12 }, 350), b(3250 + i * 100, 'prop.move', { id: 'bb' + i, open: 1, snd: 'plop' }, 250)]),
+      [b(3700, 'layer.pan', { id: 'cam', dy: 1.34, z: 2.4, zx: 0.5, zy: 0.5 }, 500), b(3950, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink', blink: true }, 1), b(4120, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink' }, 1),
+        b(4000, 'prop.add', { id: 'cells', kind: 'cells', x: 0.5, y: 1.84, s: 0.75, lit: 0 }, 1), b(4000, 'prop.tint', { id: 'cells', lit: 1 }, 400)]) },
+  // S02 第二章开场（5400，R-099）：工坊（颜色回来了，远处轮上金那一瓣亮着），镜头沿地上一道墨迹往右走 → 正午的梯田，墨泥从最上面一层往下一层层糊过去 →
+  // 田埂边小洞里小穿山甲探头看一眼缩回去 → 最上面那层鼓起一个大泥包，睁眼（泥沼怪），朝镜头吐一团泥 → 泥糊住画面，被一下擦开，露出第 11 关的盘面
+  { id: 'S02', group: 'story', lock: true, len: 5400,
+    beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: 0, par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.52, h: 0.14, seed: 0.7, par: 0.3 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.24, y: 0.3, s: 0.14, upTo: 1, par: 0.3 }, 1),
+      b(0, 'layer.add', { id: 'gnd', kind: 'ground', col: 'near', y: 0.74 }, 1), b(0, 'prop.add', { id: 'shop', kind: 'workshop', x: 0.42, y: 0.7, s: 0.46, lit: 1 }, 1), b(0, 'ink.flow', { id: 'trail', path: [[0.62, 0.8], [0.9, 0.82], [1.2, 0.79], [1.5, 0.83], [1.9, 0.8]], w: 0.02 }, 1), b(0, 'layer.pan', { id: 'cam', dx: 1 }, 1200),
+      b(1100, 'layer.add', { id: 'sky2', kind: 'sky', col: 'sky', e: 1, par: 0 }, 300), b(1100, 'layer.add', { id: 'ter', kind: 'terrace', y: 0.3, mud: 0, par: 0 }, 300), b(1300, 'prop.tint', { id: 'ter', mud: 0.62, snd: 'inkFlow' }, 1300),
+      b(1100, 'prop.add', { id: 'hole', kind: 'hole', x: 0.72, y: 0.92, s: 0.24, par: 0 }, 300), b(1100, 'prop.add', { id: 'pet', kind: 'pet', pet: 'baozhu', x: 0.72, y: 1.04, s: 0.22, pose: 'look', pk: 0, par: 0 }, 300), b(1100, 'prop.add', { id: 'lip', kind: 'lip', x: 0.72, y: 0.925, s: 0.3, par: 0 }, 300),
+      b(2600, 'prop.move', { id: 'pet', y: 0.87 }, 200), b(2800, 'prop.move', { id: 'pet', pk: 1 }, 150), b(2950, 'prop.move', { id: 'pet', y: 1.04 }, 200),
+      b(3200, 'prop.add', { id: 'boss', kind: 'bubble', x: 0.5, y: 0.3, s: 0.05, open: 0, mon: 'boss_mud', par: 0 }, 150), b(3200, 'prop.move', { id: 'boss', s: 0.4 }, 500), b(3700, 'prop.move', { id: 'boss', open: 1 }, 300),
+      b(4250, 'prop.add', { id: 'bd', kind: 'board', x: 0.5, y: 0.5, s: 0.86, ch: 1, bg: true, a: 0, par: 0 }, 1), b(4250, 'prop.add', { id: 'blob', kind: 'mud', x: 0.5, y: 0.34, s: 0.06, par: 0 }, 1), b(4250, 'prop.move', { id: 'blob', s: 3.2, y: 0.5, snd: 'spit' }, 250),
+      b(4500, 'prop.move', { id: 'bd', a: 1 }, 1), b(4700, 'prop.move', { id: 'blob', a: 0 }, 1), b(4700, 'wipe', {}, 600)] },
+  // S03 第一章章末壁画（5600）：一面铜板墙，三格一格格亮起来（每格亮起 300、看 1100）：轮裂了墨流进工坊 / 你现在有的宠物站在一排方块上对着大墨怪 / 大墨怪碎成墨点、工坊的颜色回来；
+  // 最后三格上方的五行轮，金那一瓣亮起来，一点光从这一瓣飞出画面。第二格画的是存档里真的有的那几只（params.owned）
+  { id: 'S03', group: 'story', lock: true, len: 5600,
+    beats: [b(0, 'layer.add', { id: 'wall', kind: 'wall', col: 'wall', par: 0 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.12, s: 0.2, upTo: 0 }, 1)].concat(
+      ...['crack', 'face', 'win'].map((sc, i) => [b(0, 'prop.add', { id: 'p' + i, kind: 'plate', x: 0.5, y: 0.33 + i * 0.22, s: 0.6, lit: 0, scene: sc }, 1), b(i * 1400, 'prop.tint', { id: 'p' + i, lit: 1, snd: 'pane' + (i + 1) }, 300)]),
+      [b(4300, 'prop.tint', { id: 'wh', petal: 0, snd: 'wheelLit' }, 300), b(4700, 'prop.add', { id: 'sp', kind: 'spark', x: 0.53, y: 0.1, s: 0.12, tone: 'jin' }, 100), b(4800, 'prop.move', { id: 'sp', x: 0.6, y: -0.1 }, 600)]) },
+  // S04 第二章章末壁画（6000）：同 S03 的排法——墨泥糊住梯田 / 你现在有的宠物（最多五只）对着泥沼怪 / 泥散开、梯田变回一层层的土黄和绿；土那一瓣亮起来，一点光飞出去。
+  // R-207（全量设计第 270 条，Cc 12-01 定 A）：光飞出画面以后多 1.2 秒——光落到一片树林的黑剪影上，林子里亮起一双眼睛，然后暗掉（第三章是木）。
+  // 会锁的段不许超过 6 秒，所以三格各压到 1250（亮起 300、看 950），轮亮一瓣 + 光飞走 1050，树林 1200，正好 6000
+  { id: 'S04', group: 'story', lock: true, len: 6000,
+    beats: [b(0, 'layer.add', { id: 'wall', kind: 'wall', col: 'wall', par: 0 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.12, s: 0.2, upTo: 1 }, 1)].concat(
+      ...['mud', 'faceMud', 'terrace'].map((sc, i) => [b(0, 'prop.add', { id: 'p' + i, kind: 'plate', x: 0.5, y: 0.33 + i * 0.22, s: 0.6, lit: 0, scene: sc }, 1), b(i * 1250, 'prop.tint', { id: 'p' + i, lit: 1, snd: 'pane' + (i + 1) }, 300)]),
+      [b(3850, 'prop.tint', { id: 'wh', petal: 1, snd: 'wheelLit' }, 300), b(4150, 'prop.add', { id: 'sp', kind: 'spark', x: 0.55, y: 0.13, s: 0.12, tone: 'tu' }, 100), b(4200, 'prop.move', { id: 'sp', x: 0.62, y: -0.1 }, 600),
+        b(4800, 'prop.add', { id: 'nt', kind: 'veil' }, 200), b(4800, 'prop.add', { id: 'fo', kind: 'forest', x: 0.5, y: 0.64, s: 1.1, lit: 0 }, 200),
+        b(4850, 'prop.add', { id: 'sp2', kind: 'spark', x: 0.5, y: -0.05, s: 0.12, tone: 'tu' }, 1), b(4850, 'prop.move', { id: 'sp2', y: 0.5 }, 400), b(5250, 'prop.move', { id: 'sp2', s: 0.3, a: 0 }, 250), b(5250, 'prop.tint', { id: 'fo', lit: 0.6 }, 250),
+        b(5350, 'prop.add', { id: 'ey', kind: 'eyes', x: 0.56, y: 0.69, s: 0.2, open: 0 }, 1), b(5350, 'prop.move', { id: 'ey', open: 1 }, 150), b(5600, 'prop.move', { id: 'ey', open: 0.1 }, 80), b(5680, 'prop.move', { id: 'ey', open: 1 }, 80),
+        b(5750, 'prop.tint', { id: 'fo', lit: 0 }, 250), b(5800, 'prop.move', { id: 'ey', a: 0 }, 150)]) },
+  // 五行轮亮一瓣（940，放映室用；章页上真的那一下画在章页的轮上，同一组数 TIMING.reel.wheelFly / wheelHit / wheelOn）：光从上边飞进来 420 → 撞上轮子，轮子缩一下再弹回 220 → 那一瓣从灰变成它的五行亮色 300
+  { id: 'W', group: 'story', len: 940, params: { chapter: 0, tone: 'jin' },
+    beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: '$chapter', par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.62, h: 0.1, seed: 2.5 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.45, s: 0.4, upTo: '$chapter' }, 1),
+      b(0, 'prop.add', { id: 'sp', kind: 'spark', x: 0.5, y: -0.05, s: 0.14, tone: '$tone' }, 1), b(0, 'prop.move', { id: 'sp', y: 0.4, lin: true }, 420), b(420, 'prop.move', { id: 'sp', a: 0 }, 60),
+      b(420, 'prop.move', { id: 'wh', s: 0.36 }, 110), b(530, 'prop.move', { id: 'wh', s: 0.4 }, 110), b(420, 'prop.tint', { id: 'wh', petal: '$chapter', snd: 'wheelLit' }, 300)] },
 ];
 module.exports = { CLIPS, b, place, skillDrag, skillToTray, charge, row };
 module.exports.byId = (id) => CLIPS.find((c) => c.id === id) || null;
@@ -205,8 +251,8 @@ function catalog(PG) {
   PETS5.forEach((pet) => add('X03_' + pet, 'live', 'live'));
   PETS5.forEach((pet) => add('P_' + pet, 'live', 'live'));
   add('X04', 'live', 'live');
-  ['S01', 'S02', 'S03', 'S04'].forEach((id, i) => add(id, 'story', 'full', { clip: id, params: { chapter: i % 2 } }));
-  add('W1', 'story', 'full', { clip: 'W', params: { chapter: 0 } }); add('W2', 'story', 'full', { clip: 'W', params: { chapter: 1 } });
+  ['S01', 'S02', 'S03', 'S04'].forEach((id, i) => add(id, 'story', 'full', { clip: id, params: { chapter: i % 2, owned: i === 2 ? ['tongque', 'huli'] : PETS5.slice() } })); // 章末壁画第二格：放映室里摆第 10 关时有的两只、第 20 关时有的五只
+  add('W1', 'story', 'full', { clip: 'W', params: { chapter: 0, tone: 'jin' } }); add('W2', 'story', 'full', { clip: 'W', params: { chapter: 1, tone: 'tu' } });
   out.forEach((e) => { if (e.kind === 'live') e.live = LIVE[e.id] || null; });
   return out;
 }

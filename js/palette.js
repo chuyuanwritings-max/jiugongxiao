@@ -27,6 +27,8 @@ const grey = mix(BASE.dark, BASE.cream, 0.38), greyDim = mix(BASE.dark, BASE.cre
 const panel = mix(BASE.dark, BASE.cream, 0.07), panelOn = mix(BASE.dark, BASE.cream, 0.13);
 const pit = mix(BASE.dark, BASE.line, 0.60);
 const inkBody = mix(foe.base, BASE.dark, 0.62), inkShade = mix(foe.base, BASE.line, 0.80);
+// 段 6 第 11 步（R-173）：发试玩记录用的黑白方格图（js/logimg.js）的数据色——黑 = 1、白 = 0。这是数据，不是画面颜色：不跟着配色变，不许改（改了 tools/decode_log_image.py 解不出来）
+const DATA_ON = '#000000', DATA_OFF = '#FFFFFF';
 
 // 每章的染色（Cc 11-29 定：跟五行走，第一章金、第二章土、第三章木、第四章火、第五章水）
 // 第一、二章照细设计第二节第 3 张表原样；第三章起照第二章的兑法算（暗底往本色兑 16%–46%），前两章过完再细调
@@ -54,6 +56,6 @@ const elem = (i) => TONES[ORDER[i]] || TONES.jin;
 
 module.exports = {
   BASE, ELEM, ORDER, NAMES, TONES, mix, a, tone, elem, foe, brass,
-  grey, greyDim, panel, panelOn, pit, inkBody, inkShade,
+  grey, greyDim, panel, panelOn, pit, inkBody, inkShade, DATA_ON, DATA_OFF,
   CHAPTER, chapter, OLD7, fromOld, PAL_VER,
 };

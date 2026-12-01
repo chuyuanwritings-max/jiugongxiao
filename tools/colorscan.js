@@ -1,11 +1,11 @@
 // T401（段 4 细设计第四节）：色表以外没有写死的颜色。扫 game.js、js/ 里所有 #RRGGBB、#RGB、rgb(、rgba(（注释不算）。色表 js/palette.js 除外。
-// 过场和旧拼画那四个文件（cuts.js、cutscene.js、art.js、logimg.js）段 6 才换；platform.js 里那几处是给试玩朋友用的网页小工具（发记录、截屏页），
-// 归「上传线」那边的会话管，这一段不许动。这五个先记下现在各有几处，只许少不许多。
+// 过场和旧拼画那三个文件（cuts.js、cutscene.js、art.js）段 6 第 11 步删了，logimg.js 的黑白数据色挪进色表（R-173）；只剩 platform.js 里那几处是给试玩朋友用的网页小工具（发记录、截屏页），
+// 归「上传线」那边的会话管，这一段不许动。记下现在有几处，只许少不许多。
 // T402 ①：色表里没有「红」「危险」这类名字（红只当火用，不当提示）。
 // 用法：node tools/colorscan.js   （check-all 里叫 colorscan）
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
-const FROZEN = { 'js/cuts.js': 64, 'js/cutscene.js': 36, 'js/art.js': 119, 'js/logimg.js': 4, 'js/platform.js': 15 };
+const FROZEN = { 'js/platform.js': 15 };
 const SKIP = new Set(['js/palette.js', 'js/layout_data.js']);
 const files = ['game.js'].concat(fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.js')).map((f) => 'js/' + f));
 const RE = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|\brgba?\(/g;
@@ -35,7 +35,7 @@ for (const f of files) {
     over.push(f + ' ' + hits.length + ' 处（只许 ' + cap + '），在第 ' + where.slice(0, 8).join('、') + ' 行');
   } else if (cap && hits.length < cap) console.log('  ' + f + '：' + hits.length + ' 处（比记下的 ' + cap + ' 少，可以把 FROZEN 改小）');
 }
-ok(!over.length, 'T401 色表以外没有写死的颜色' + (over.length ? '：' + over.join('；') : '（过场、旧拼画、platform 的网页小工具照记下的数，只许少不许多）'));
+ok(!over.length, 'T401 色表以外没有写死的颜色' + (over.length ? '：' + over.join('；') : '（只剩 platform 的网页小工具照记下的数，只许少不许多）'));
 const PAL = require('../js/palette.js');
 const names = JSON.stringify(Object.keys(PAL).concat(Object.keys(PAL.BASE), Object.keys(PAL.TONES), Object.keys(PAL.ELEM)));
 ok(!/red|danger|warn|alert|红|危险/i.test(names), 'T402① 色表里没有「红」「危险」这类名字');

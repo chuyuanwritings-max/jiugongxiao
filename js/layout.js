@@ -20,8 +20,8 @@ const DEFS = {
   // ---- 章页 ----
   'map.home': { name: '回主菜单', screen: 'map', frame: 'sys', n: 1, tap: 1 },
   'map.settings': { name: '设置', screen: 'map', frame: 'sys', n: 2, tap: 1 },
-  'map.wheel': { name: '五行轮（占位，段 6 做正式的）', screen: 'map', frame: 'body', ax: 'c', ay: 't', x: 0, y: 0, w: 200, h: 40 },
-  'map.grid': { name: '九个关卡格', screen: 'map', frame: 'body', ax: 's', ay: 'v', x: 16, r: 16, y: 52, b: 184, maxCellH: 1.15 },
+  'map.wheel': { name: '五行轮（圆的五瓣铜轮 + 远山线；段 6 第 11 步 200 × 40 → 200 × 76）', screen: 'map', frame: 'body', ax: 'c', ay: 't', x: 0, y: 0, w: 200, h: 76 },
+  'map.grid': { name: '九个关卡格', screen: 'map', frame: 'body', ax: 's', ay: 'v', x: 16, r: 16, y: 88, b: 184, maxCellH: 1.15 }, // 段 6 第 11 步：轮子高了 36，九格顶边跟着下移 36
   'map.boss': { name: '头目格', screen: 'map', frame: 'body', ax: 's', ay: 'b', x: 16, r: 16, y: 76, h: 96, tap: 1 },
   'map.garden': { name: '宠物园入口', screen: 'map', frame: 'body', ax: 's', ay: 'b', x: 62, xRelease: 16, r: 16, y: 8, h: 56, tap: 1 },
   // ---- 宠物园 ----

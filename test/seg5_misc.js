@@ -19,7 +19,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'main.js'), 'utf8')
   // 喂一次丹：上传模块的「喂了几次」加 1
   const SAVE = JSON.stringify({ ch1new: 1, econ: 2, petTutDone: true, tutorialDone: true, feedTaught: true, gardenTaught: true, petStage: 5, pets: { tongque: { lv: 2, exp: 0 } }, petOrder: ['tongque'], petSeen: { tongque: true }, activePet: 'tongque', dan: 30, introSeen: {}, cutSeen: { chapter0: true } });
   const E = boot({ seed: 71, store: { luoshu_save_v1: SAVE } }), { G, run, btn, tap } = E;
-  run(20); G.openCamp(); run(10); const UP = require('../js/uplink.js'); const st0 = UP._st && UP._st();
+  run(20); G.openCamp(); run(10); G.skipShow(); run(5); /* 段 6：老存档补发的一尾狐在宠物园先补演出场 */ const UP = require('../js/uplink.js'); const st0 = UP._st && UP._st();
   const f0 = st0 && st0.stint ? st0.stint.feeds : null;
   tap(btn('gpet_tongque')); run(10); tap(btn('feedG')); run(60);
   const fed = G.save.pets.tongque.lv === 3, recs2 = G.T._all ? G.T._all().filter((e) => e[1] === 'b' && e[2] === 'feedG').length : 1;

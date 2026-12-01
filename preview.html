@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = '66c377cbd973';</script>
+<script>window.__BUILD = '99a94f9f6143';</script>
 <script>
 // 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
 window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
@@ -2837,7 +2837,6 @@ const monSlide = {}; // 0.9.17 墨怪爬：{ 到哪格: { from, t } }，画的�
 const cellIn = {}; // 0.9.17 冲锋关补进来的格子：{ 格: 开始弹出的时间 }
 let lastTick = -1;
 let ad = null; // { until, done }
-let tutorialT = 0;
 let mofei = { jump: 0, say: '', sayT: 0 };
 let stageIdx = -1; // 旅程第几关（0 起）；-1 = 经典拼画
 // 段 4 第 6 步（R-069）：数不会自己变，一定是有东西飞过去撞了它一下。飞的东西统一成一种：
@@ -2857,7 +2856,7 @@ function startCommon() {
   mode = 'play';
   flyers = []; chipPop = {};
   result = null; drag = null; fx = []; texts = []; clearing = []; popping = []; litAnim = []; bolts = []; rings = [];
-  displayScore = 0; flash = 0; lastTick = -1; tutorialT = 0;
+  displayScore = 0; flash = 0; lastTick = -1;
   mofei = { jump: 0, say: '', sayT: 0 };
   stats.starts.push(P.now());
 }
@@ -3234,7 +3233,7 @@ function onTouchBody(type, id, x, y, live) {
   if (mode === 'cut') { if (type === 'down') { CUT.skip(); if (!CUT.playing) endCuts(); } return; }
   if (evoAnim) { if (type === 'down') { const a = clock - evoAnim.t; if (evoAnim.lock) { if (a >= EVO_LEN + TIMING.reel.okReady / 1000) closeEvo(); } else if (a > 3.2) { if (a >= EVO_LEN) closeEvo(); else evoAnim.t = clock - EVO_LEN; } } return; } // 进化动画：第一次全程点不掉（演完 ▶ 亮了才点得了）；以后前 3.2 秒不能点掉，之后点一下跳到结尾、再点关
   if (type === 'down') {
-    T.input(); lastTouchMs = P.now();
+    T.input(); lastTouchMs = P.now(); if (mode === 'play') teachHush();
     if (!soundsWarm && P.warmSounds) { soundsWarm = true; setTimeout(() => P.warmSounds(NEW_SOUNDS), 400); }
     if (drag) return; // 只认一根手指
     if (mode === 'camp' && lvScene) { lvSkip(); if (!(hitButton(x, y) && hitButton(x, y).id === 'snap')) return; } // 升级小场面：0.9 秒以后点一下跳到最后，别的不动（笔照样能点）
@@ -3325,7 +3324,7 @@ function drop() {
     if (!save.petTutDone) { save.petTutDone = true; save.tutorialDone = true; persist(); }
     if (pev.win && !g._settled) settlePet(); // 赢了马上记账，结算页等动画演完再出
     writeRun(); // 段 3 规则 11：放了一块，存一份（赢了在 settlePet 里删）
-    juicePets(pev, colorsBefore);
+    juicePets(pev, colorsBefore, p);
     return;
   }
   const ev = g.place(i, s.r, s.c);
@@ -4141,39 +4140,7 @@ function drawSnapButton() {
   buttons.push({ id: 'snap', x, y, w, h, fn: snapNow, label: '记一下' });
 }
 // 一只点屏幕的手（图形引导用）：指尖在 (x, y)，tap 0–1 = 按下去的程度
-function drawHand(x, y, tap) {
-  const d = (tap || 0) * 6;
-  ctx.save(); ctx.globalAlpha = 0.95;
-  ctx.fillStyle = COL.steam; ctx.strokeStyle = COL.ink; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(x + 10, y + 22 + d, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillRect(x + 5, y + d, 9, 22); ctx.strokeRect(x + 5, y + d, 9, 22);
-  if (tap > 0.6) { ctx.strokeStyle = PAL.a(PAL.brass.lit, 0.9); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 9, y, 14 + (tap - 0.6) * 30, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.restore();
-}
-function drawTutorial() {
-  const siegeTut = g && g.siege && g.firstRun && g.phase === 'play';
-  const petTut = g && g.pets && petIdx === 0 && !save.petTutDone;
-  if ((save.tutorialDone && !siegeTut && !petTut) || !g || g.moves > 0 || drag || !g.hand[0]) return;
-  // 手指动画：把第一块拖到「放下去消得最多」的地方（0.9.12 起照当前盘面算，不再写死「3×3 放中宫」——新的第 1 关中宫是堵着的，Cc：「中间那个格子是被卡住的」）
-  const tg = tutorialTarget();
-  if (!tg) return;
-  tutorialT += 1 / 60;
-  const a = (tutorialT % 2.2) / 1.6;
-  const from = slotCenter(0);
-  const to = fingerFor(g.hand[0], tg.r, tg.c);
-  const k = Math.min(1, Math.max(0, a));
-  const e = k * k * (3 - 2 * k);
-  const x = from.x + (to.x - from.x) * e, y = from.y + (to.y - from.y) * e;
-  if (a > 0 && a <= 1) drawPiece(g.hand[0], x, y - liftOf(g.hand[0]) * e, L.mini + (L.cell - L.mini) * e, 0.45, handColor(0));
-  // 手
-  ctx.globalAlpha = a > 1.15 ? 0 : 0.9;
-  ctx.fillStyle = COL.steam;
-  ctx.beginPath(); ctx.arc(x + 10, y + 16, 13, 0, Math.PI * 2); ctx.fill();
-  ctx.fillRect(x + 5, y - 6, 9, 20);
-  ctx.strokeStyle = COL.ink; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(x + 10, y + 16, 13, 0, Math.PI * 2); ctx.stroke();
-  ctx.globalAlpha = 1;
-}
+function drawHand(x, y, tap, alpha) { REEL.drawHand(ctx, x, y, tap || 0, alpha === undefined ? 1 : alpha, 1); } // 段 6 第 7 步：全游戏一只手指（壁画里、真盘面上、宠物园、关牌同一个画法）
 
 function drawOver() {
   return drawPetOver(); // 0.9.25 只剩宠物关
@@ -4406,7 +4373,7 @@ function drawStartCard() {
       // 段 3 规则 2 第 ⑤ 步（占位画法，正式的段 6）：教换宠物——一圈金光 + 一个小三角指着该点的那块圆牌：先指新来的，点了再指回原来那只
       const tch = save.switchTeach; if (tch && !tch.step && pid === tch.id) { tch.step = 1; tch.from = ids.find((x2) => x2 !== pid); } // 新来的已经在出战：直接指回原来那只
       const tgt = tch && (tch.step ? tch.from : tch.id);
-      if (tgt === id) { const a3 = 0.5 + Math.sin(clock * 6) * 0.4; ctx.strokeStyle = PAL.a(PAL.brass.lit, a3); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, cy, 30 * u + Math.sin(clock * 6) * 2, 0, Math.PI * 2); ctx.stroke(); const fy = rP.y + rP.h - 10 * u - Math.abs(Math.sin(clock * 4)) * 4; ctx.fillStyle = COL.brassLight; ctx.beginPath(); ctx.moveTo(x, fy - 10); ctx.lineTo(x - 9, fy + 6); ctx.lineTo(x + 9, fy + 6); ctx.fill(); }
+      if (tgt === id) { const ph = ((clock * 1000) % (TIMING.reel.handIn + TIMING.reel.handPress + TIMING.reel.handLift + TIMING.reel.handTapRest)) / 1000, tap = ph < 0.2 ? 0 : ph < 0.48 ? Math.sin(((ph - 0.2) / 0.28) * Math.PI) : 0; drawHand(x, cy + 6 * u, tap); if (!tch.shown) { tch.shown = true; teachShow(save.petOrder.length <= 2 ? 'L07' : 'O04'); } } // 段 6：教换宠物 = 手指点那只（第 6 关 L07；以后每来一只新的 O04）
       if (multi && (A.k >= 1 || !c.from) && c.closing === undefined) buttons.push({ id: 'cardPet_' + id, x: x - cw / 2 + 1, y: rP.y, w: cw - 2, h: rP.h, fn: () => { if (id === pid) { petK(save.pets[id] ? id : ownedOf(id) || id, (save.pets[id] || g.team[0] || {}).lv); return; } teachSwitchTap(id, pid); save.activePet = id; persist(); petFx.pop[id] = clock; P.sound('select', 0.6); haptic('light'); const keep = startCard; keepMusicOnce = true; newPetLevel(c.i); if (startCard) { startCard.t = keep.t; startCard.next = keep.next; startCard.from = keep.from; startCard.fromLay = keep.fromLay; startCard.back = keep.back; } } });
     });
     if (!multi && ids.length === 1 && (A.k >= 1 || !c.from) && c.closing === undefined) buttons.push({ id: 'cardPet_' + ids[0], x: xs[ids[0]] - cw / 2 + 1, y: rP.y, w: cw - 2, h: rP.h, fn: () => petK(save.pets[ids[0]] ? ids[0] : ownedOf(ids[0]) || ids[0], (save.pets[ids[0]] || g.team[0] || {}).lv) }); // 段 6：只有一只时点它也是看本事
@@ -4430,7 +4397,7 @@ function closeCard() {
 }
 // 点 ▶：开打。段 5（R-181）：打到一半的那一盘这时才删（开关牌、关掉关牌都不删）
 function cardGo(c) {
-  if (save.switchTeach) { delete save.switchTeach; persist(); }
+  if (save.switchTeach) { delete save.switchTeach; lessonOk(save.petOrder.length <= 2 ? 'L07' : 'O04'); persist(); }
   clearRun();
   mode = c.next || 'play'; startCard = null; g.startMs = P.now(); g._playAt = clock; P.sound('select', 0.6);
   if (g._fresh && save.freshPet && save.freshPet[g._fresh]) { delete save.freshPet[g._fresh]; persist(); }
@@ -4438,7 +4405,7 @@ function cardGo(c) {
 // 教换宠物（段 3 规则 2 第 ⑤ 步）：点了新来的 → 再指回原来那只；点回原来那只 → 教完。点「开打」也算教完
 function teachSwitchTap(id, from) {
   const tch = save.switchTeach; if (!tch) return;
-  if (!tch.step && id === tch.id) { tch.step = 1; tch.from = from; } else if (tch.step && id === tch.from) delete save.switchTeach;
+  if (!tch.step && id === tch.id) { tch.step = 1; tch.from = from; tch.shown = false; } else if (tch.step && id === tch.from) { delete save.switchTeach; lessonOk(save.petOrder.length <= 2 ? 'L07' : 'O04'); }
 }
 // ---------- 画册 ----------
 
@@ -4891,6 +4858,97 @@ function petK(id, lv) { const k = KFORM[id]; if (!k) return false; T.rec('b', 'p
 // 关里：这一关刚自动弹过一块壁画、那件事还没做对 → 重演那一块（第 120 条「点宠物随时重演」）；否则 → 技能壁画
 const MURAL_LESSON = { M02: 'L03', M11: 'L04', M03: 'L06', M10: 'L09', M08: 'L10', M06: 'L11', M09: 'L13', M04: 'L14', M05: 'L16', M07: 'L18' };
 function petTapPlay() { const pt = g.team[0]; if (!pt || TEACH.active) return; const m = g._taughtMural, L = m && MURAL_LESSON[m]; if (m && !(L && save.taught[L] && save.taught[L].ok)) { T.rec('b', 'petTapShow'); showClip(m, muralParams(m), { lock: false }); if (L) { const tg = save.taught[L] || (save.taught[L] = { shows: 0, ok: 0 }); tg.replays = (tg.replays || 0) + 1; persist(); } return; } petK(pt.id, pt.lv); }
+// ---------- 段 6 第 7 步：局内教学 20 项（细设计第五节甲 L01–L20、附录 A-4）----------
+// 手指只带第一手：做对一次它就不再来（save.taught[编号].ok）；重打过的关整张表不启用；一按屏幕 250 毫秒内淡掉，这一手没放成歇 1.5 秒再出来；8 秒没动从头再指一遍。
+// 技能第一次用（L05、L08、L12、L15、L17、L10）：环第一次满、技能块冒出来以后，宠物先叼着技能块的影子飞到一个用得上的地方放下（1600），回窝，手指再接着指。
+// 每项记「演了几遍才做对、隔了几秒、中间点宠物重看了几次」：teachShow_编号 / teachOk_编号（不以 feed 开头）
+const SKILL_LES = { tongque: 'L05', huli: 'L08', baozhu: 'L12', modou: 'L15', lvgui: 'L17' };
+let les = null; // 正在带的一项 { id, g, kind: tray|skill|edge|none, tg, t0, max 一共指几轮, hush, resume, demo: { t0, to } }
+const lesOk = (id) => !!(save.taught[id] && save.taught[id].ok);
+function teachShow(id) { const t = save.taught[id] || (save.taught[id] = { shows: 0, ok: 0 }); t.shows = (t.shows || 0) + 1; if (!t.t0) t.t0 = Date.now(); persist(); T.rec('b', 'teachShow_' + id); }
+function teachStart(id, kind, tg, o) { const again = (g._lesShown = g._lesShown || {})[id]; g._lesShown[id] = true; les = Object.assign({ id, g, kind, tg, t0: clock, max: 0, hush: -9, resume: 0 }, o || {}); if (again) les.demo = null; else teachShow(id); } // 同一关里放完一手重挑落点：不再记一遍、不再示范
+// 托盘里哪块放哪：消得最多的落点（同样多取最上、最左）；filter 只要满足条件的落点
+function bestPlace(filter) { let best = null; for (let i = 0; i < 3; i++) { const p = g.hand[i]; if (!p) continue; for (const [r, c] of core.placements(g.board, p)) { if (filter && !filter(p, r, c)) continue; const n = core.placeAndClear(g.board, p, r, c).units.length; if (!best || n > best.n) best = { i, r, c, n }; } } return best; }
+function anySkillTarget() { const sm = PG.smartSkill(g); if (sm && g.skillPlan(sm)) return sm; for (let j = 0; j < 3; j++) if (g.hand[j]) for (let n = 0; n < g.hand[j].cells.length; n++) if (g.skillPlan({ hand: j, cell: n })) return { hand: j, cell: n }; for (let k = 0; k < 81; k++) { const t = { r: Math.floor(k / 9), c: k % 9 }; if (g.skillPlan(t)) return t; } return null; }
+function lessonPick() {
+  const base = g.team[0] ? baseOf(g.team[0].id) : null, replay = petIdx < save.petStage;
+  if (petIdx === 0 && !save.petTutDone && g.moves === 0 && !lesOk('L01')) { const t = tutorialTarget(); if (t) return teachStart('L01', 'tray', { i: 0, r: t.r, c: t.c }); }
+  if (replay) return null;
+  if (petIdx === 0 && !lesOk('L02') && (g.moves === 1 || g.moves === 2)) { const t = bestPlace(); if (!t) return null; return teachStart('L02', g.moves === 1 ? 'tray' : 'edge', t, { max: 1, move: g.moves }); }
+  if (petIdx === 7 && g.hand[3] && base === 'tongque' && !lesOk('L10')) { let tg = null; for (let k = 0; k < 81 && !tg; k++) if (g.board[k] === CELL.METAL && g.skillPlan({ r: Math.floor(k / 9), c: k % 9 })) tg = { r: Math.floor(k / 9), c: k % 9 }; if (tg) return teachStart('L10', 'skill', tg, { demo: { t0: clock } }); }
+  if (g.hand[3] && base && SKILL_LES[base] && !lesOk(SKILL_LES[base]) && !(petIdx === 7 && base !== 'tongque')) { const tg = anySkillTarget(); if (tg) return teachStart(SKILL_LES[base], 'skill', tg, { demo: { t0: clock } }); }
+  if (petIdx === 1 && !lesOk('L03')) { const t = bestPlace(); if (t) return teachStart('L03', 'tray', t); }
+  if (petIdx === 2 && !lesOk('L04')) return teachStart('L04', 'none', null);
+  if (petIdx === 3 && !lesOk('L06')) return teachStart('L06', 'none', null);
+  if (petIdx === 6 && g.rush && !lesOk('L09')) { const t = bestPlace(); if (t) return teachStart('L09', 'tray', t, { max: 1 }); }
+  if (petIdx === 9 && !lesOk('L11')) return teachStart('L11', 'none', null);
+  if (petIdx === 11 && !lesOk('L13') && g.hand.slice(0, 3).some((q) => q && q.gnawed)) { const t = bestPlace((p, r, c) => p.gnawed && p.cells.some(([dr, dc]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const rr = r + dr + a, cc = c + dc + b; return rr >= 0 && rr < 9 && cc >= 0 && cc < 9 && g.board[rr * 9 + cc] === CELL.DIRT; }))); if (t) return teachStart('L13', 'tray', t); }
+  if (petIdx === 12 && !lesOk('L14')) return teachStart('L14', 'none', null);
+  if (petIdx === 16 && !lesOk('L16')) return teachStart('L16', 'none', null);
+  if (petIdx === 19 && !lesOk('L18')) return teachStart('L18', 'none', null);
+  return null;
+}
+// 放完一手 / 用完技能块之后：哪项算做对了
+function teachAfter(ev, colorsBefore, piece) {
+  if (!g || !g.pets) return;
+  const ok = (id) => { if (lessonOk(id)) { if (les && les.id === id) les = null; cheer(id); } };
+  if (petIdx === 0 && (ev.units || []).length) ok('L01');
+  if (petIdx === 0 && g.moves >= 3) ok('L02');
+  if ((ev.collected || []).some((c) => c.what === 'monster')) ok('L03');
+  if (g.team[0] && g.team[0].energy > 0 || ev.skill) ok('L04');
+  if (ev.skill) { const b = baseOf(ev.skill.pet); if (SKILL_LES[b]) ok(SKILL_LES[b]); if ((ev.metal || []).length) ok('L10'); }
+  if (g.monStats && g.monStats.crawls >= 3) ok('L06');
+  if (g.rush && g.moves >= 1) ok('L09');
+  if ((ev.bigHits || []).length) { ok(petIdx >= 19 ? 'L18' : 'L11'); }
+  if ((ev.blast || []).length) ok('L13');
+  if (colorsBefore && (ev.cells || []).some((k) => colorsBefore[k] === -2)) ok('L14');
+  if ((piece && piece.mud !== undefined) || (ev.collected || []).some((c) => c.what === 'monster' && c.t === 'sticky')) ok('L16');
+  if (les && les.id === 'L02' && g.moves !== les.move) les = null;
+  if (les && les.kind !== 'none' && les.kind !== 'edge') les.resume = clock + 0.2; // 刚放下一手：手指照这一手之后的盘面重算落点
+  if (les && (les.kind === 'tray' || les.kind === 'skill')) les = null; // 放了一手就换成新盘面上的落点（下一帧重挑）
+}
+function cheer(id) { petFx.hopT = clock; } // 做对以后宠物的反应（第 8 步：点头 / 连跳两下）
+function teachHush() { if (les) { les.hush = clock; les.resume = clock + TIMING.reel.handRetry / 1000; } }
+// 手指的一轮（毫秒）：出现 200 → 按住 160 → 拖 700 → 松开 120 → 影子停 420 → 淡出 200 → 歇 400（合计 2200）；点一下的那种 1200
+function handCycle(ms) { const T2 = TIMING.reel, a = T2.handIn, b = a + T2.handPress, c = b + T2.handDrag, d = c + T2.handLift, e = d + T2.handHold, f = e + T2.handOut, len = f + T2.handRest, t = ms % len;
+  return { n: Math.floor(ms / len), alpha: t < a ? t / a : t < e ? 1 : t < f ? 1 - (t - e) / (f - e) : 0, press: t < a ? 0 : t < b ? (t - a) / (b - a) : t < c ? 1 : t < d ? 1 - (t - c) / (d - c) : 0, k: t < b ? 0 : t < c ? (t - b) / (c - b) : 1, ghost: t >= b && t < f, len }; }
+function drawTeach() {
+  if (mode !== 'play' || !g || !g.pets || g.over) { if (les && les.g !== g) les = null; return; }
+  if (les && les.g !== g) les = null;
+  if (!les && !drag && !TEACH.active && !g._mural && g._openTried && clock - enterAt > 0.9) lessonPick();
+  if (!les) return;
+  const L2 = les, now = clock;
+  if (drag) { L2.hush = now; L2.resume = now + TIMING.reel.handRetry / 1000; }
+  if (P.now() - lastTouchMs > TIMING.reel.handAgain && now - L2.t0 > TIMING.reel.handAgain / 1000 && !L2.max) L2.t0 = now; // 8 秒没动：从头再指一遍
+  const hushA = now - L2.hush < TIMING.reel.handHush / 1000 ? 1 - (now - L2.hush) / (TIMING.reel.handHush / 1000) : now < L2.resume ? 0 : 1;
+  if (now >= L2.resume && L2.resume > 0) { L2.resume = 0; L2.t0 = now; L2.demo = null; }
+  // 宠物示范：叼着技能块的影子飞到用得上的地方放下，回窝
+  const T2 = TIMING.reel;
+  if (L2.demo && hushA > 0) { const dt = (now - L2.demo.t0) * 1000, land = T2.carryLand, fly = land + T2.carryFly, hov = fly + T2.carryHover, back = hov + 200 + T2.carryBack;
+    if (dt < back) { const from = ringCenter(), tgp = L2.tg.hand !== undefined ? fingerForHand(L2.tg.hand, L2.tg.cell || 0) : { x: cellX(L2.tg.c) + L.cell / 2, y: cellY(L2.tg.r) + L.cell / 2 }, to = { x: tgp.x, y: tgp.y - L.cell * 0.9 };
+      const k = dt < land ? 0 : dt < fly ? (dt - land) / T2.carryFly : dt < hov + 200 ? 1 : 1 - (dt - hov - 200) / T2.carryBack, e = k * k * (3 - 2 * k), px = from.x + (to.x - from.x) * e, py = from.y + (to.y - from.y) * e - Math.sin(e * Math.PI) * 50 - (dt < land ? Math.sin((dt / land) * Math.PI) * 10 : 0);
+      ctx.save(); ctx.globalAlpha *= hushA; if (dt < hov + 200) { ctx.globalAlpha *= 0.5; ctx.setLineDash([3, 3]); ctx.strokeStyle = PAL.BASE.cream; ctx.lineWidth = 1.5; rr(px - 13, py + 10, 26, 26, 6); ctx.stroke(); ctx.setLineDash([]); ART.skillIcon(ctx, PG.skillKind(g.team[0].id), px, py + 23, 20, petTone(g.team[0].id)); ctx.globalAlpha /= 0.5; }
+      if (dt >= hov && dt < hov + 600) { ctx.globalAlpha *= 0.3 + 0.3 * Math.sin(dt / 80); D.tile(ctx, 'b' + PAL.fromOld(0), tgp.x - L.cell / 2, tgp.y - L.cell / 2, L.cell, 'lit', true); }
+      ctx.restore(); petIcon(g.team[0].id, px, py, 40, 0, 0); D.rec('carry', px - 20, py - 20, 40, 40, { id: L2.id, fly: true }); L2.carrying = true; return; }
+    L2.demo = null; L2.carrying = false; L2.t0 = now; }
+  L2.carrying = false;
+  const tgCells = () => { if (!L2.tg || L2.tg.i === undefined) return []; const p = g.hand[L2.tg.i]; return p ? p.cells.map(([dr, dc]) => (L2.tg.r + dr) * 9 + L2.tg.c + dc) : []; };
+  if (L2.kind === 'edge' || (L2.kind === 'tray' && L2.max && (now - L2.t0) * 1000 > handCycle(0).len)) { const a = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(now * 6)); ctx.strokeStyle = PAL.a(PAL.brass.lit, a); ctx.lineWidth = 3; tgCells().forEach((k) => ctx.strokeRect(cellX(k % 9) + 1.5, cellY(Math.floor(k / 9)) + 1.5, L.cell - 3, L.cell - 3)); D.rec('lesEdge', 0, 0, 0, 0, { id: L2.id, n: tgCells().length }); return; }
+  if (L2.kind === 'none') { // 不出手指：第 3 关第一次消除那点光拖一条亮线；第 4 关第一次冒脚印，那格亮边一明一暗一轮
+    if (L2.id === 'L04') flyers.filter((f) => f.to === 'ring').forEach((f) => { const a = Math.min(1, (clock - f.t0) / f.dur), p2 = flyPos(f, a); ctx.strokeStyle = PAL.a(PAL.brass.lit, 0.7); ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(f.from.x, f.from.y); ctx.lineTo(p2.x, p2.y); ctx.stroke(); ctx.lineCap = 'butt'; D.rec('lesTrail', p2.x, p2.y, 2, 2, { id: 'L04' }); });
+    if (L2.id === 'L06' && L2.foot && now - L2.foot.t < 1.2) { const a = 0.5 + 0.5 * Math.sin((now - L2.foot.t) * 10); ctx.strokeStyle = PAL.a(PAL.brass.lit, a); ctx.lineWidth = 3; ctx.strokeRect(cellX(L2.foot.k % 9) + 1.5, cellY(Math.floor(L2.foot.k / 9)) + 1.5, L.cell - 3, L.cell - 3); }
+    return; }
+  if (hushA <= 0) return;
+  const cy = handCycle((now - L2.t0) * 1000); if (L2.max && cy.n >= L2.max) return;
+  let from, to, ghost = null;
+  if (L2.kind === 'tray') { const p = g.hand[L2.tg.i]; if (!p) { les = null; return; } from = slotCenter(L2.tg.i); to = fingerFor(p, L2.tg.r, L2.tg.c); ghost = () => drawPiece(p, x, y - liftOf(p) * e, L.mini + (L.cell - L.mini) * e, 0.45, handColor(L2.tg.i)); }
+  else { const sk = g.hand[3]; if (!sk) { les = null; return; } from = slotCenter(3); to = L2.tg.hand !== undefined ? fingerForHand(L2.tg.hand, L2.tg.cell || 0) : fingerFor(sk, L2.tg.r, L2.tg.c); ghost = () => { ctx.save(); ctx.globalAlpha *= 0.55; drawSkillPiece(sk, x, y - liftOf(SKILL1) * e, L.cell, 1, 'lit'); ctx.restore(); };
+    if (L2.tg.hand === undefined) { ctx.strokeStyle = PAL.a(PAL.brass.lit, 0.5 + 0.5 * Math.sin(now * 6)); ctx.lineWidth = 3; ctx.strokeRect(cellX(L2.tg.c) + 1.5, cellY(L2.tg.r) + 1.5, L.cell - 3, L.cell - 3); } }
+  const e = cy.k * cy.k * (3 - 2 * cy.k), x = from.x + (to.x - from.x) * e, y = from.y + (to.y - from.y) * e;
+  ctx.save(); ctx.globalAlpha *= hushA * cy.alpha; if (cy.ghost) ghost(); ctx.restore();
+  if (cy.alpha > 0) drawHand(x, y, cy.press, hushA * cy.alpha);
+  D.rec('lesHand', x, y, 1, 1, { id: L2.id, k: Math.round(cy.k * 100) / 100, cyc: cy.n });
+}
 function lessonOk(id) { const t = save.taught[id] || (save.taught[id] = { shows: 0, ok: 0 }); if (t.ok) return false; t.ok = 1; t.okAt = Date.now(); persist(); T.rec('b', 'teachOk_' + id); return true; }
 const goalMural = (key) => (key === 'lines' ? (g && g.rush ? 'M10' : 'M01') : key === 'boss' ? (g && g.boss && g.boss.kind === 'mud' ? 'M07' : 'M06') : 'M02');
 function startPet(st) {
@@ -5104,7 +5162,9 @@ function spitMud(e, t0) {
   petInk.push({ from: { x: cellX(e.from % 9) + L.cell / 2, y: cellY(Math.floor(e.from / 9)) + L.cell / 2 }, toSlot: e.slot, t: tf, dur: TIMING.spitFly / 1000, mud: true });
   timeline.push({ t: tf + TIMING.spitFly / 1000, fn: () => { P.sound(SOUND_OF.spit, 0.6); haptic('light'); petFx.mudGrow = { slot: e.slot, t: clock + TIMING.spitSplat / 1000 }; const c = slotCenter(e.slot); for (let n = 0; n < 6; n++) { const a2 = Math.random() * Math.PI * 2, v = 40 + Math.random() * 60; addFx({ kind: 'shard', x: c.x, y: c.y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 40, t: clock, life: 0.25, s: 3 + Math.random() * 3, col: n % 2 ? PAL.foe.lit : PAL.inkBody }); } } });
 }
-function juicePets(ev, colorsBefore) {
+function juicePets(ev, colorsBefore, piece) {
+  try { teachAfter(ev, colorsBefore, piece); } catch (err) { logErr('teachAfter', err); }
+  if (les && les.id === 'L06' && (ev.footprint || []).length) les.foot = { k: ev.footprint[0].to, t: clock };
   if (ev.crawlBlocked && ev.crawlBlocked.length) lessonOk('L06'); // 段 6：堵住过一次 = 「墨怪会爬，脚印可以堵」做对了
   // 先照原来的一套：放下弹一下、消掉的碎掉、收到的东西飞向顶上
   if (!ev.skill || (ev.units && ev.units.length)) juice(Object.assign({}, ev, { _colors: colorsBefore, newlyLit: [], revealed: [], center: false, crossbow: null, win: false, combo: ev.combo || 0, streak: ev.streak || 0, beat: ev.beat || (ev.skill ? (ev.units.length >= 2 ? 3 : 2) : 1) })); // 0.9.25 收拾：规则给的结果整张往下传，只改这几样（0.9.22 漏传 rushStep 就是一个字段一个字段抄出的错） // 技能块（0.9.12）只有吐丝补满了一排才走消除那一套，别的由 juicePK 演
@@ -5534,12 +5594,14 @@ function drawLosePanel(r, u) {
   if (side1) {
     const r1 = LY.rect('over.side1');
     if (bestId) { // 请帮手：按钮上画「那只宠物 + 它打得开的障碍」，不写字
-      button('lend', r1.x, r1.y, r1.w, r1.h, '', { kind: 'sub', hot: true, fn: () => newPetLevel(petIdx, false, 3, bestId) });
+      button('lend', r1.x, r1.y, r1.w, r1.h, '', { kind: 'sub', hot: true, fn: () => { lessonOk('L20'); newPetLevel(petIdx, false, 3, bestId); } });
       petIcon(bestId, r1.x + r1.w * 0.36, r1.y + r1.h / 2, r1.h * 0.8, 0, 0);
       const ob = OPENS[baseOf(bestId)]; if (ob) D.tile(ctx, ob, r1.x + r1.w * 0.62, r1.y + r1.h / 2 - r1.h * 0.28, r1.h * 0.56, 'lit');
-    } else button('revive', r1.x, r1.y, r1.w, r1.h, '清最挤的 3 个大格', { size: 15, bg: COL.copper, ad: true, fn: () => continueAfterAd(() => { reviveFx(); g._ended = false; mode = 'play'; result = null; stats.starts.push(P.now()); }) });
+    } else button('revive', r1.x, r1.y, r1.w, r1.h, '清最挤的 3 个大格', { size: 15, bg: COL.copper, ad: true, fn: () => continueAfterAd(() => { lessonOk('L19'); reviveFx(); g._ended = false; mode = 'play'; result = null; stats.starts.push(P.now()); }) });
   }
   lossSideBtn(LY.rect('over.side2', side1 ? null : 'solo'));
+  if (side1 && petIdx >= save.petStage || side1 && bestId) { const lid = bestId ? 'L20' : 'L19', mid = bestId ? 'M15' : 'M14', r1 = LY.rect('over.side1'); // 段 6：第一次碰上先弹壁画，再一只手指指那个按钮（不逼你点，点「再试一次」也行）
+    if (!lesOk(lid) && clock - overAt > 0.9) { if (!save.seen[mid] && !g._loseMural) { g._loseMural = true; showClip(mid, Object.assign(muralParams(mid), bestId ? { helper: baseOf(bestId), obstacle: OPENS[baseOf(bestId)] || 'metal' } : {})); } else if (mode === 'over' && !TEACH.active) { if (!g._loseLes) { g._loseLes = true; teachShow(lid); } const ph = ((clock * 1000) % 1200) / 1000, tap = ph < 0.2 ? 0 : ph < 0.48 ? Math.sin(((ph - 0.2) / 0.28) * Math.PI) : 0; drawHand(r1.x + r1.w * 0.5, r1.y + r1.h * 0.55, tap); } } }
 }
 // ---------- 营地：葫芦炼丹、喂宠物、进化 ----------
 let brewing = null; // { until, n }
@@ -5955,7 +6017,7 @@ function drawGallery() {
 
 // ---------- 主循环 ----------
 let lastModeRec = null;
-let frozen = false, lastUsed = null, cardFlewBack = false;
+let frozen = false, lastUsed = null, cardFlewBack = false, manualDt = null; // manualDt：测试拿一帧走多少秒（T640 量 30、120 帧手指都按毫秒走）
 function frame1() { try { frameBody(); } catch (err) { logErr('frame', err); } } // 测试：马上画一帧（不排下一帧）
 let frameBad = 0; // 连着几帧画到一半出错
 let frameTimes = null; // 测试才开：每帧画图用了几毫秒、同屏几个碎片（T419）
@@ -5986,7 +6048,7 @@ function frameBody() {
   if (P.bgm.playing() !== null && !['play', 'intro', 'start', 'over', 'ad', 'cut'].includes(mode === 'show' ? showPrev : mode)) P.bgm.stop(); // 离开关卡（地图、宠物园、主菜单）：音乐停
   if (mode !== lastModeRec) { if (mode !== 'cut' && lastModeRec !== 'cut' && mode !== 'show' && lastModeRec !== 'show' && !(mode === 'start' && startCard && startCard.from) && !(lastModeRec === 'start' && cardFlewBack)) transAt = clock; cardFlewBack = false; if (lastModeRec !== 'reels') T.rec('m', mode); lastModeRec = mode; if (mode === 'play' && g && g.pets && !g._recL) { g._recL = true; const pt = g.team[0]; T.rec('L', g.stage && g.stage.evolve ? 'evo' : petIdx + 1, pt ? pt.id : '', pt ? pt.lv : 0, ((save.loss || {})[petIdx] || 0) + 1); } // 真进了关里才算开一关（开机时垫底摆好的盘不算） // 段 5：飞成关牌 / 飞回去本身就是换页的动画，不再整屏淡入
   if (mode === 'over' || mode === 'settings') T.prepare({ ver: VERSION, log: save.playLog || [] }); } // 到结算、设置页先把记录压好，点复制时马上能用
-  const dt = frozen ? 0 : Math.min(0.05, (now - last) / 1000); // 段 5：测试冻住钟（T507 挪框跟着走要两帧画得一模一样）
+  const dt = manualDt !== null ? manualDt : frozen ? 0 : Math.min(0.05, (now - last) / 1000); // 段 5：测试冻住钟（T507 挪框跟着走要两帧画得一模一样）
   last = now;
   update(mode === 'cut' ? 0 : dt);
   D.setClock(clock); // 段 4：零件的动画（计数器被撞、画图记录的时刻）用游戏的钟
@@ -6034,7 +6096,7 @@ function frameBody() {
     drawTray();
     drawFoot();
     drawFx();
-    drawTutorial();
+    drawTeach(); // 段 6 第 7 步：局内教学的手指、宠物示范
     ctx.restore();
     if (flash > 0) { ctx.fillStyle = PAL.a(PAL.BASE.cream, flash); ctx.fillRect(0, 0, W, H); }
     { const rp = rushPlayPulse(); if (rp > 0.01) { const gc = rushGlow(); ctx.fillStyle = PAL.a(gc, 0.05 + rp * 0.15); ctx.fillRect(0, 0, W, H); ctx.save(); ctx.strokeStyle = PAL.a(gc, 0.25 * rp); ctx.lineWidth = 16 + rp * 14; ctx.strokeRect(L.bx - 7, L.by - 7, L.board + 14, L.board + 14); ctx.strokeStyle = PAL.a(gc, 0.35 + rp * 0.65); ctx.lineWidth = 5 + rp * 7; ctx.strokeRect(L.bx - 7, L.by - 7, L.board + 14, L.board + 14); ctx.restore(); } }
@@ -6114,7 +6176,7 @@ P.exposeForTest('__game', {
   ART, D, PAL, SOUND_OF, bgm: P.bgm, musicFor(i) { startLevelMusic(PLV[i], i, true); }, PG, PLV, EC, newPetLevel, openCamp, get petIdx() { return petIdx; },
   reset() { TEACH.clear(); save = freshSave(); persist(); newPetLevel(0); },
   setSave(o) { Object.assign(save, o); if (!('seenVer' in o)) { if (!save.seen || typeof save.seen !== 'object') save.seen = {}; if (!save.taught || typeof save.taught !== 'object') save.taught = {}; migrateSeen(save); save.seenVer = 1; } persist(); }, // 段 6：测试塞进来的老样子存档（没写 seenVer）由 fixSave 照老记号换算「看过」
-  get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipShow, showClip, TEACH, petK, lessonOk, get taughtMural() { return g && g._taughtMural; }, tapShow, boardMural, get mural() { return g && g._mural; }, injectClip(c) { CLIP[c.id] = c; }, get showPrev() { return showPrev; }, skipCuts() { skipShow(); if (g && g._mural) { save.seen[g._mural] = (save.seen[g._mural] || 0) + 1; g._mural = null; } while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
+  get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipShow, showClip, TEACH, get les() { return les; }, teachTick(dt) { manualDt = dt; frame1(); manualDt = null; }, lesOk, petK, lessonOk, get taughtMural() { return g && g._taughtMural; }, tapShow, boardMural, get mural() { return g && g._mural; }, injectClip(c) { CLIP[c.id] = c; }, get showPrev() { return showPrev; }, skipCuts() { skipShow(); if (g && g._mural) { save.seen[g._mural] = (save.seen[g._mural] || 0) + 1; g._mural = null; } while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
   gallery(nm) { CUT.clear(); galleryName = nm; mode = 'gallery'; }, // 段 4：核对用的样张页
   demoFly(key, k, delay) { const at = { x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 }; fly({ icon: key === 'boss' ? 'star' : key === 'ring' ? 'light' : 'mon', kind: 'ink', from: at, to: key, n: 0, t0: clock + (delay || 0) }); }, // 段 4：截图用，摆一个飞到半路的东西
   ringFullDemo(delay) { const pt = g.team[0]; if (!ringSt) ringReset(); timeline.push({ t: clock + (delay || 0), fn: () => ringFull(pt, PG.energyMax(g, pt)) }); }, // 段 4：截图用

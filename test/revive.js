@@ -45,7 +45,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('✓ ' + m); } else { fail++
   st = await page.evaluate(() => ({ mode: window.__game.mode, over: window.__game.g.over }));
   ok(st.mode === 'play' && !st.over, '看完广告：复活、接着玩（' + st.mode + '）');
   // 第二次堵死
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(2000); // 段 6：救命时宠物在被清的大格上各跳一下，回窝之前拖不了块（最长 1.7 秒）
   k0 = await jam();
   pos = await page.evaluate((k0) => { const G = window.__game, g = G.g; return { from: G.slotCenter(0), to: G.fingerFor(g.hand[0], Math.floor(k0 / 9), k0 % 9) }; }, k0);
   await drag(pos.from, pos.to);

@@ -11,7 +11,8 @@ const CAP_VARIANTS = [['表里', (c) => c], ['上移12', (c) => ({ left: c.left,
 const INTRO = { catch: true, pet: true, crawl: true, metal: true, rush: true, moss: true, boss: true, baozhu: true, dirt: true, sticky: true, boss2: true };
 const P5 = { tongque: { lv: 4, exp: 0 }, baozhu: { lv: 3, exp: 0 }, modou: { lv: 3, exp: 0 }, huli: { lv: 2, exp: 0 }, lvgui: { lv: 2, exp: 0 } };
 const slots = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, { s: 1 + (i % 3), got: 1 + (i % 3) }]));
-const SAVE = (o) => Object.assign({ ch1new: 1, econ: 2, petTutDone: true, tutorialDone: true, gardenTaught: true, feedTaught: true, petStage: 20, introSeen: INTRO, cutSeen: { chapter0: true, chapter1: true }, petSeen: { tongque: true, baozhu: true, modou: true, huli: true, lvgui: true }, pets: { tongque: { lv: 4, exp: 0 }, baozhu: { lv: 3, exp: 0 } }, petOrder: ['tongque', 'baozhu'], activePet: 'tongque', dan: 5, slots: slots(20), tester: false, loss: {} }, o || {});
+const SAVE = (o) => Object.assign({ ch1new: 1, econ: 2, seen: { M14: 1, M15: 1 }, taught: { L19: { ok: 1 }, L20: { ok: 1 }, O02: { ok: 1 }, O05: { ok: 1 }, O06: { ok: 1 } }, petTutDone: true, tutorialDone: true, gardenTaught: true, feedTaught: true, // 段 6：老的画面状态里救命、请帮手、带对的发光那几样教学当做过（不然先弹壁画、手指）
+  petStage: 20, introSeen: INTRO, cutSeen: { chapter0: true, chapter1: true }, petSeen: { tongque: true, baozhu: true, modou: true, huli: true, lvgui: true }, pets: { tongque: { lv: 4, exp: 0 }, baozhu: { lv: 3, exp: 0 } }, petOrder: ['tongque', 'baozhu'], activePet: 'tongque', dan: 5, slots: slots(20), tester: false, loss: {} }, o || {});
 // 34 个画面状态：[名字, 存档, 怎么摆（在网页里跑的函数字符串）]
 const card = (i) => '(G) => { G.newPetLevel(' + i + '); G.CUT.clear(); G.cardSettle && G.cardSettle(); }';
 const play = (i) => '(G) => { G.newPetLevel(' + i + '); G.skipCuts(); G.mode = "play"; }';

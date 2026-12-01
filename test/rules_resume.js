@@ -80,7 +80,7 @@ t('T317', () => {
 const { boot, playStep } = require('./wx-env.js');
 const RUN = 'luoshu_run_v1';
 const SAVE = (o) => JSON.stringify(Object.assign({ ch1new: 1, econ: 2, petTutDone: true, tutorialDone: true, petStage: 12, pets: { tongque: { lv: 3, exp: 0 }, huli: { lv: 2, exp: 0 }, baozhu: { lv: 1, exp: 1 } }, petOrder: ['tongque', 'huli', 'baozhu'], activePet: 'tongque', petSeen: { tongque: true, huli: true, baozhu: true }, introSeen: { pet: 1, catch: 1, crawl: 1, metal: 1, rush: 1, moss: 1, boss: 1, dirt: 1, sticky: 1, boss2: 1 }, cutSeen: { chapter0: true, chapter1: true } }, o || {}));
-const enterPlay = (E, i, help) => { const { G, run } = E; if (help) G.newPetLevel(i, false, 3, help); else G.newPetLevel(i); run(3); for (let n = 0; n < 20 && G.mode !== 'play'; n++) { if (G.mode === 'start') E.tap(E.btn('startGo')); else if (G.mode === 'intro') E.tap(E.btn('introOk')); else G.skipCuts(); run(3); } run(40); };
+const enterPlay = (E, i, help) => { const { G, run } = E; if (help) G.newPetLevel(i, false, 3, help); else G.newPetLevel(i); run(3); for (let n = 0; n < 20 && G.mode !== 'play'; n++) { if (G.mode === 'start') E.tap(E.btn('startGo')); else if (G.mode === 'intro') E.tap(E.btn('introOk')); else G.skipCuts(); run(3); } run(40); for (let n = 0; n < 200 && (G.mural || G.mode === 'show' || (G.g && G.g._dragAt && G.clock < G.g._dragAt)); n++) { if (G.mode === 'show') G.skipShow(); else if (G.mural) G.skipCuts(); run(5); } }; // 段 6：壁画、开局先演演完才能动手
 const fpG = (g) => JSON.stringify([g.board, g.hand.map((p) => (p ? p.id : 0)), g.mon.map((m) => (m ? m.t : 0)), g.moves, g.team.map((x) => x.energy), g.boss && g.bigHp]);
 t('T362', () => {
   // 打两手 → 关掉（拿存储另开一局）→ 开机 → 主页「继续」直接回到那一盘
@@ -135,6 +135,7 @@ t('T364b', () => {
   const E2 = boot({ seed: 42, store: { luoshu_save_v1: SAVE() } }); enterPlay(E2, 12); playStep(E2, 1);
   // 造一个堵死：盘面摆成棋盘格（哪一排都不满、哪儿都放不下 3×3），手上一块 1 格、两块 3×3；宠物拿掉（不然会来救命）
   const g = E2.G.g; g.hand = [E2.G.core.PIECES['1'], E2.G.core.PIECES.sq3, E2.G.core.PIECES.sq3, null]; for (let k = 0; k < 81; k++) { g.mon[k] = null; g.board[k] = (Math.floor(k / 9) + k % 9) % 2 ? 0 : 1; g.color[k] = 3; } g.waveQ = []; g.team = []; const k0 = g.board.findIndex((v) => !v); const from = E2.G.slotCenter(0), to = E2.G.fingerFor(g.hand[0], Math.floor(k0 / 9), k0 % 9); E2.touch('down', from.x, from.y); E2.run(2); E2.touch('move', to.x, to.y); E2.run(2); E2.touch('up', to.x, to.y); E2.run(120);
+  if (E2.G.mode === 'show') { E2.G.skipShow(); E2.run(3); } // 段 6：第一次堵死先弹救命的壁画
   const lost = E2.G.mode === 'over' && !E2.G.result.won, st2 = Object.assign({}, E2.store), loss0 = E2.G.save.loss[12]; E2.restore();
   const E3 = boot({ seed: 43, store: st2 }); E3.run(5); E3.G.newPetLevel(12); E3.run(40);
   const back = E3.G.mode === 'over' && E3.G.result && !E3.G.result.won && E3.G.save.loss[12] === loss0;

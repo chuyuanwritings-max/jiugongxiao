@@ -271,7 +271,7 @@ t('T351', () => {
   const run2 = (lvB) => {
     const E = boot({ seed: 9, store: { luoshu_save_v1: SAVE({ petStage: 11, pets: { tongque: { lv: 3, exp: 0 }, huli: { lv: 2, exp: 0 }, baozhu: { lv: lvB, exp: 0 } }, petOrder: ['tongque', 'huli', 'baozhu'], petSeen: { tongque: true, huli: true, baozhu: true }, activePet: 'lvgui', loss: { 11: 1 } }) } }), { G, run } = E;
     G.save.pets.lvgui = { lv: 1, exp: 1 }; G.save.petOrder.push('lvgui'); G.save.activePet = 'lvgui'; G.save.petSeen.lvgui = true;
-    G.newPetLevel(11); run(3); G.skipCuts(); G.mode = 'play'; run(3); const g = G.g; g.over = true; g.won = false; g.reason = 'stuck'; G.endGame(); run(90);
+    G.newPetLevel(11); run(3); G.skipCuts(); G.mode = 'play'; run(3); const g = G.g; g.over = true; g.won = false; g.reason = 'stuck'; G.endGame(); run(90); if (G.mode === 'show') { G.skipShow(); run(5); } // 段 6：第一次能请帮手先弹一块 M15 壁画
     const b = E.btn('lend'); let lv = 0, lent = null; if (b) { E.tap(b); run(5); lv = G.g.team[0].lv; lent = G.g.lent; } const id = G.g.team[0].id; E.restore(); return { b: !!b, lv, lent, id };
   };
   const a = run2(1), c = run2(5);

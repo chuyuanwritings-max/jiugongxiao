@@ -282,9 +282,10 @@ function drawLayer(ctx, L, F, X, Y, W, H) {
   D.rec('reel', F.x, F.y, W, H, { clip: REC, actor: 'layer', kind: L.kind, id: L.id, mud: L.mud !== undefined ? Math.round(L.mud * 100) / 100 : undefined });
   ctx.restore();
 }
-function wheel(ctx, x, y, r, rot, petals, crack, lit) {
+// 新皮肤第 1 块（规矩表第八节第 2 条）：亮的那一瓣用它的正面色，没亮的用格线色；cur = 章页上正在看的那一章（也用正面色）
+function wheel(ctx, x, y, r, rot, petals, crack, lit, cur) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
-  for (let i = 0; i < 5; i++) { const a0 = -Math.PI / 2 + i * (Math.PI * 2 / 5) + 0.06, a1 = a0 + Math.PI * 2 / 5 - 0.12, on = petals ? petals[i] : lit; const tn = PAL.TONES[ELEM5[i]]; ctx.fillStyle = on > 0.5 ? tn.lit : on > 0 ? PAL.mix(PAL.greyDim, tn.lit, on) : PAL.greyDim; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a0, a1); ctx.closePath(); ctx.fill(); ctx.strokeStyle = B.edge; ctx.lineWidth = Math.max(1.5, r * 0.06); ctx.stroke(); }
+  for (let i = 0; i < 5; i++) { const a0 = -Math.PI / 2 + i * (Math.PI * 2 / 5) + 0.06, a1 = a0 + Math.PI * 2 / 5 - 0.12, on = i === cur ? 1 : petals ? petals[i] : lit; const tn = PAL.TONES[ELEM5[i]]; ctx.fillStyle = on > 0.5 ? tn.face : on > 0 ? PAL.mix(PAL.A.gridLine, tn.face, on) : PAL.A.gridLine; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a0, a1); ctx.closePath(); ctx.fill(); ctx.strokeStyle = B.edge; ctx.lineWidth = Math.max(1.5, r * 0.06); ctx.stroke(); }
   ctx.fillStyle = B.base; ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = B.edge; ctx.stroke();
   if (crack) { ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(2, r * 0.08); ctx.beginPath(); ctx.moveTo(0, -r * 1.02); ctx.lineTo(r * 0.12 * crack, -r * 0.6); ctx.lineTo(-r * 0.1 * crack, -r * 0.3); ctx.lineTo(r * 0.05, -r * 0.05 * crack); ctx.stroke(); }
   ctx.restore();

@@ -27,6 +27,8 @@ const TESTS = [
   ['seg6_reel', 'pw'], ['seg6_room', 'pw'], ['seg6_gate', 'pw'], ['seg6_mural', 'pw'], ['seg6_skill', 'pw'], ['seg6_gain', 'pw'], ['seg6_teach', 'pw'], ['seg6_gesture', 'pw'], ['seg6_stage', 'pw'], ['seg6_out', 'pw'], ['seg6_story', 'pw'], ['seg6_wrap', 'pw'], ['reel_list', 'tool', ['--quiet']], // 第 12 步：收尾 T671–T679 + 清单逐项打钩（T677）
   // 0.9.27 三样留人小东西 + 右上角转发（全量设计第 275、280 条；R-212、R-161）
   ['retain', 'pw'],
+  // 新皮肤（全量设计第 279 条，R-198；《风格规矩表 1.0》）第 1 块：颜色表 + 线 + 阴影 + 背景
+  ['skin_paper', 'pw'],
   ['wx-play', 'pw'], ['newplayer', 'pw'], ['revive', 'pw'], ['chapter_pick', 'pw'], ['gnaw_cancel', 'pw'], ['rush_sound', 'pw'], ['rush_speed', 'pw'], ['logpages_real', 'pw'], ['logimg', 'node'], ['wx-smoke', 'pw'], ['wx-copy', 'node'], ['wx-full', 'node'], ['softlock', 'node'],
   // 试玩数据自动上传（上传线 11-29，设计稿 2.11）
   ['uplink', 'node'], ['uplink_wx', 'node'],

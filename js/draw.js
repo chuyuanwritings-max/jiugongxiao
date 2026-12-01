@@ -1,5 +1,5 @@
 // 画零件（段 4，细设计附录 A-2）：方块 / 障碍 / 砖 / 坑、四个符号（爆炸星、箭头、脚印、计数器）、三样涂鸦零件（爆炸星、喷漆点、涂鸦线）、黄铜刻度环。
-// 颜色全从 palette.js 取。main.js 只调用，不再自己拼路径。规矩：平涂 + 一层硬影 + 深同色调描边 + 一道奶白高光（全量设计第 226 条）。
+// 颜色全从 palette.js 取。main.js 只调用，不再自己拼路径。规矩：平涂 + 一层硬影 + 墨线描边 + 一道高光（新皮肤《风格规矩表 1.0》第三节；通用画法见下面「新皮肤第 1 块」那一节）。
 // 方块、障碍第一次用时画到离屏小画布上存着，之后只 drawImage（保证 60 帧）。不用 shadowBlur，不每帧建渐变。
 const PAL = require('./palette.js');
 let mk = null, DPR = 1, now = 0, log = null;
@@ -27,7 +27,7 @@ function rrp(c, x, y, w, h, r) {
 }
 const L = PAL.BASE.line, CREAM = PAL.BASE.cream;
 const GREY = { base: PAL.grey, lit: PAL.grey, shade: PAL.greyDim, edge: L };
-const OLD = { base: PAL.panelOn, lit: PAL.panelOn, shade: PAL.panel, edge: L };
+const OLD = { base: PAL.A.stone, lit: PAL.A.stone, shade: PAL.A.stone, edge: PAL.A.stoneLine }; // 新皮肤第 1 块：预放的旧块 = 障碍石色 + 石线（浅底上原来的面板色和空格分不清）；正式画法（没有影带、横白条、纸影）第 2 块做
 const INK = { base: PAL.inkBody, lit: PAL.mix(PAL.inkBody, PAL.foe.base, 0.45), shade: PAL.inkShade, edge: L };
 
 // ---------- 方块的高光：五行各一种形状（给色弱的人分，第三节第 1 项）----------
@@ -250,6 +250,112 @@ function stroke(ctx, pts, w, col, prog) {
   ctx.lineCap = 'butt';
 }
 
+// ---------- 新皮肤第 1 块：线、硬影、高光的通用画法（《风格规矩表 1.0》第二、三节）----------
+// 线宽和影子距离不跟屏幕大小变（三种屏一样）。颜色一律从 palette.js 取；头目关 / 进化转暗时传 dark: true，换成 PAL.DARK 那一套。
+// 第 2 块（方块）、第 3 块（按钮、面板、卡片）照这里调；这一块只把数值和画法放好，具体的东西还没换过来。
+// 线宽（第二节那张表）：外线 / 里面的线
+const LW = {
+  art: 3, artIn: 1.5, // 宠物、墨怪的大图 160–240
+  card: 2, cardIn: 1, // 卡片上的宠物 96–120
+  unit: 1.5, unitIn: 1, // 局内的宠物、墨怪（60 左右）；小头像 36–44 同一档
+  face: 1, // 最小的图标脸 18–24（里面不画线）
+  block: 2, blockMini: 1.5, stone: 1.5, // 盘面上的方块 / 托盘里的小方块 / 障碍石（高光和影带不描线）
+  board: 3.5, boardBox: 2.5, boardCell: 1, // 盘面外框 / 3×3 大格线（墨线）/ 小格线（格线色）
+  panel: 2.5, // 面板、托盘、计数器、图标按钮、小按钮
+  float: 3.5, // 浮起来的卡（关牌、结算板、气泡）
+  mainBtn: 3, // 主按钮（开始、回宠物园）
+  icon: 2, // 图标的笔画（齿轮、地图、▶、笔），圆头
+  fx: 2, // 爆炸星、喷漆花、箭头、脚印
+  tape: 1.5, dot: 1, // 胶带、小墨点
+  title: 5, // 只有游戏名的字描边
+};
+const LW_SET = [1, 1.5, 2, 2.5, 3, 3.5, 5]; // 全游戏只许出现这几档（验收清单第 7 项）
+// 硬影：往右下 45 度错开（横竖挪一样多），不虚化、不透明（第三节第 2 条）。ink = 能按、能拖、浮起来的（墨色影）；否则摆着不动（纸色影）
+const OFF = {
+  blockMini: 2, block: 3, drag: 7, // 托盘里的小方块 / 盘面上的方块 / 拖在手上的方块
+  iconBtn: 3, smallBtn: 4, mainBtn: 6, // 图标按钮 / 小按钮 / 主按钮
+  panel: 4, board: 5, float: 8, // 托盘、计数器、不浮起来的面板 / 盘面 / 浮起来的卡
+  homeMon: 10, // 临时主页的大墨怪
+};
+const OFF_INK = { blockMini: 1, block: 1, drag: 1, smallBtn: 1, mainBtn: 1, float: 1 };
+// 局内的宠物、墨怪、障碍、丹：影子 = 自己宽度的 8%（纸影）
+const unitOff = (w) => Math.max(1, Math.round(w * 0.08 * 2) / 2);
+// 这一种东西的硬影：{ off 错开多远, col 影子色 }
+function shadow(kind, dark) {
+  const R = PAL.roles(dark), off = OFF[kind] !== undefined ? OFF[kind] : 0;
+  return { off, col: OFF_INK[kind] ? R.inkShadow : R.paperShadow };
+}
+// 一块板子：硬影 + 平涂 + 一圈线（面板、托盘、卡片、按钮的底子都是它）。o：{ face, line, lw, off, shadow（影子色）, kind（照 OFF 表取影子）, dark }
+function slab(ctx, x, y, w, h, r, o) {
+  o = o || {};
+  const R = PAL.roles(o.dark), sh = o.kind ? shadow(o.kind, o.dark) : { off: o.off || 0, col: o.shadow || R.paperShadow };
+  const off = o.off !== undefined ? o.off : sh.off, lw = o.lw !== undefined ? o.lw : LW.panel;
+  rec('slab', x, y, w, h, { lw, off, kind: o.kind || '' });
+  if (off > 0) { ctx.fillStyle = o.shadow || sh.col; rrp(ctx, x + off, y + off, w, h, r); ctx.fill(); }
+  ctx.fillStyle = o.face || R.panel; rrp(ctx, x, y, w, h, r); ctx.fill();
+  if (lw > 0) { ctx.strokeStyle = o.line || R.frameLine; ctx.lineWidth = lw; rrp(ctx, x, y, w, h, r); ctx.stroke(); }
+}
+// 方的东西的四层（第三节第 1 条）：正面平涂 64%、影带 27%（贴底，左右各缩 8%，高 32%，圆角 12%）、高光 8%（左上竖条：离左 14%、离上 12%，宽 20%、高 40%，圆角 9%）、
+// 白芯 1.4%（宽 8%、高 18%）、外面一圈墨线，再加往右下错开的硬影。tn = PAL.TONES 里的一组（或 { face, shade, hi }）。
+// o：{ lw, off, shadow, r（圆角，默认边长 18%）, hiShape(c, x, y, w, h) 换高光的形状（第 2 块的五种小图案用）, noHi, noBand, dark }
+function layers(ctx, x, y, w, h, tn, o) {
+  o = o || {};
+  const R = PAL.roles(o.dark), s = Math.min(w, h), r = o.r !== undefined ? o.r : s * 0.18, lw = o.lw !== undefined ? o.lw : LW.block, off = o.off !== undefined ? o.off : 0;
+  if (off > 0) { ctx.fillStyle = o.shadow || R.inkShadow; rrp(ctx, x + off, y + off, w, h, r); ctx.fill(); }
+  ctx.fillStyle = tn.face || tn.base; rrp(ctx, x, y, w, h, r); ctx.fill();
+  if (!o.noBand) { ctx.fillStyle = tn.shade; rrp(ctx, x + w * 0.08, y + h * 0.62, w * 0.84, h * 0.32, s * 0.12); ctx.fill(); }
+  if (!o.noHi) {
+    if (o.hiShape) o.hiShape(ctx, x + w * 0.14, y + h * 0.12, w * 0.34, h * 0.4);
+    else { ctx.fillStyle = tn.hi || tn.lit; rrp(ctx, x + w * 0.14, y + h * 0.12, w * 0.2, h * 0.4, s * 0.09); ctx.fill(); ctx.fillStyle = PAL.A.white; rrp(ctx, x + w * 0.17, y + h * 0.15, w * 0.08, h * 0.18, s * 0.04); ctx.fill(); }
+  }
+  if (lw > 0) { ctx.strokeStyle = o.line || R.line; ctx.lineWidth = lw; rrp(ctx, x, y, w, h, r); ctx.stroke(); }
+}
+// 圆的东西的高光（丹、墨怪、宠物的头）：左上一个圆点，直径 = 这样东西直径的 28%，圆心在中心往左 30%、往上 32%（按半径算）；里面再一个白点
+function roundHi(ctx, cx, cy, r, col, white) {
+  ctx.fillStyle = col || PAL.TONES.jin.hi; ctx.beginPath(); ctx.arc(cx - r * 0.3, cy - r * 0.32, r * 0.28, 0, Math.PI * 2); ctx.fill();
+  if (white !== false) { ctx.fillStyle = PAL.A.white; ctx.beginPath(); ctx.arc(cx - r * 0.36, cy - r * 0.38, r * 0.12, 0, Math.PI * 2); ctx.fill(); }
+}
+// 主按钮的高光改成横的（第三节第 3 条）：离左右各 12、离上边 8、高 14、圆角 7
+function barHi(ctx, x, y, w, h, col) { ctx.fillStyle = col || PAL.TONES.jin.hi; rrp(ctx, x + 12, y + 8, w - 24, Math.min(14, h * 0.25), 7); ctx.fill(); }
+// 「可以点」= 按钮上那道高光一明一暗（段 4「一件事一种画法」第 17 行新画法，1.2 秒一轮）：k 0–1，在高光色和面板色之间走
+const hiPulse = (tn, k) => PAL.mix((tn || PAL.TONES.jin).hi, PAL.A.panel, 1 - Math.max(0, Math.min(1, k)));
+// 胶带（第五节第 3 条）：60×26（逻辑像素，跟屏幕倍数走由调用的人乘），圆角 4，描边 1.5，可以斜着贴
+function tape(ctx, cx, cy, w, h, ang, col) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang || 0);
+  ctx.fillStyle = col; rrp(ctx, -w / 2, -h / 2, w, h, 4); ctx.fill();
+  ctx.strokeStyle = PAL.A.ink; ctx.lineWidth = LW.tape; rrp(ctx, -w / 2, -h / 2, w, h, 4); ctx.stroke();
+  ctx.restore();
+}
+// ---------- 纸底 + 九宫暗纹（规矩表第八节第 1 条）：画一次存成一张图，之后只贴，不每帧重画 ----------
+// 小格 13×13，每 3 格一条三格线（一个九宫 39×39）；细线宽 1、色 = 暗纹细线 #EBD4AC；三格线宽 1、色 = 这一章的点缀线色。只铺纸底，盘面、托盘、面板、卡片自己是实心的，盖在上面
+const paperCache = { key: '', cv: null };
+function paperTile(c, w, h, accent, dark) {
+  const R = PAL.roles(dark);
+  c.fillStyle = R.paper; c.fillRect(0, 0, w, h);
+  if (dark) return; // 头目关的暗底不画暗纹（第 4 块定）
+  c.lineWidth = 1;
+  c.strokeStyle = PAL.A.dot; c.beginPath();
+  for (let x = 13; x < w; x += 13) if (x % 39) { c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, h); }
+  for (let y = 13; y < h; y += 13) if (y % 39) { c.moveTo(0, y + 0.5); c.lineTo(w, y + 0.5); }
+  c.stroke();
+  c.strokeStyle = accent || PAL.A.gridLine; c.beginPath();
+  for (let x = 39; x < w; x += 39) { c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, h); }
+  for (let y = 39; y < h; y += 39) { c.moveTo(0, y + 0.5); c.lineTo(w, y + 0.5); }
+  c.stroke();
+}
+// 整屏的纸底：画好的图（离屏画布）贴上去。开不出新画布（老机型内存紧）就每次直接画（只有平涂 + 几十条线）
+function paper(ctx, w, h, accent, dark) {
+  const key = (accent || '') + '|' + (dark ? 1 : 0) + '|' + w + 'x' + h + '@' + DPR;
+  rec('paper', 0, 0, w, h, { accent: accent || '', dark: !!dark });
+  if (paperCache.key !== key) {
+    let cv = null; if (mk) { try { cv = mk(Math.max(1, Math.round(w * DPR)), Math.max(1, Math.round(h * DPR))); } catch (e) { cv = null; } }
+    if (!cv || !cv.getContext) { paperCache.key = ''; paperCache.cv = null; paperTile(ctx, w, h, accent, dark); return; }
+    const c = cv.getContext('2d'); c.scale(DPR, DPR); paperTile(c, w, h, accent, dark);
+    paperCache.key = key; paperCache.cv = cv; paperCache.built = (paperCache.built || 0) + 1;
+  }
+  ctx.drawImage(paperCache.cv, 0, 0, w, h);
+}
+
 // ---------- 黄铜刻度环（第三节第 4 项，附录 A-5）：12 点钟方向起、顺时针，格数 = 攒满要消几排 ----------
 // o：{ pop: [格号, 0–1 鼓到多大], flash: true 整圈闪亮, off: 从第几格起已经熄了（攒满后一格格熄）}
 const ring = {
@@ -269,4 +375,4 @@ const ring = {
   merge() { /* 段 6：升级后少一格的合并动画，这一段只留接口 */ },
 };
 
-module.exports = { cacheCount: () => cacheN, init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };
+module.exports = { LW, LW_SET, OFF, OFF_INK, unitOff, shadow, slab, layers, roundHi, barHi, hiPulse, tape, paper, paperBuilt: () => paperCache.built || 0, cacheCount: () => cacheN, init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };

@@ -276,9 +276,9 @@ function spikes(ctx, id, x, y, size, dir, on) {
     const bx = x + Math.cos(a) * r0, by = y + Math.sin(a) * r0, tx = x + Math.cos(a) * (r0 + len), ty = y + Math.sin(a) * (r0 + len), nx = -Math.sin(a) * w, ny = Math.cos(a) * w;
     ctx.beginPath(); ctx.moveTo(bx + nx, by + ny); ctx.lineTo(tx, ty); ctx.lineTo(bx - nx, by - ny); ctx.closePath(); ctx.fillStyle = T.lit; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, size * 0.02); ctx.stroke(); });
 }
-function carryGhost(ctx, x, y, size, dir) { const s = size * 0.42, gx = x + Math.cos(dir) * size * 0.45 - s / 2, gy = y + size * 0.15 - s / 2; ctx.save(); ctx.globalAlpha *= 0.5; ctx.fillStyle = PAL.a(CREAM, 0.35); ctx.fillRect(gx, gy, s, s); ctx.setLineDash([3, 3]); ctx.strokeStyle = CREAM; ctx.lineWidth = 1.5; ctx.strokeRect(gx, gy, s, s); ctx.setLineDash([]); ctx.restore(); }
+function carryGhost(ctx, x, y, size, dir) { const s = size * 0.42, gx = x + Math.cos(dir) * size * 0.45 - s / 2, gy = y + size * 0.15 - s / 2; ctx.save(); ctx.globalAlpha *= 0.5; ctx.fillStyle = PAL.a(CREAM, 0.35); ctx.fillRect(gx, gy, s, s); ctx.setLineDash([3, 3]); ctx.strokeStyle = LINE; ctx.lineWidth = 1.5; ctx.strokeRect(gx, gy, s, s); /* 新皮肤第 1 块（临时）：浅底上奶白虚线看不见，改墨线 */ ctx.setLineDash([]); ctx.restore(); }
 
-// ---------- 墨怪、头目（第三节第 15 项）：深色圆身子 + 一对角；身子「墨块体」，角和眼睛「敌 亮」，线色描边，左上一道敌亮色的细亮边 ----------
+// ---------- 墨怪、头目（第三节第 15 项）：墨黑圆身子 + 一对玫红角 + 奶白大眼黑眼珠（新皮肤，段 4 表第 8 行，第 277 条）；墨线描边，左上一道玫红细亮边 ----------
 // (cx, cy) 中心、r 半径；o：{ scared 吓一跳的脸, blink, wob 晃 }
 function drawMon(ctx, kind, cx, cy, r, o) {
   o = o || {};
@@ -302,8 +302,8 @@ function drawMon(ctx, kind, cx, cy, r, o) {
   // 眼睛
   const sc = o.scared, blink = o.blink;
   for (const sx of [-1, 1]) {
-    ctx.fillStyle = F.lit; ctx.beginPath(); ctx.ellipse(sx * r * 0.36, -r * 0.08, r * (sc ? 0.24 : 0.2), blink ? r * 0.04 : r * (sc ? 0.28 : 0.22), 0, 0, Math.PI * 2); ctx.fill();
-    if (!blink) { ctx.fillStyle = LINE; ctx.beginPath(); ctx.arc(sx * r * 0.33 - (sc ? 0 : r * 0.04), -r * 0.04, r * (sc ? 0.07 : 0.1), 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = F.eye; ctx.beginPath(); ctx.ellipse(sx * r * 0.36, -r * 0.08, r * (sc ? 0.24 : 0.2), blink ? r * 0.04 : r * (sc ? 0.28 : 0.22), 0, 0, Math.PI * 2); ctx.fill();
+    if (!blink) { ctx.fillStyle = F.pupil; ctx.beginPath(); ctx.arc(sx * r * 0.33 - (sc ? 0 : r * 0.04), -r * 0.04, r * (sc ? 0.07 : 0.1), 0, Math.PI * 2); ctx.fill(); }
   }
   if (sc) { ctx.fillStyle = LINE; ctx.beginPath(); ctx.ellipse(0, r * 0.45, r * 0.14, r * 0.18, 0, 0, Math.PI * 2); ctx.fill(); }
   if (kind === 'sticky') { ctx.fillStyle = PAL.inkBody; ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, r * 0.06); ctx.beginPath(); ctx.moveTo(r * 0.18, r * 0.42); ctx.quadraticCurveTo(r * 0.62, r * 0.7, r * 0.42, r * 1.12); ctx.quadraticCurveTo(r * 0.12, r * 0.8, r * 0.18, r * 0.42); ctx.fill(); ctx.stroke(); ctx.fillStyle = F.lit; ctx.beginPath(); ctx.arc(r * 0.34, r * 0.78, r * 0.08, 0, Math.PI * 2); ctx.fill(); } // 嘴边挂一大滴泥（靠剪影和小墨怪分开）

@@ -49,7 +49,7 @@ const inR = (e, r) => { const cx = e.x + e.w / 2, cy = e.y + e.h / 2; return cx 
   await L5.click(page, 'wheel0'); await page.waitForTimeout(500);
   const after = await look();
   const cellsB = before.btn.filter((b) => /^cell\d+$/.test(b.id)).map((b) => +b.id.slice(4)), cellsA = after.btn.filter((b) => /^cell\d+$/.test(b.id)).map((b) => +b.id.slice(4));
-  ok(before.ch === 1 && after.ch === 0 && Math.min(...cellsB) === 10 && Math.max(...cellsA) === 9 && before.bg !== after.bg, tag + ' T537 点五行轮上亮着的第一块：九格换成第一章的（' + Math.min(...cellsA) + '–' + Math.max(...cellsA) + '），底色换成第一章的染色');
+  ok(before.ch === 1 && after.ch === 0 && Math.min(...cellsB) === 10 && Math.max(...cellsA) === 9 && before.bg !== after.bg, tag + ' T537 点五行轮上亮着的第一块：九格换成第一章的（' + Math.min(...cellsA) + '–' + Math.max(...cellsA) + '），底上的点缀色换成第一章的（新皮肤：同一张纸，暗纹三格线跟章变，第 278 条）');
   ok(!page.errs.length, tag + ' 没有报错' + (page.errs[0] ? '：' + page.errs[0] : ''));
   await page.close(); await browser.close();
   process.exit(done() ? 1 : 0);

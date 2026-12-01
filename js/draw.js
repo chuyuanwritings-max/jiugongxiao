@@ -223,7 +223,8 @@ function foot(ctx, cx, cy, size, ang, tn, alpha) {
   ctx.restore();
 }
 
-// ---------- 符号 4：计数器（圆角黄铜牌：左边画被数的东西本身，右边一个奶白数字）----------
+// ---------- 符号 4：计数器（新皮肤第 3 块，规矩表第五节第 2 条「计数器」）：面板色圆角牌 81×36（= 高 × 2.25）、圆角 9、描边 2.5、纸影 4；
+// 左边画被数的东西本身，右边一块墨线色小牌 36×22、圆角 6，上面是面板色的数字（不描边）。被撞的那一下压一下 + 顺时针歪 6 度再回正（220 毫秒）----------
 // state[id] = { n 画面上的数, oldN, bumpT 被撞的时刻 }。数不会自己变：只有 counter.hit（有东西飞过去撞上）才改
 const counter = {
   state: {},
@@ -235,23 +236,26 @@ const counter = {
     const s = counter.state[id]; if (!s) return;
     const w = h * 2.25, t = now - s.bumpT;
     const sq = t < 0 ? 1 : t < 0.07 ? 1 - 0.15 * (t / 0.07) : t < 0.15 ? 0.85 + 0.27 * ((t - 0.07) / 0.08) : t < 0.22 ? 1.12 - 0.12 * ((t - 0.15) / 0.07) : 1;
+    const tilt = t >= 0 && t < 0.22 ? Math.sin((t / 0.22) * Math.PI) * (6 * Math.PI / 180) : 0;
     counter.pos[id] = { x, y, w, h, cx: x + h * 0.55, cy: y + h / 2 };
     rec('counter', x, y, w, h, { id, n: s.n });
-    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(sq, sq); ctx.translate(-w / 2, -h / 2);
-    const b = PAL.brass, r = h * 0.3;
-    ctx.fillStyle = b.edge; rrp(ctx, 0, 0, w, h, r); ctx.fill();
-    ctx.fillStyle = b.base; rrp(ctx, 1.5, 1.5, w - 3, h - 3, r - 1.5); ctx.fill();
-    ctx.fillStyle = b.shade; rrp(ctx, 1.5, h * 0.66, w - 3, h * 0.34 - 1.5, r * 0.5); ctx.fill();
-    ctx.fillStyle = PAL.a(CREAM, 0.55); ctx.fillRect(r, 3, w - r * 2, Math.max(1, h * 0.05));
-    ctx.fillStyle = PAL.pit; rrp(ctx, h * 1.05, h * 0.14, w - h * 1.18, h * 0.72, h * 0.18); ctx.fill(); // 数字底下的凹槽
+    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(tilt); ctx.scale(sq, sq); ctx.translate(-w / 2, -h / 2);
+    const R = PAL.roles(false), r = h * 0.25, sh = Math.max(2, Math.round(h * OFF.panel / 36 * 2) / 2);
+    ctx.fillStyle = R.paperShadow; rrp(ctx, sh, sh, w, h, r); ctx.fill();
+    ctx.fillStyle = R.panel; rrp(ctx, 0, 0, w, h, r); ctx.fill();
+    ctx.strokeStyle = R.frameLine; ctx.lineWidth = h >= 24 ? LW.panel : LW.blockMini; rrp(ctx, 0, 0, w, h, r); ctx.stroke();
+    const pw = h, ph = h * 0.61, px = w - pw - h * 0.14, py = (h - ph) / 2; // 墨色小牌
+    ctx.fillStyle = R.text; rrp(ctx, px, py, pw, ph, h * 0.17); ctx.fill();
     if (icon) { ctx.save(); icon(ctx, h * 0.55, h * 0.5, h * 0.78); ctx.restore(); }
-    const fs = Math.round(h * 0.6), nx = h * 1.05 + (w - h * 1.18) / 2, ny = h * 0.5 + 1;
+    const fs = Math.max(9, Math.round(h * 0.52)), nx = px + pw / 2, ny = h * 0.5 + 1;
     ctx.font = 'bold ' + fs + 'px "PingFang SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const digit = (v, dx, dy, rot, al) => { ctx.save(); ctx.globalAlpha *= al; ctx.translate(nx + dx, ny + dy); ctx.rotate(rot); ctx.lineWidth = 3; ctx.strokeStyle = L; ctx.strokeText(String(v), 0, 0); ctx.fillStyle = CREAM; ctx.fillText(String(v), 0, 0); ctx.restore(); };
+    const digit = (v, dx, dy, rot, al) => { ctx.save(); ctx.globalAlpha *= al; ctx.translate(nx + dx, ny + dy); ctx.rotate(rot); ctx.fillStyle = R.panel; ctx.fillText(String(v), 0, 0); ctx.restore(); };
+    ctx.save(); rrp(ctx, px, py, pw, ph, h * 0.17); ctx.clip(); // 数字只在小牌里换（旧的飞出去、新的掉下来都不出牌）
     if (t >= 0 && t < 0.3 && s.oldN !== s.n) { const k = t / 0.3; digit(s.oldN, k * h * 0.7, -k * h * 0.9, k * 1.4, 1 - k); } // 旧数字被撞飞（往右上转着飞出去、变淡）
     if (t >= 0 && t < 0.06 && s.oldN !== s.n) { /* 新数字还没掉下来 */ }
-    else if (t >= 0.06 && t < 0.24 && s.oldN !== s.n) { const k = (t - 0.06) / 0.18, e = 1 - Math.pow(1 - k, 3), bounce = k > 0.7 ? Math.sin(((k - 0.7) / 0.3) * Math.PI) * h * 0.06 : 0; ctx.save(); ctx.beginPath(); ctx.rect(h * 1.05, 0, w, h); ctx.clip(); digit(s.n, 0, -(1 - e) * h * 0.8 - bounce, 0, 1); ctx.restore(); }
+    else if (t >= 0.06 && t < 0.24 && s.oldN !== s.n) { const k = (t - 0.06) / 0.18, e = 1 - Math.pow(1 - k, 3), bounce = k > 0.7 ? Math.sin(((k - 0.7) / 0.3) * Math.PI) * h * 0.06 : 0; digit(s.n, 0, -(1 - e) * h * 0.8 - bounce, 0, 1); }
     else digit(s.n, 0, 0, 0, 1);
+    ctx.restore();
     ctx.restore();
     return { x, y, w, h };
   },
@@ -356,6 +360,39 @@ function roundHi(ctx, cx, cy, r, col, white) {
 function barHi(ctx, x, y, w, h, col) { ctx.fillStyle = col || PAL.TONES.jin.hi; rrp(ctx, x + 12, y + 8, w - 24, Math.min(14, h * 0.25), 7); ctx.fill(); }
 // 「可以点」= 按钮上那道高光一明一暗（段 4「一件事一种画法」第 17 行新画法，1.2 秒一轮）：k 0–1，在高光色和面板色之间走
 const hiPulse = (tn, k) => PAL.mix((tn || PAL.TONES.jin).hi, PAL.A.panel, 1 - Math.max(0, Math.min(1, k)));
+// ---------- 新皮肤第 3 块：按钮三种（规矩表第五节第 1 条）----------
+// main 主按钮（开始、回宠物园、关牌的 ▶）：金正面、金影影带贴底高 18%、横高光条、圆角 14、描边 3、墨线硬影 6
+// small 小按钮（设置页、换一组、试玩版按钮、宠物园入口这类面板色的按钮）：面板色、圆角 12、描边 2.5、墨线硬影 4
+// icon 图标按钮（设置、回去、地图）：面板色、圆角 9、描边 2.5、纸影硬影 3
+// 按下去：整个往右下沉（主 4 / 小 3 / 图标 2），影子只剩 2 / 1 / 1（硬影落的地方不动）；用不了：不行灰底、灰线描边、没有高光影带、不画硬影
+// 「可以点」：主按钮的高光条在高光色和面板色之间一明一暗；面板色的按钮没有高光条，亮的时候左上加一道金色高光条、在金正面和金高光之间一明一暗（lit = 0–1 的拍子）
+const BTN = {
+  main: { r: 14, lw: LW.mainBtn, off: OFF.mainBtn, rest: 2, ink: true },
+  small: { r: 12, lw: LW.panel, off: OFF.smallBtn, rest: 1, ink: true },
+  icon: { r: 9, lw: LW.panel, off: OFF.iconBtn, rest: 1, ink: false },
+};
+// 亮的那道高光条：主按钮照第三节第 3 条（离左右 12、离上 8、高 14）；o.x0 = 左边让开多少（关卡格让开关号），o.h = 条高
+function litBar(ctx, x, y, w, h, k, o) {
+  o = o || {}; const J = PAL.TONES.jin, x0 = o.x0 !== undefined ? o.x0 : 12, bh = o.h || Math.min(14, h * 0.25);
+  ctx.fillStyle = PAL.mix(J.face, J.hi, Math.max(0, Math.min(1, k))); rrp(ctx, x + x0, y + (o.top !== undefined ? o.top : 8), Math.max(4, w - x0 - 12), bh, Math.min(7, bh / 2)); ctx.fill();
+  rec('litBar', x, y, w, h, { k: Math.round(k * 100) / 100 });
+}
+// 画一个按钮的底子。st：{ pressed, off（用不了）, lit（0–1 = 可以点、一明一暗的拍子；不写 = 不亮）, sel（选中：纸底色）, dark, id }。返回 { dx, dy }：按下去沉了多少，上面的图标跟着挪
+function btn(ctx, x, y, w, h, kind, st) {
+  st = st || {}; const B = BTN[kind] || BTN.small, R = PAL.roles(st.dark), r = Math.min(B.r, h / 2), J = PAL.TONES.jin;
+  const dis = !!st.off, lit = !dis && typeof st.lit === 'number', off = dis ? 0 : st.pressed ? B.rest : B.off, d = st.pressed && !dis ? B.off - B.rest : 0, X = x + d, Y = y + d;
+  rec('btn', x, y, w, h, { kind, lw: B.lw, off, pressed: d > 0 ? 1 : 0, dis: dis ? 1 : 0, lit: lit ? 1 : 0, sel: st.sel ? 1 : 0, id: st.id || '' });
+  if (off > 0) { ctx.fillStyle = B.ink ? R.inkShadow : R.paperShadow; rrp(ctx, X + off, Y + off, w, h, r); ctx.fill(); }
+  ctx.fillStyle = dis ? R.no : kind === 'main' ? J.face : st.sel ? R.paper : R.panel; rrp(ctx, X, Y, w, h, r); ctx.fill();
+  if (!dis && kind === 'main') {
+    ctx.save(); rrp(ctx, X, Y, w, h, r); ctx.clip(); ctx.fillStyle = J.shade; ctx.fillRect(X, Y + h * 0.82, w, h * 0.18 + 1); ctx.restore();
+    barHi(ctx, X, Y, w, h, lit ? hiPulse(J, st.lit) : J.hi);
+  } else if (lit) litBar(ctx, X, Y, w, h, st.lit, { h: Math.min(10, h * 0.2), top: Math.min(8, h * 0.14) });
+  ctx.strokeStyle = dis ? R.noLine : R.frameLine; ctx.lineWidth = B.lw; rrp(ctx, X, Y, w, h, r); ctx.stroke();
+  return { dx: d, dy: d };
+}
+// 字、图标的颜色：用不了 = 灰线，别的一律墨线（规矩表第六节字色：纸底、面板、金按钮上都是墨线）
+const inkOf = (dis, dark) => (dis ? PAL.roles(dark).noLine : PAL.roles(dark).text);
 // 胶带（第五节第 3 条）：60×26（逻辑像素，跟屏幕倍数走由调用的人乘），圆角 4，描边 1.5，可以斜着贴
 function tape(ctx, cx, cy, w, h, ang, col) {
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang || 0);
@@ -399,17 +436,18 @@ const ring = {
   draw(ctx, cx, cy, r, max, lit, tn, o) {
     o = o || {}; max = Math.max(1, max | 0);
     rec('ring', cx - r, cy - r, r * 2, r * 2, { max, lit });
-    const w = Math.max(5, r * 0.18), gap = (3 * Math.PI) / 180, seg = (Math.PI * 2) / max, b = PAL.brass;
-    ctx.lineWidth = w + 4; ctx.strokeStyle = b.edge; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-    ctx.lineWidth = w + 1.5; ctx.strokeStyle = b.base; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    // 新皮肤第 3 块（规矩表第一节色表）：底座 = 黄铜、外面一圈墨线；没亮的格 = 格线色，亮起来的格 = 金正面（色表「金 … 亮起来的能量环格」）
+    const R = PAL.roles(o.dark), w = Math.max(5, r * 0.18), gap = (4 * Math.PI) / 180, seg = (Math.PI * 2) / max, J = PAL.TONES.jin;
+    ctx.lineWidth = w + 2 * LW.panel; ctx.strokeStyle = R.frameLine; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = w; ctx.strokeStyle = PAL.A.brass; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     for (let k = 0; k < max; k++) {
       const a0 = -Math.PI / 2 + k * seg + gap / 2, a1 = a0 + seg - gap, on = o.flash !== undefined ? o.flash : k < lit;
       const pop = o.pop && o.pop[0] === k ? o.pop[1] : 0;
-      ctx.lineWidth = w * (1 + pop * 0.45); ctx.strokeStyle = on ? tn.lit : PAL.greyDim;
+      ctx.lineWidth = Math.max(2.5, w * 0.5) * (1 + pop * 0.45); ctx.strokeStyle = on ? (o.flash ? J.hi : J.face) : R.gridLine;
       ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.stroke();
     }
   },
   merge() { /* 段 6：升级后少一格的合并动画，这一段只留接口 */ },
 };
 
-module.exports = { padOf, setLift, ghost, glyph, LW, LW_SET, OFF, OFF_INK, unitOff, shadow, slab, layers, roundHi, barHi, hiPulse, tape, paper, paperBuilt: () => paperCache.built || 0, cacheCount: () => cacheN, init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };
+module.exports = { BTN, btn, litBar, inkOf, padOf, setLift, ghost, glyph, LW, LW_SET, OFF, OFF_INK, unitOff, shadow, slab, layers, roundHi, barHi, hiPulse, tape, paper, paperBuilt: () => paperCache.built || 0, cacheCount: () => cacheN, init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };

@@ -52,19 +52,19 @@ function draw(ctx) {
   try {
     const c = cur, Fr = frames(), sIn = Math.min(1, c.t / TM().showIn), sOut = c.closeAt >= 0 ? 1 - Math.min(1, (c.t - c.closeAt) / TM().showOut) : 1, k = Math.min(sIn, sOut);
     c.r.frame = Fr.inner;
-    ctx.fillStyle = PAL.a(PAL.BASE.line, (c.layout === 'full' ? 0.92 : c.layout === 'pair' ? 0.55 : 0.62) * k); ctx.fillRect(0, 0, A.W, A.H); // 12-01 画面验收第 5 条：宠物园的演示板后面也压暗（园里走动的宠物、喂丹气泡不再从板子上下冒出来抢眼）
+    { const RV = PAL.roles(false); ctx.fillStyle = c.layout === 'full' ? PAL.a(PAL.BASE.line, 0.92 * k) : PAL.a(RV.veil, RV.veilAlpha * k); ctx.fillRect(0, 0, A.W, A.H); } // 新皮肤第 3 块：说明卡、演示板后面盖纸底色六成（规矩表第五节第 2 条）；整屏的段（出场、主线）照旧墨色，转暗归第 4 块 // 12-01 画面验收第 5 条：宠物园的演示板后面也压暗（园里走动的宠物、喂丹气泡不再从板子上下冒出来抢眼）
     D.rec('layer', Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, { name: 'show', id: c.id }); // 画图记录：从这里起是演示（底下那页不算）
     ctx.save(); const cx = Fr.card.x + Fr.card.w / 2, cy = Fr.card.y + Fr.card.h / 2, sc = 0.85 + 0.15 * k; ctx.globalAlpha *= k; ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
-    if (c.layout !== 'full') { ctx.fillStyle = PAL.a(PAL.BASE.line, 0.3); D.rrp(ctx, Fr.card.x, Fr.card.y + 3, Fr.card.w, Fr.card.h, 18); ctx.fill(); ctx.fillStyle = PAL.panelOn; D.rrp(ctx, Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, 18); ctx.fill(); ctx.strokeStyle = PAL.brass.base; ctx.lineWidth = 2; D.rrp(ctx, Fr.card.x + 1, Fr.card.y + 1, Fr.card.w - 2, Fr.card.h - 2, 18); ctx.stroke(); }
+    if (c.layout !== 'full') D.slab(ctx, Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, 18, { kind: 'float', lw: D.LW.float }); // 新皮肤第 3 块：说明卡 / 演示板 = 浮起来的卡（面板色、圆角 18、描边 3.5、墨线硬影 8，不倾斜）
     c.r.draw(ctx);
     if (c.layout === 'pair') D.rec('demo', Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, { kind: clipGain(c.id), id: c.id });
     // ▶：演的时候灰的（不进按钮表），演完变黄铜、亮边一明一暗；不锁的段不画 ▶（点哪儿都关）
     const ok = Fr.ok, lit = okLit(), sh = c.t - c.shakeAt < TM().greyShake ? Math.sin(((c.t - c.shakeAt) / TM().greyShake) * Math.PI * 6) * 5 : 0;
     if (c.lock || c.layout === 'pair') {
       ctx.save(); ctx.translate(sh, 0);
-      ctx.fillStyle = lit ? PAL.brass.base : PAL.greyDim; D.rrp(ctx, ok.x, ok.y, ok.w, ok.h, Math.min(16, ok.h / 2)); ctx.fill();
-      if (lit) { const br = 0.5 + 0.5 * Math.sin((c.t / 1200) * Math.PI * 2); ctx.strokeStyle = PAL.a(PAL.brass.lit, 0.4 + 0.6 * br); ctx.lineWidth = 2.5; D.rrp(ctx, ok.x - 1, ok.y - 1, ok.w + 2, ok.h + 2, Math.min(17, ok.h / 2 + 1)); ctx.stroke(); }
-      A.icon('play', ok.x + ok.w / 2, ok.y + ok.h / 2, ok.h * 0.6, lit ? PAL.BASE.line : PAL.grey);
+      const br = 0.5 + 0.5 * Math.sin((c.t / 1200) * Math.PI * 2); // 新皮肤第 3 块：▶ = 主按钮画法；演的时候用不了（灰），演完金色、高光条一明一暗（1.2 秒一轮）
+      D.btn(ctx, ok.x, ok.y, ok.w, ok.h, 'main', { off: !lit, lit: lit ? br : undefined, id: 'showOk' });
+      A.icon('play', ok.x + ok.w / 2, ok.y + ok.h / 2, Math.min(34, ok.h * 0.6), D.inkOf(!lit));
       ctx.restore();
       D.rec('showOk', ok.x, ok.y, ok.w, ok.h, { lit, id: c.id });
     }

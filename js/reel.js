@@ -272,7 +272,7 @@ function drawFull(ctx, st, F) {
 function drawLayer(ctx, L, F, X, Y, W, H) {
   if (L.a <= 0) return;
   ctx.save(); ctx.globalAlpha *= C01(L.a); ctx.translate((L.dx || 0) * W, (L.dy || 0) * H);
-  const col = L.col === 'sky' ? PAL.mix(PAL.BASE.dark, PAL.ELEM[ELEM5[L.e || 0]][0], 0.18) : L.col === 'far' ? PAL.mix(PAL.BASE.dark, PAL.BASE.cream, 0.1) : L.col === 'mid' ? PAL.mix(PAL.BASE.dark, PAL.ELEM[ELEM5[L.e || 0]][0], 0.3) : L.col === 'near' ? PAL.mix(PAL.BASE.dark, PAL.BASE.line, 0.5) : L.col === 'night' ? PAL.mix(PAL.BASE.line, PAL.ELEM.mu[0], 0.08) : L.col === 'wall' ? PAL.mix(B.shade, PAL.BASE.dark, 0.55) : PAL.panel;
+  const col = L.col === 'sky' ? PAL.mix(PAL.BASE.dark, PAL.ELEM[ELEM5[L.e || 0]][0], 0.18) : L.col === 'far' ? PAL.mix(PAL.BASE.dark, PAL.BASE.cream, 0.1) : L.col === 'mid' ? PAL.mix(PAL.BASE.dark, PAL.ELEM[ELEM5[L.e || 0]][0], 0.3) : L.col === 'near' ? PAL.mix(PAL.BASE.dark, PAL.BASE.line, 0.5) : L.col === 'night' ? PAL.mix(PAL.BASE.line, PAL.ELEM.mu[0], 0.08) : L.col === 'wall' ? PAL.mix(PAL.pit, PAL.BASE.dark, 0.55) : PAL.panel;
   ctx.fillStyle = col;
   if (L.kind === 'sky') ctx.fillRect(X(-0.5), Y(-1), W * 3, H * 3);
   else if (L.kind === 'hills') { ctx.beginPath(); ctx.moveTo(X(-0.5), Y((L.y || 0.5) + 2)); for (let i = 0; i <= 12; i++) { const x = -0.5 + i * 0.2; ctx.lineTo(X(x), Y((L.y || 0.5) - (L.h || 0.12) * Math.abs(Math.sin(i * 1.7 + (L.seed || 0))))); } ctx.lineTo(X(2), Y((L.y || 0.5) + 2)); ctx.closePath(); ctx.fill(); }
@@ -305,7 +305,7 @@ function drawProp(ctx, st, p, F, X, Y, S) {
   else if (k === 'dots') { for (let n = 0; n < 12; n++) { const t2 = ((st.t / 900) + n / 12) % 1, a = n * 2.4, d = (1 - t2) * s; ctx.fillStyle = PAL.a(CREAM, t2 * C01(p.lit)); ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5 + t2 * 2, 0, Math.PI * 2); ctx.fill(); } }
   else if (k === 'spray') { const tn = PAL.TONES[p.tone || 'jin']; for (let n = 0; n < 10; n++) { const a = n * 0.63; D.spray(ctx, x + Math.cos(a) * s * 0.55, y + Math.sin(a) * s * 0.55, s * 0.14, PAL.a(tn.lit, 0.6), n + 1); } }
   else if (k === 'ink') { const pts = p.path.map(([px, py]) => ({ x: X(px), y: Y(py) })), n = pts.length - 1, up = p.k * n; ctx.strokeStyle = PAL.inkBody; ctx.lineWidth = p.w * S; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 0; i < n && i < up; i++) { const kk = Math.min(1, up - i); ctx.lineTo(lerp(pts[i].x, pts[i + 1].x, kk), lerp(pts[i].y, pts[i + 1].y, kk)); } ctx.stroke(); ctx.lineCap = 'butt'; }
-  else if (k === 'plate') { ctx.fillStyle = PAL.mix(B.shade, PAL.BASE.dark, 0.3); D.rrp(ctx, x - s / 2, y - s * 0.32, s, s * 0.64, s * 0.05); ctx.fill(); ctx.strokeStyle = C01(p.lit) > 0.5 ? B.lit : B.edge; ctx.lineWidth = 2; ctx.stroke(); if (p.scene && p.lit > 0) vignette(ctx, st, p, x, y, s); }
+  else if (k === 'plate') { ctx.fillStyle = PAL.mix(PAL.pit, PAL.BASE.dark, 0.3); D.rrp(ctx, x - s / 2, y - s * 0.32, s, s * 0.64, s * 0.05); ctx.fill(); ctx.strokeStyle = C01(p.lit) > 0.5 ? B.lit : B.edge; ctx.lineWidth = 2; ctx.stroke(); if (p.scene && p.lit > 0) vignette(ctx, st, p, x, y, s); }
   else if (k === 'block') D.tile(ctx, 'b' + (p.e || 0), x - s / 2, y - s / 2, s, '', true);
   else if (k === 'mud') { ctx.fillStyle = PAL.inkBody; ctx.beginPath(); ctx.arc(x, y, s / 2, 0, Math.PI * 2); ctx.fill(); }
   else if (k === 'spark') { const tn = PAL.TONES[p.tone || 'jin']; ctx.fillStyle = PAL.a(tn.lit, 0.3); ctx.beginPath(); ctx.arc(x, y, s * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = tn.lit; ctx.beginPath(); ctx.arc(x, y, s * 0.12, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(x, y, s * 0.05, 0, Math.PI * 2); ctx.fill(); }
@@ -380,7 +380,7 @@ function drawReel(ctx, r) {
   const P = R.clip.panes || [[0, r.len]], n = P.length, gap = 6, ph = (F.h - gap * (n - 1)) / n, cur = paneOf(R.clip, t);
   P.forEach(([a, b], i) => {
     const box = { x: F.x, y: F.y + i * (ph + gap), w: F.w, h: ph };
-    ctx.fillStyle = PAL.mix(B.shade, PAL.BASE.dark, 0.35); D.rrp(ctx, box.x, box.y, box.w, box.h, 8); ctx.fill(); ctx.strokeStyle = i === cur ? B.lit : B.edge; ctx.lineWidth = i === cur ? 2 : 1; ctx.stroke();
+    ctx.fillStyle = PAL.mix(PAL.pit, PAL.BASE.dark, 0.35); D.rrp(ctx, box.x, box.y, box.w, box.h, 8); ctx.fill(); ctx.strokeStyle = i === cur ? B.lit : B.edge; ctx.lineWidth = i === cur ? 2 : 1; ctx.stroke();
     let alpha = 0;
     if (t >= a) { const sw = Math.min(1, (t - a) / 180); alpha = i === cur ? (i === 0 ? 1 : 0.35 + 0.65 * sw) : 0.35; if (i < cur && t - P[cur][0] < 180) alpha = 1 - 0.65 * Math.min(1, (t - P[cur][0]) / 180); const st = stateAt(R, Math.min(t, b - 0.01), undefined); if (t >= b && st.counter) st.counter.since = 9; drawStage(ctx, st, { x: box.x + 4, y: box.y + 4, w: box.w - 8, h: box.h - 8 }, alpha); } // 12-01 画面验收第 10 条：放过的那格停在演完的样子（计数器的数字滚完，不停在半路）
     rec('pane', box.x, box.y, box.w, box.h, { i, a: Math.round(alpha * 100) / 100, cur: i === cur });

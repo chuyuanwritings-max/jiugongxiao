@@ -232,7 +232,7 @@ const CLIPS = [
 module.exports = { CLIPS, b, place, skillDrag, skillToTray, charge, row };
 module.exports.byId = (id) => CLIPS.find((c) => c.id === id) || null;
 module.exports.GAIN_N = { tongque: 'G_peck', baozhu: 'G_gnaw', modou: 'G_fill', huli: 'G_burn' };
-// ---------- 放映室的目录（附录 B，146 项）：编号、分组、种类（clip 小棋盘 / full 整屏 / evo 进化动画 / live 真盘面上演）----------
+// ---------- 放映室的目录（附录 B，146 项；0.9.27 局外多 3 项 = 149）：编号、分组、种类（clip 小棋盘 / full 整屏 / evo 进化动画 / live 真盘面上演）----------
 // 实景段：setup = 临时存档摆到哪一关、带谁几级；script = 照写好的脚本自己走几手（place 放最好的一手、skill 用技能块、lose 堵死、revive 救命、tap 点按钮、pose 宠物做姿势）
 const PETS5 = ['tongque', 'huli', 'baozhu', 'modou', 'lvgui'];
 const LIVE = {};
@@ -278,6 +278,10 @@ live('O05', 'out', { level: 8, owned: ['tongque', 'huli'] }, [], 4200, { go: (H)
 live('O06', 'out', { level: 6, stage: 5, slots: 5, save: { danDay: {} } }, [tapAt(2800, 'cell1')], 4800, { go: (H) => { H.resetMap(); H.mode = 'map'; }, modes: ['map', 'start'] });
 live('O07', 'out', { level: 6, stage: 5, slots: 5 }, [{ at: 500, do: 'fn', fn: (g, H) => { H.save.petStage = 5; } }], 3600, { go: (H) => { H.resetMap(); H.save.petStage = 4; H.mode = 'map'; }, modes: ['map'] }); // 先摆成第 5 关没过，0.5 秒后算过了：章页演「那一格丹槽一个个亮、下一格亮起来」
 live('O08', 'out', { level: 6, lv: 4, dan: 999, seen: { V_first: 1 } }, [{ at: 1200, do: 'fn', fn: (g, H) => H.campSelect(H.save.activePet) }, tapAt(2200, 'feedG'), { at: 2200 + 600 + 5400 + 400, do: 'fn', fn: (g, H) => H.closeEvo() }], 2200 + 600 + 5400 + 400 + 5900, { go: (H) => H.openCamp(), modes: ['camp'] });
+// 0.9.27 three retain bits (design row 275, R-212): next-day dan relight on the chapter page / next pet silhouette walks off / first loss, the pet looks at you
+live('O09', 'out', { level: 6, stage: 6, slots: 6, taught: { O06: { ok: 1 } }, save: { danShow: 20000101, danDay: {} } }, [], 3200, { go: (H) => { H.resetMap(); H.mode = 'map'; }, modes: ['map'] });
+live('O10', 'out', { level: 6, stage: 5, slots: 5, taught: { O06: { ok: 1 } } }, [{ at: 600, do: 'fn', fn: (g, H) => { H.save.petStage = 5; } }], 2400, { go: (H) => { H.resetMap(); H.save.petStage = 4; H.mode = 'map'; }, modes: ['map'] });
+live('O11', 'out', { level: 4, seen: { M03: 1 }, taught: { L06: { ok: 1 }, L19: { ok: 1 } } }, [{ at: 400, do: 'lose' }], 400 + 1500 + 1200, { free: true, modes: ['over'] });
 // 关里演出：堵住、救命跳 × 3、另外四只的冲锋修、比划样张 × 5、卡住提示
 live('X01', 'live', { level: 4, stage: 20 }, [{ at: 1600, do: 'fn', fn: (g, H) => { const C = H.core.CELL; let k0 = -1, t = -1; for (let k = 0; k < 81 && k0 < 0; k++) if (g.board[k] === C.MON && g.mon[k] && g.mon[k].t === 'ink') for (const d of [9, -9, 1, -1]) { const x = k + d; if (x >= 0 && x < 81 && g.board[x] === 0 && (Math.abs(d) === 9 || Math.floor(x / 9) === Math.floor(k / 9))) { k0 = k; t = x; break; } } if (k0 < 0) return; g.mon[k0].step = t; g.mon[k0].walk = 3; g.hand[0] = H.core.PIECES['1']; H.placeLater(0, Math.floor(t / 9), t % 9, 0); } }], 3400, { free: true });
 [1, 2, 3].forEach((n) => live('X02_' + n, 'live', { level: 4, stage: 20 }, [{ at: 800, do: 'fn', fn: (g, H) => { g.adsUsed = n - 1; g.revivesUsed = n - 1; for (let k = 0; k < 81; k++) if (g.board[k] === 0 && (k % 4)) { g.board[k] = 1; g.color[k] = k % 5; } g.over = true; g.won = false; H.reviveFx(); } }], 800 + [1720, 1320, 920][n - 1] + 900, { free: true }));
@@ -287,7 +291,7 @@ live('X04', 'live', { level: 3, stage: 20 }, [{ at: 600, do: 'fn', fn: (g, H) =>
 function catalog(PG) {
   const out = [], add = (id, group, kind, o) => out.push(Object.assign({ id, group, kind }, o || {}));
   for (let i = 1; i <= 20; i++) add('L' + String(i).padStart(2, '0'), 'lesson', 'live');
-  for (let i = 1; i <= 8; i++) add('O' + String(i).padStart(2, '0'), 'out', 'live');
+  for (let i = 1; i <= 11; i++) add('O' + String(i).padStart(2, '0'), 'out', 'live'); // O09-O11: 0.9.27
   for (let i = 1; i <= 15; i++) add('M' + String(i).padStart(2, '0'), 'mural', 'clip', { clip: 'M' + String(i).padStart(2, '0') });
   const KS = { tongque: ['K01', 'K06', 'K11'], huli: ['K02', 'K07', 'K14'], baozhu: ['K03', 'K08', 'K12'], modou: ['K04', 'K09', 'K13'], lvgui: ['K05', 'K10', 'K15'] }, KLV = [3, 7, 10];
   for (let i = 1; i <= 15; i++) { const id = 'K' + String(i).padStart(2, '0'); const pet = PETS5.find((p) => KS[p].indexOf(id) >= 0), f = KS[pet].indexOf(id); add(id, 'skill', 'clip', { clip: id, params: { pet, lv: KLV[f] } }); }

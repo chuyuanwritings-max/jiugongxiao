@@ -1,10 +1,10 @@
 // 段 6 第 2 步：放映室（细设计第四节第 2 步、附录 B、第六节 T609–T614；R-100）
-// T609 入口 / T610 目录齐（146 项）/ T611 每段都能放 / T612 放映框里没有字 / T613 不碰进度、试玩记录只多 reelRoom / T614 三种尺寸上不叠
+// T609 入口 / T610 目录齐（146 项；0.9.27 起 149 项）/ T611 每段都能放 / T612 放映框里没有字 / T613 不碰进度、试玩记录只多 reelRoom / T614 三种尺寸上不叠
 const S6 = require('./seg6_lib.js');
 const { ok, done } = S6.counter();
-const WANT = { lesson: 20, out: 8, mural: 15, skill: 15, gain: 45, scene: 15, live: 22, story: 6 };
+const WANT = { lesson: 20, out: 11, mural: 15, skill: 15, gain: 45, scene: 15, live: 22, story: 6 };
 const EXPECT = (() => { const o = [], p2 = (i) => String(i).padStart(2, '0'), P = ['tongque', 'huli', 'baozhu', 'modou', 'lvgui'];
-  for (let i = 1; i <= 20; i++) o.push('L' + p2(i)); for (let i = 1; i <= 8; i++) o.push('O' + p2(i)); for (let i = 1; i <= 15; i++) o.push('M' + p2(i)); for (let i = 1; i <= 15; i++) o.push('K' + p2(i));
+  for (let i = 1; i <= 20; i++) o.push('L' + p2(i)); for (let i = 1; i <= 11; i++) o.push('O' + p2(i)); /* 0.9.27 局外多 O09–O11（留人小东西三样） */ for (let i = 1; i <= 15; i++) o.push('M' + p2(i)); for (let i = 1; i <= 15; i++) o.push('K' + p2(i));
   P.forEach((p) => { for (let lv = 2; lv <= 10; lv++) o.push('G_' + p + '_' + lv); }); P.forEach((p) => o.push('E_' + p)); P.forEach((p) => o.push('V_' + p + '_5', 'V_' + p + '_10'));
   o.push('A04', 'A08', 'A10', 'A12', 'A13', 'A17', 'A20', 'X01', 'X02_1', 'X02_2', 'X02_3'); P.forEach((p) => o.push('X03_' + p)); P.forEach((p) => o.push('P_' + p)); o.push('X04', 'S01', 'S02', 'S03', 'S04', 'W1', 'W2'); return o; })();
 (async () => {
@@ -25,7 +25,7 @@ const EXPECT = (() => { const o = [], p2 = (i) => String(i).padStart(2, '0'), P 
   const cat = await page.evaluate(() => window.__game.reelCat().map((e) => ({ id: e.id, group: e.group, kind: e.kind, ready: window.__game.reelReady(e), name: window.__game.reelName(e) })));
   const cnt = {}; cat.forEach((e) => { cnt[e.group] = (cnt[e.group] || 0) + 1; });
   const ids = cat.map((e) => e.id), missing = EXPECT.filter((x) => !ids.includes(x)), extra = ids.filter((x) => !EXPECT.includes(x));
-  ok(cat.length === 146 && !missing.length && !extra.length && Object.keys(WANT).every((g) => cnt[g] === WANT[g]) && cat.every((e) => e.name && e.name !== e.id), 'T610 目录和附录 B 逐个编号对上：一共 ' + cat.length + ' 项（局内 ' + cnt.lesson + '、局外 ' + cnt.out + '、壁画 ' + cnt.mural + '、技能 ' + cnt.skill + '、升级 ' + cnt.gain + '、出场进化 ' + cnt.scene + '、关里演出 ' + cnt.live + '、主线 ' + cnt.story + '），每项有短名' + (missing.length ? '；缺 ' + missing.slice(0, 5).join('、') : '') + (extra.length ? '；多 ' + extra.slice(0, 5).join('、') : ''));
+  ok(cat.length === 149 && !missing.length && !extra.length && Object.keys(WANT).every((g) => cnt[g] === WANT[g]) && cat.every((e) => e.name && e.name !== e.id), 'T610 目录和附录 B 逐个编号对上：一共 ' + cat.length + ' 项（局内 ' + cnt.lesson + '、局外 ' + cnt.out + '、壁画 ' + cnt.mural + '、技能 ' + cnt.skill + '、升级 ' + cnt.gain + '、出场进化 ' + cnt.scene + '、关里演出 ' + cnt.live + '、主线 ' + cnt.story + '），每项有短名' + (missing.length ? '；缺 ' + missing.slice(0, 5).join('、') : '') + (extra.length ? '；多 ' + extra.slice(0, 5).join('、') : ''));
   await S6.click(page, 'setReels'); await page.waitForTimeout(300);
   const tabsOk = []; for (let n = 0; n < 8; n++) { await S6.click(page, 'reelTab' + n); await page.waitForTimeout(150); const b = (await S6.snap(page)).buttons.filter((x) => /^reelItem_/.test(x.id)); tabsOk.push(b.length > 0); }
   ok(tabsOk.every(Boolean), 'T610 8 个分组小签各点一下，下面都列出这一组的清单');

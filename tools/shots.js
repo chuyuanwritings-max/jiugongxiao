@@ -13,10 +13,16 @@ const DRAG = [
   ['53_墨怪飞向计数器的半路', '(G) => { G.newPetLevel(2); G.skipCuts(); G.mode = "play"; G.demoFly("monster", 58, 1.3); G.demoFly("monster", 61, 1.39); }'],
   ['54_关牌飞到一半', '(G) => { G.openCamp(); setTimeout(() => { G.openCard(Math.min(G.save.petStage, 19), G.LY.peek("camp.strip"), "camp"); G.startCard.t = G.clock - 0.24; G.freeze(true); G.redraw(); }, 800); }'], // 先让宠物园自己淡入完（钟冻住时换页那层暗退不掉），再飞关牌、冻在第 240 毫秒
 ];
+// 0.9.27 留人小东西三样（全量设计第 275 条，台账 R-212）：第二天亮丹演到一半冻住 / 章页上下一只宠物的黑剪影 / 第一次输宠物抬头看你那一下冻住
+const RETAIN = [
+  ['60_章页_第二天亮丹演出中', L5.SAVE({ petStage: 15, slots: L5.slots(15), danDay: {}, danShow: 20000101 }), '(G) => { G.resetMap(); G.mode = "map"; setTimeout(() => { G.freeze(true); G.redraw(); }, 560); }'],
+  ['61_章页_下一只宠物剪影', L5.SAVE({ petStage: 3, slots: L5.slots(3), pets: { tongque: { lv: 2, exp: 0 } }, petOrder: ['tongque'] }), '(G) => { G.mode = "map"; }'],
+  ['62_结算_第一次输宠物看一眼', L5.SAVE({ petStage: 3, slots: L5.slots(3) }), '(G) => { delete G.save.lossLook; G.demoLose(3); setTimeout(() => { G.freeze(true); G.redraw(); }, 470); }'],
+];
 (async () => {
   const browser = await chromium.launch({ args: ['--mute-audio'] });
   let n = 0, bad = 0;
-  const scenes = L5.STATES.map((s, i) => [String(i + 1).padStart(2, '0') + '_' + s[0], s[1], s[2]]).concat(DRAG.map((d) => [d[0], L5.SAVE(), d[1]]));
+  const scenes = L5.STATES.map((s, i) => [String(i + 1).padStart(2, '0') + '_' + s[0], s[1], s[2]]).concat(DRAG.map((d) => [d[0], L5.SAVE(), d[1]]), RETAIN);
   for (const [w, h] of VPS) {
     const dir = path.join(out, w + 'x' + h); fs.mkdirSync(dir, { recursive: true });
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });

@@ -38,7 +38,7 @@ const SEG5_END = '87c3f5a'; // 段 5 收尾那一次提交（T678 拿它比）
   // ---- T677 清单逐项打钩 ----
   {
     let out = '', code = 0; try { out = execFileSync('node', [path.join(root, 'tools/reel_list.js'), '--quiet'], { cwd: root }).toString(); } catch (e) { code = e.status || 1; out = String(e.stdout || ''); }
-    ok(code === 0 && /146 \/ 146/.test(out), 'T677 tools/reel_list.js：局内 20、局外 8、壁画 15、技能 15、升级 45、出场进化 15、关里演出 22、主线 6，每项对到一个编号、放映室里有（' + out.trim().split('\n').pop() + '）');
+    ok(code === 0 && /149 \/ 149/.test(out), 'T677 tools/reel_list.js：局内 20、局外 11（0.9.27 多 3 项）、壁画 15、技能 15、升级 45、出场进化 15、关里演出 22、主线 6，每项对到一个编号、放映室里有（' + out.trim().split('\n').pop() + '）');
   }
   // ---- T678 包没变胖 ----
   {
@@ -66,13 +66,13 @@ const SEG5_END = '87c3f5a'; // 段 5 收尾那一次提交（T678 拿它比）
   {
     const page = await S6.open(browser, 390, 844);
     await S6.setState(page, ['', S6.SAVE(), '(G) => { G.setPlaytest(true); G.mode = "settings"; G.openReels(); }'], 300);
-    // T675 放映室把 146 项巡一遍：每帧（更新 + 画一整屏）用时，每帧 1/30 秒往前推
+    // T675 放映室把全部 149 项巡一遍：每帧（更新 + 画一整屏）用时，每帧 1/30 秒往前推
     const r75 = await page.evaluate(() => { const G = window.__game, out = [], slow = {}; const now = () => performance.now();
       G.reelCat().forEach((e) => { G.mode = 'reels'; G.reelPick(e.id); const cap = e.kind === 'live' ? 1500 : 220; for (let n = 0; n < cap; n++) { const t0 = now(); G.teachTick(1 / 30); const d = now() - t0; out.push(d); if (d > (slow[e.id] || 0)) slow[e.id] = d; if (e.kind === 'live' ? G.mode === 'reels' : n > 6 && G.room.r && G.room.r.done) break; } if (G.mode !== 'reels') G.liveEnd(); });
       const worst = Object.keys(slow).sort((a, b) => slow[b] - slow[a]).slice(0, 3).map((k) => k + ' ' + slow[k].toFixed(1)); return { out, worst }; });
     // 第 3 关手指和宠物示范在演时（L05：宠物叼着羽毛影子飞 → 手指）
     const r75b = await page.evaluate(() => { const G = window.__game; G.mode = 'reels'; G.reelPick('L05'); const out = []; let seen = 0; for (let n = 0; n < 1500 && G.mode !== 'reels'; n++) { const t0 = performance.now(); G.teachTick(1 / 30); const d = performance.now() - t0; if (G.les && G.les.id === 'L05') { out.push(d); seen++; } } if (G.mode !== 'reels') G.liveEnd(); return { out, seen }; });
-    ok(r75.out.length > 2000 && p95(r75.out) <= 6, 'T675 放映室把 146 项巡一遍（' + r75.out.length + ' 帧）：每帧第 95 百分位 ' + p95(r75.out).toFixed(2) + ' 毫秒（≤ 6）；最慢的几段 ' + r75.worst.join('、'));
+    ok(r75.out.length > 2000 && p95(r75.out) <= 6, 'T675 放映室把全部 149 项巡一遍（' + r75.out.length + ' 帧）：每帧第 95 百分位 ' + p95(r75.out).toFixed(2) + ' 毫秒（≤ 6）；最慢的几段 ' + r75.worst.join('、'));
     ok(r75b.seen > 30 && p95(r75b.out) <= 8, 'T675 第 3 关宠物示范和手指在演时（' + r75b.seen + ' 帧）：每帧第 95 百分位 ' + p95(r75b.out).toFixed(2) + ' 毫秒（≤ 8）');
     ok(!page.errs.length, '390×844 巡一遍没有报错' + (page.errs[0] ? '：' + page.errs[0] : ''));
     await page.close();

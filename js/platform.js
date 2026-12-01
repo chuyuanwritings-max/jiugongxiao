@@ -512,4 +512,15 @@ function onNet(cb) { try { if (isWx && typeof wx.onNetworkStatusChange === 'func
 // 没接住的异步出错、内存告急（跳跳羊 G1 清单；原来只接了 wx.onError）
 function onRejection(cb) { try { if (isWx && typeof wx.onUnhandledRejection === 'function') wx.onUnhandledRejection((r) => cb(String((r && r.reason && (r.reason.message || r.reason)) || r || ''))); } catch (e) { /* */ } }
 function onMemory(cb) { try { if (isWx && typeof wx.onMemoryWarning === 'function') wx.onMemoryWarning((r) => cb((r && r.level) || 0)); } catch (e) { /* */ } }
-module.exports = { soundLog, onError, askText, onVisibility, copyText, shareImage, isWx, setup, urlFlag, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy, setDiag, wxInfo, report, rtLog, rtTag, netState, onNet, onRejection, onMemory };
+// 右上角「···」里的「转发给朋友」「分享到朋友圈」（0.9.27，全量设计第 280 条、台账 R-161）。不调这几个接口，微信默认是灰的（「当前页面不可转发」）。
+// 只给标题和图（图是包里的本地文件，路径从项目根算），不给任何奖励、不读谁转发了；网页预览没有 wx：什么都不做。调出去了返回 true
+function enableShare(title, image, imageSq) {
+  if (!isWx) return false;
+  try {
+    if (typeof wx.showShareMenu === 'function') wx.showShareMenu({ withShareTicket: false, menus: ['shareAppMessage', 'shareTimeline'] });
+    if (typeof wx.onShareAppMessage === 'function') wx.onShareAppMessage(() => ({ title, imageUrl: image }));
+    if (typeof wx.onShareTimeline === 'function') wx.onShareTimeline(() => ({ title, imageUrl: imageSq || image }));
+    return true;
+  } catch (e) { return false; }
+}
+module.exports = { enableShare, soundLog, onError, askText, onVisibility, copyText, shareImage, isWx, setup, urlFlag, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy, setDiag, wxInfo, report, rtLog, rtTag, netState, onNet, onRejection, onMemory };

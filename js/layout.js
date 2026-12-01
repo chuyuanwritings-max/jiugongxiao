@@ -24,6 +24,8 @@ const DEFS = {
   'map.grid': { name: '九个关卡格', screen: 'map', frame: 'body', ax: 's', ay: 'v', x: 16, r: 16, y: 88, b: 184, maxCellH: 1.15 }, // 段 6 第 11 步：轮子高了 36，九格顶边跟着下移 36
   'map.boss': { name: '头目格', screen: 'map', frame: 'body', ax: 's', ay: 'b', x: 16, r: 16, y: 76, h: 96, tap: 1 },
   'map.garden': { name: '宠物园入口', screen: 'map', frame: 'body', ax: 's', ay: 'b', x: 62, xRelease: 16, r: 16, y: 8, h: 56, tap: 1 },
+  'map.sil': { name: '下一只宠物的黑剪影（0.9.27，第 5、13、17 关那一格的右下角；量在那一格里 silCell）', screen: 'map', frame: 'silCell', inside: ['map.grid'], ax: 'r', ay: 'b', x: 4, y: 4, w: 40, h: 44 },
+  'map.silBoss': { name: '头目格上下一只宠物的黑剪影（0.9.27，第 10 关头目格右下角；量在头目格里 silBoss）', screen: 'map', frame: 'silBoss', inside: ['map.boss'], ax: 'r', ay: 'b', x: 4, y: 4, w: 40, h: 44 },
   // ---- 宠物园 ----
   'camp.back': { name: '回去', screen: 'camp', frame: 'sys', n: 1, tap: 1 },
   'camp.bag': { name: '丹袋', screen: 'camp', frame: 'body', ax: 'r', ay: 't', x: 12, y: 0, w: 72, h: 32 },

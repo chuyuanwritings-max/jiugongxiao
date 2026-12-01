@@ -1,11 +1,11 @@
 // 段 6「清单逐项打钩」（段 6 细设计第四节第 12 步第 4 条、附录 B、第六节 T677）。用法：node tools/reel_list.js [--quiet]
-// 打印「清单项 → 段的编号 → 放映室里有没有 → 多长」：局内 20、局外 8、壁画 15、技能 15、升级 45、出场进化 15、关里演出 22、主线 6，共 146 项。
+// 打印「清单项 → 段的编号 → 放映室里有没有 → 多长」：局内 20、局外 11（0.9.27 加 O09–O11 留人小东西三样）、壁画 15、技能 15、升级 45、出场进化 15、关里演出 22、主线 6，共 149 项。
 // 缺一项（目录里没有、或者点了放不出来：小棋盘 / 整屏段的分镜不在表里、实景段没写脚本）、或者分镜体检报错，就退出码 1。
 const path = require('path');
 const root = path.join(__dirname, '..');
 const PG = require(path.join(root, 'js/petgame.js')), core = require(path.join(root, 'js/core.js'));
 const REELS = require(path.join(root, 'js/reels.js')), REEL = require(path.join(root, 'js/reel.js')), REELN = require(path.join(root, 'js/reelnames.js'));
-const WANT = [['lesson', '局内教学', 20], ['out', '局外教学', 8], ['mural', '说明壁画', 15], ['skill', '技能壁画', 15], ['gain', '升级演示', 45], ['scene', '出场进化', 15], ['live', '关里演出', 22], ['story', '无字主线', 6]];
+const WANT = [['lesson', '局内教学', 20], ['out', '局外教学', 11], ['mural', '说明壁画', 15], ['skill', '技能壁画', 15], ['gain', '升级演示', 45], ['scene', '出场进化', 15], ['live', '关里演出', 22], ['story', '无字主线', 6]];
 const EVO_MS = 5400; // 进化动画（main.js 的 EVO_LEN）
 const quiet = process.argv.includes('--quiet');
 const cat = REELS.catalog(PG), bad = [];

@@ -123,7 +123,7 @@ function check(s, tag) {
               const mode = G.mode === 'intro' ? 'play' : G.mode;
               const ids = Object.keys(base).filter((id) => { const d = LY.DEFS[id]; return d && (d.screen === mode) && d.frame !== 'sys' && d.frame !== 'page' && !d.dyn && !d.lock && !d.box && !d.ring; });
               const inR = (e, r) => { const cx = e.x + (e.w || 0) / 2, cy = e.y + (e.h || 0) / 2; return cx >= r.x - 1 && cx <= r.x + r.w + 1 && cy >= r.y - 1 && cy <= r.y + r.h + 1; };
-              const kids = (id) => Object.keys(base).filter((k) => { let f = LY.DEFS[k] && LY.DEFS[k].frame, n = 0; while (f && n++ < 6) { if (f === id) return true; f = LY.DEFS[f] && LY.DEFS[f].frame; } return false; });
+              const kids = (id) => Object.keys(base).filter((k) => { if (LY.DEFS[k] && (LY.DEFS[k].inside || []).includes(id)) return true; /* 0.9.27：量在页面报的小框里（剪影量在某一格里），那一格在 inside 写的零件里，跟着它挪 */ let f = LY.DEFS[k] && LY.DEFS[k].frame, n = 0; while (f && n++ < 6) { if (f === id) return true; f = LY.DEFS[f] && LY.DEFS[f].frame; } return false; });
               ids.forEach((id) => {
                 LY.setData(keep); G.redraw(); const r0 = base[id], dz = LY.toDesign(id, { x: r0.x + 20, y: r0.y + 12, w: r0.w, h: r0.h }, r0.variant || undefined);
                 LY.setData(Object.assign({}, keep, { [id]: dz })); G.drawLog.length = 0; G.redraw();

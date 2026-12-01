@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = '90ba739b39bc';</script>
+<script>window.__BUILD = 'c2aa46dd7b51';</script>
 <script>
 // 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
 window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
@@ -3223,7 +3223,11 @@ function drawWheel(ch, curCh, lastCh, done) {
 function forestCell(x, y, w, h) {
   const u = LY.u();
   ctx.save(); ctx.globalAlpha *= 0.55; ctx.fillStyle = TH.card; rr(x, y, w, h, TH.rCell); ctx.fill();
-  ctx.beginPath(); rr(x, y, w, h, TH.rCell); ctx.clip(); REEL.forest(ctx, x + w / 2, y + h * 0.62, Math.max(w, h) * 1.05, 0.3); ctx.restore();
+  ctx.beginPath(); rr(x, y, w, h, TH.rCell); ctx.clip(); REEL.forest(ctx, x + w / 2, y + h * 0.62, Math.max(w, h) * 1.05, 0.45); ctx.restore();
+  // 12-01 画面验收第 14 条：一眼看得出「下一章、锁着」——灰虚线框 + 正中一把小锁（只用图形，不加字）
+  ctx.save(); ctx.strokeStyle = PAL.a(TH.faint, 0.7); ctx.lineWidth = 1.5; ctx.setLineDash([5 * u, 4 * u]); rr(x + 0.75, y + 0.75, w - 1.5, h - 1.5, TH.rCell); ctx.stroke(); ctx.setLineDash([]);
+  const lr = Math.min(w, h) * 0.16, lx = x + w / 2, ly = y + h * 0.42; ctx.lineWidth = Math.max(2, lr * 0.28); ctx.beginPath(); ctx.arc(lx, ly - lr * 0.25, lr * 0.55, Math.PI, 0); ctx.lineTo(lx + lr * 0.55, ly + lr * 0.1); ctx.moveTo(lx - lr * 0.55, ly - lr * 0.25); ctx.lineTo(lx - lr * 0.55, ly + lr * 0.1); ctx.stroke();
+  ctx.fillStyle = TH.faint; rr(lx - lr * 0.85, ly + lr * 0.05, lr * 1.7, lr * 1.25, lr * 0.25); ctx.fill(); ctx.fillStyle = TH.card; ctx.beginPath(); ctx.arc(lx, ly + lr * 0.6, lr * 0.18, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   D.rec('forestCell', x, y, w, h, { locked: 1 });
 }
 let o06 = null; // 章页「重打拿丹」那只手指：{ 哪一格, 什么时候 }
@@ -3581,14 +3585,18 @@ let room = { tab: 'mural', sel: null, r: null, first: false, slow: false, scroll
 let reelsFrom = 'settings';
 function openReels() { reelsFrom = mode; mode = 'reels'; T.rec('b', 'reelRoom'); if (!room.sel) reelPick(reelCat().find((e) => e.group === room.tab)); }
 function reelFrame() { return LY.rect('reels.stage'); }
-function reelInner(e) { const F = reelFrame(); if (e && e.kind === 'clip' && CLIP[e.clip] && CLIP[e.clip].sides) { const w = Math.min(F.w - 16, 300 * LY.u()), h = w / 2; return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; } if (e && e.kind === 'clip') { const w = Math.min(F.w - 24, 288 * LY.u()), h = Math.min(F.h - 16, 340 * LY.u()); return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; } return { x: F.x + 2, y: F.y + 2, w: F.w - 4, h: F.h - 4 }; }
+const reelStacked = (e) => !!(e && e.kind === 'clip' && CLIP[e.clip] && CLIP[e.clip].sides);
+function reelInner(e) { const F = reelFrame(); if (reelStacked(e)) { const w = Math.min(F.w - 24, 300 * LY.u()), h = Math.min(F.h - 16, w * 1.1); return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; } if (e && e.kind === 'clip') { const w = Math.min(F.w - 24, 288 * LY.u()), h = Math.min(F.h - 16, 340 * LY.u()); return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; } return reelScreen(); }
+// 12-01 画面验收第 3、12、13 条：整屏的段（主线、出场、轮子、进化）在放映框里照手机屏的长宽比缩小放，不拉成放映框的样子（拉扁了三格壁画会互相压住、镜头推近会切掉东西）
+function reelScreen() { const F = reelFrame(), h = Math.min(F.h - 16, (F.w - 16) * H / W), w = h * W / H; return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; }
 function reelPick(e, quiet) {
   if (!e) return; room.sel = e.id; room.lastClock = clock; room.r = null; room.ended = 0; room.evo = null; room.then = null; room.step = false;
+  if (e.group === 'skill' && e.params && e.params.pet) room.pet = e.params.pet; if (e.group === 'gain') { room.pet = e.pet; room.lv = e.lv; } // 12-01 画面验收第 7 条：上面那排宠物、等级小格跟着选中的段走
   T.rec('b', 'reelRoom_' + e.id);
   if (!reelReady(e)) return;
   if (e.kind === 'live') { if (!quiet) liveStart(e.live); return; }
   if (e.kind === 'evo') { reelEvo(e); return; }
-  room.r = REEL.open(CLIP[e.clip], { params: e.params, frame: reelInner(e), rate: room.slow ? 0.5 : 1 });
+  room.r = REEL.open(CLIP[e.clip], { params: e.params, frame: reelInner(e), rate: room.slow ? 0.5 : 1, layout: reelStacked(e) ? 'stack' : undefined });
 }
 function reelEvo(e) { const P0 = e.params.pet, from = e.lv >= 10 ? PG.PETS[P0].evo : P0, to = PG.PETS[from].evo; room.evo = { from, to, t: clock, then: e.then }; }
 function reelEntry() { return reelCat().find((x) => x.id === room.sel) || null; }
@@ -3602,7 +3610,7 @@ function drawReels() {
   ctx.save(); ctx.beginPath(); ctx.rect(F.x, F.y, F.w, F.h); ctx.clip();
   const dtms = room.lastClock === undefined ? 0 : Math.min(50, (clock - room.lastClock) * 1000); room.lastClock = clock;
   if (room.r) { if (!room.step) room.r.update(dtms); room.r.draw(ctx); if (room.r.done) { room.ended += dtms; if (!room.first && room.ended > 1200 && !room.step) { if (e && e.then && CLIP[e.then] && room.r.clip.id !== e.then) { room.r = REEL.open(CLIP[e.then], { params: { pet: e.pet || e.params.pet, lv: e.lv >= 10 ? 10 : 5 }, frame: reelInner({ kind: 'clip' }) }); room.ended = 0; } else { room.r.restart(); room.ended = 0; } } } }
-  else if (room.evo) { const a = clock - room.evo.t; ctx.save(); ctx.translate(F.x, F.y); ctx.scale(F.w / W, F.h / H); drawEvoFrame(room.evo, a); ctx.restore(); if (a > EVO_LEN + 0.8 && room.evo.then && CLIP[room.evo.then]) { const th = room.evo.then, pet = PG.baseId(room.evo.to); room.evo = null; room.r = REEL.open(CLIP[th], { params: { pet, lv: th === 'K11' || ['K12', 'K13', 'K14', 'K15'].includes(th) ? 10 : 5 }, frame: reelInner({ kind: 'clip' }) }); } }
+  else if (room.evo) { const a = clock - room.evo.t, E = reelScreen(); ctx.save(); ctx.beginPath(); ctx.rect(E.x, E.y, E.w, E.h); ctx.clip(); ctx.translate(E.x, E.y); ctx.scale(E.w / W, E.h / H); drawEvoFrame(room.evo, a); ctx.restore(); if (a > EVO_LEN + 0.8 && room.evo.then && CLIP[room.evo.then]) { const th = room.evo.then, pet = PG.baseId(room.evo.to); room.evo = null; room.r = REEL.open(CLIP[th], { params: { pet, lv: th === 'K11' || ['K12', 'K13', 'K14', 'K15'].includes(th) ? 10 : 5 }, frame: reelInner({ kind: 'clip' }) }); } }
   else if (e && !reelReady(e)) { ctx.fillStyle = PAL.a(PAL.grey, 0.4); ctx.beginPath(); ctx.arc(F.x + F.w / 2, F.y + F.h / 2, 18, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
   D.rec('layer', F.x, F.y, F.w, F.h, { name: 'reelStageEnd' });
@@ -3621,7 +3629,7 @@ function drawReels() {
   drawForgetHold(rg);
   // 8 个分组小签
   const rt = LY.rect('reels.tabs'), tw = rt.w / 8;
-  REEL_TABS.forEach((tb, n) => { const on = room.tab === tb, x = rt.x + n * tw; ctx.fillStyle = on ? PAL.brass.base : PAL.panel; rr(x + 1, rt.y, tw - 2, rt.h, 8); ctx.fill(); textW(REEL_TAB_NAME[tb], x + tw / 2, rt.y + rt.h / 2, tb === 'scene' || tb === 'live' ? 9 : 11, on ? PAL.BASE.line : COL.text); buttons.push({ id: 'reelTab' + n, x, y: rt.y, w: tw, h: rt.h, fn: () => { room.tab = tb; room.scroll = 0; reelPick(reelCat().find((x2) => x2.group === tb), true); } }); });
+  REEL_TABS.forEach((tb, n) => { const on = room.tab === tb, x = rt.x + n * tw; ctx.fillStyle = on ? PAL.brass.base : PAL.panel; rr(x + 1, rt.y, tw - 2, rt.h, 8); ctx.fill(); { const nm = REEL_TAB_NAME[tb], tc = on ? PAL.BASE.line : COL.text; if (nm.length > 2 && tw < 56) { textW(nm.slice(0, 2), x + tw / 2, rt.y + rt.h / 2 - 6.5, 11, tc); textW(nm.slice(2), x + tw / 2, rt.y + rt.h / 2 + 6.5, 11, tc); } else textW(nm, x + tw / 2, rt.y + rt.h / 2, 11, tc); } buttons.push({ id: 'reelTab' + n, x, y: rt.y, w: tw, h: rt.h, fn: () => { room.tab = tb; room.scroll = 0; reelPick(reelCat().find((x2) => x2.group === tb), true); } }); }); // 12-01 画面验收第 2 条：四个字的签窄的时候折成两行，不挤出签
   // 技能、升级两组：选哪只、升到哪一级
   const rl = LY.rect('reels.list');
   if (room.tab === 'skill' || room.tab === 'gain') {
@@ -3630,12 +3638,12 @@ function drawReels() {
     if (room.tab === 'gain') { const lx = rp.x + pw * 5 + 6, lw = (rp.x + rp.w - lx) / 9; for (let lv = 2; lv <= 10; lv++) { const x = lx + (lv - 2) * lw, on = room.lv === lv; ctx.fillStyle = on ? PAL.brass.base : PAL.panel; rr(x + 1, rp.y + 3, lw - 2, rp.h - 6, 5); ctx.fill(); textW(String(lv), x + lw / 2, rp.y + rp.h / 2, 11, on ? PAL.BASE.line : COL.text); buttons.push({ id: 'reelLv_' + lv, x, y: rp.y, w: lw, h: rp.h, fn: () => { room.lv = lv; reelPick(reelCat().find((x2) => x2.id === 'G_' + room.pet + '_' + lv)); } }); } }
   }
   // 清单：一行一段（编号 + 短名 + 多长），上下划
-  const list = reelCat().filter((x) => x.group === room.tab), rowH = 26;
+  const list = reelCat().filter((x) => x.group === room.tab);
   if (room.tab === 'skill' || room.tab === 'gain') { const ph = LY.peek('reels.pick').h + 2; rl.y += ph; rl.h -= ph; }
+  const cols = rl.w > 280 ? 2 : 1, cw = rl.w / cols, rowH = rl.h < 80 ? 22 : 26; // 12-01 画面验收第 6 条：375 宽也排两列（原来只排一列、看得见两三行），清单矮的时候一行再紧一点
   ctx.fillStyle = PAL.a(PAL.BASE.line, 0.45); rr(rl.x, rl.y, rl.w, rl.h, 8); ctx.fill();
-  room.scroll = Math.max(0, Math.min(Math.max(0, list.length * rowH - rl.h), room.scroll));
+  room.scroll = Math.max(0, Math.min(Math.max(0, Math.ceil(list.length / cols) * rowH - rl.h), room.scroll));
   ctx.save(); ctx.beginPath(); ctx.rect(rl.x, rl.y, rl.w, rl.h); ctx.clip();
-  const cols = rl.w > 300 ? 2 : 1, cw = rl.w / cols;
   list.forEach((it, n) => { const cx0 = rl.x + (n % cols) * cw, y = rl.y + Math.floor(n / cols) * rowH - room.scroll; if (y + rowH < rl.y || y > rl.y + rl.h) return; const on = it.id === room.sel, ready = reelReady(it); if (on) { ctx.fillStyle = PAL.a(PAL.brass.lit, 0.25); ctx.fillRect(cx0 + 2, y + 1, cw - 4, rowH - 2); } const len = it.kind === 'clip' || it.kind === 'full' ? (CLIP[it.clip] ? CLIP[it.clip].len : 0) : it.kind === 'evo' ? EVO_LEN * 1000 : it.live ? it.live.len : 0; textW(it.id.replace(/_(tongque|huli|baozhu|modou|lvgui)/, '') + ' ' + reelName(it) + (len ? ' ' + (len / 1000).toFixed(1) + 's' : ''), cx0 + 8, y + rowH / 2, 11, ready ? (on ? COL.brassLight : COL.text) : COL.dim, 'left', 'normal'); if (y >= rl.y - 2 && y + rowH <= rl.y + rl.h + 2) buttons.push({ id: 'reelItem_' + it.id, x: cx0, y, w: cw, h: rowH, fn: () => reelPick(it) }); });
   ctx.restore();
   buttons.push({ id: 'reelList', x: rl.x, y: rl.y, w: 0, h: 0, fn: null }); // 清单的位置（划的时候用）
@@ -7682,7 +7690,7 @@ const V = {
   dim(st, k, b) { st.dim = (b.to !== undefined ? b.to : 0.6) * k; },
   'layer.add'(st, k, b) { st.layers[b.id] = Object.assign({}, b, { a: k, dx: 0, dy: 0 }); if (st.order.indexOf(b.id) < 0) st.order.push(b.id); },
   'layer.pan'(st, k, b) { const L = b.id === 'cam' ? (st.cam || (st.cam = { dx: 0, dy: 0, z: 1, zx: 0.5, zy: 0.5 })) : st.layers[b.id] || st.props[b.id]; if (!L) return; const e = b.lin ? k : ease(k); if (b.zx !== undefined) L.zx = b.zx; if (b.zy !== undefined) L.zy = b.zy; ['dx', 'dy', 'z'].forEach((f) => { if (b[f] === undefined) return; if (L['_' + f + 'b'] !== b) { L['_' + f + '0'] = L[f] === undefined ? (f === 'z' ? 1 : 0) : L[f]; L['_' + f + 'b'] = b; } L[f] = lerp(L['_' + f + '0'], b[f], e); }); }, // 段 6 第 11 步：id 写 'cam' = 整个镜头（横走、竖走、推近 z）
-  'prop.add'(st, k, b) { st.props[b.id] = Object.assign({ a: 1, s: 0.2, rot: 0, lit: 1 }, b, { a: (b.a !== undefined ? b.a : 1) * k }, b.upTo !== undefined ? { petals: [0, 1, 2, 3, 4].map((i) => (i < b.upTo ? 1 : 0)) } : {}); if (st.order.indexOf(b.id) < 0) st.order.push(b.id); },
+  'prop.add'(st, k, b) { if (st.props[b.id] && st.props[b.id].a > 0 && b.dur !== undefined && b.dur <= 1) k = 1; st.props[b.id] = Object.assign({ a: 1, s: 0.2, rot: 0, lit: 1 }, b, { a: (b.a !== undefined ? b.a : 1) * k }, b.upTo !== undefined ? { petals: [0, 1, 2, 3, 4].map((i) => (i < b.upTo ? 1 : 0)) } : {}); if (st.order.indexOf(b.id) < 0) st.order.push(b.id); }, // 12-01：同一个 id 换样子（写明 1 毫秒的那种）当场换好，不闪一帧空
   'prop.move'(st, k, b) { const p = st.props[b.id]; if (!p) return; const e = b.lin ? k : ease(k); ['x', 'y', 's', 'rot', 'a', 'sq', 'reveal', 'pk', 'fast', 'open'].forEach((f) => { if (b[f] === undefined) return; if (p['_' + f + '0'] === undefined || p['_' + f + 'b'] !== b) { p['_' + f + '0'] = p[f] === undefined ? (f === 'sq' ? 0 : 0) : p[f]; p['_' + f + 'b'] = b; } p[f] = lerp(p['_' + f + '0'], b[f], e); }); },
   'prop.tint'(st, k, b) { const p = st.props[b.id] || st.layers[b.id]; if (!p) return; if (p._tb !== b) { p._t0 = p.lit; p._m0 = p.mud || 0; p._tb = b; } if (b.lit !== undefined) p.lit = lerp(p._t0, b.lit, k); if (b.mud !== undefined) p.mud = lerp(p._m0, b.mud, k); if (b.petal !== undefined) { p.petals = Object.assign({}, p.petals); p.petals[b.petal] = b.off ? 1 - k : k; } if (b.crack !== undefined) p.crack = k; }, // mud：梯田一层层糊上墨泥（0–1）；petal + off：那一瓣暗掉
   'ink.flow'(st, k, b) { st.props[b.id || 'ink' + b.who] = { kind: 'ink', path: b.path, w: b.w || 0.04, k: ease(k), a: 1 }; const id = b.id || 'ink' + b.who; if (st.order.indexOf(id) < 0) st.order.push(id); },
@@ -7813,7 +7821,8 @@ function drawStage(ctx, st, F, alpha) {
   if (st.pet && st.pet.fly) { const fl = st.pet.fly, a = pos(G, st, fl.from === 'ring' ? 'ring' : fl.from), b2 = pos(G, st, fl.to === 'ring' ? 'ring' : fl.to), x = lerp(a.x, b2.x, fl.k), y = lerp(a.y, b2.y, fl.k) - Math.sin(fl.k * Math.PI) * c * 1.2; if (fl.carry) { ctx.save(); ctx.globalAlpha *= 0.5; ctx.setLineDash([3, 3]); if (fl.carry === 'skill') skillBlock(ctx, st, x, y + c * 0.5, c * 0.7, st.P.kind); else drawPieceAt(ctx, st.tray[+String(fl.carry).slice(4)] || pieceOf('1', 0), x, y + c * 0.6, c * 0.7, 0.8); ctx.setLineDash([]); ctx.restore(); } drawPetIn(ctx, st, G, x, y - c * 0.2, c * 0.9); }
   if (st.hand) { const h = st.hand, a = pos(G, st, h.from || h.to), b2 = pos(G, st, h.to), k = h.k === undefined ? 1 : h.k, x = lerp(a.x, b2.x, k), y = lerp(a.y, b2.y, k);
     if (h.carry) { const lift = c * 1.6; if (h.carry === 'skill') skillBlock(ctx, st, x, y - lift, c * 0.9, st.P.kind); else { const p = st.tray[+String(h.carry).slice(4)]; if (p) drawPieceAt(ctx, p, x, y - lift - (pieceCenter(p).r - 0.5) * c, c); } }
-    drawHand(ctx, x, y, h.press, h.alpha, c / 30); rec('hand', x - 10, y - 10, 20, 20, { press: Math.round((h.press || 0) * 100) / 100 }); }
+    const hy = Math.min(y, F.y + F.h - 36 * (c / 30)); // 12-01 画面验收第 11 条：手指点托盘时手掌不伸出这一格的框（往上收，指尖压在块上）
+    drawHand(ctx, x, hy, h.press, h.alpha, c / 30); rec('hand', x - 10, hy - 10, 20, 20, { press: Math.round((h.press || 0) * 100) / 100 }); }
   if (st.flash > 0) { ctx.fillStyle = PAL.a(CREAM, 0.6 * st.flash); ctx.fillRect(G.ox - 4, G.oy - 4, G.bw + 8, st.rows * c + 8); }
   if (st.dim) { ctx.fillStyle = PAL.a(LINE, st.dim); ctx.fillRect(G.ox - 4, G.oy - 4 - G.top * c, G.bw + G.side * c + 8, (st.rows + G.top + G.tray) * c + 8); }
   ctx.restore();
@@ -7879,6 +7888,7 @@ function drawProp(ctx, st, p, F, X, Y, S) {
   else if (k === 'bubble' || k === 'mon') { if (k === 'bubble' && (p.open || 0) < 1) { ctx.fillStyle = PAL.inkBody; ctx.beginPath(); ctx.ellipse(x, y, s * 0.5, s * 0.5 * (0.6 + 0.4 * (p.open || 0)), 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = PAL.foe.lit; ctx.lineWidth = 1.5; ctx.stroke(); } else ART.drawMon(ctx, p.mon || 'ink', x, y, s * 0.5, { blink: !!p.blink, scared: !!p.scared }); }
   else if (k === 'boss') { ctx.save(); ctx.translate(x, y); ctx.scale(1 + (p.sq || 0) * 0.2, 1 - (p.sq || 0) * 0.2); ART.drawMon(ctx, p.mon || 'boss_spit', 0, 0, s * 0.5, {}); ctx.restore(); }
   else if (k === 'pet' || k === 'sil') { ctx.save(); ctx.translate(x, y); ctx.scale(1 + (p.sq || 0), 1 + (p.sq || 0)); ART.drawPet(ctx, p.pet || 'tongque', 0, 0, s, k === 'sil' && (p.reveal || 0) < 1 ? 'sil' : p.pose || 'idle', p.pk || 0); if (k === 'sil' && p.reveal > 0 && p.reveal < 1) { ctx.globalAlpha *= p.reveal; ART.drawPet(ctx, p.pet, 0, 0, s, 'idle'); } ctx.restore(); }
+  else if (k === 'rays') { const L = C01(p.lit); if (L > 0) { ctx.save(); ctx.translate(x, y); ctx.rotate((st.t / 1000) * 0.6); for (let n = 0; n < 12; n++) { ctx.rotate(Math.PI / 6); ctx.fillStyle = PAL.a(CREAM, 0.16 * L); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-s * 0.12, -s * 1.4); ctx.lineTo(s * 0.12, -s * 1.4); ctx.fill(); } ctx.restore(); const rg = ctx.createRadialGradient(x, y, 4, x, y, s * 0.75); rg.addColorStop(0, PAL.a(CREAM, 0.55 * L)); rg.addColorStop(1, PAL.a(CREAM, 0)); ctx.fillStyle = rg; ctx.fillRect(x - s * 1.5, y - s * 1.5, s * 3, s * 3); } } // 12-01：出场的黑影后面一圈慢慢转的放射光（和进化那段同一种画法），黑影在暗处才看得见
   else if (k === 'glow') { ctx.fillStyle = PAL.a(CREAM, 0.18 * C01(p.lit)); ctx.beginPath(); ctx.ellipse(x, y, s * 0.6, s * 0.18, 0, 0, Math.PI * 2); ctx.fill(); }
   else if (k === 'halo') { ctx.strokeStyle = PAL.a(CREAM, 0.3 + 0.5 * C01(p.lit)); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, s * 0.5 * (1 + 0.05 * Math.sin((st.t / 1000) * Math.PI * 2 * (1 + (p.fast || 0) * 3))), 0, Math.PI * 2); ctx.stroke(); }
   else if (k === 'dots') { for (let n = 0; n < 12; n++) { const t2 = ((st.t / 900) + n / 12) % 1, a = n * 2.4, d = (1 - t2) * s; ctx.fillStyle = PAL.a(CREAM, t2 * C01(p.lit)); ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5 + t2 * 2, 0, Math.PI * 2); ctx.fill(); } }
@@ -7944,10 +7954,16 @@ function cues(r, t0, t1) {
 function drawReel(ctx, r) {
   const F = r.frame, R = r.R, t = r.t;
   if (r.layout === 'full') { drawFull(ctx, stateAt(R, t), F); rec('frame', F.x, F.y, F.w, F.h, { t: Math.round(t) }); return; }
-  if (r.layout === 'pair') {
-    const half = F.w / 2;
-    [0, 1].forEach((side) => { const st = stateAt(R, t, side), P = { x: F.x + half * side + 4, y: F.y + 4, w: half - 8, h: F.h - 8 }; drawStage(ctx, st, P, 1); rec('side', P.x, P.y, P.w, P.h, { side }); });
-    D.arrow(ctx, F.x + half, F.y + F.h / 2, Math.min(26, F.w * 0.08), 0, PAL.TONES.jin);
+  if (r.layout === 'pair') { // 前 → 后左右两块；12-01 画面验收第 9 条：两块各让出箭头那一截，箭头尖不扎进右边那块
+    const half = F.w / 2, al = Math.min(26, F.w * 0.08), gap = al / 2 + 4;
+    [0, 1].forEach((side) => { const st = stateAt(R, t, side), P = { x: side ? F.x + half + gap : F.x + 4, y: F.y + 4, w: half - 4 - gap, h: F.h - 8 }; drawStage(ctx, st, P, 1); rec('side', P.x, P.y, P.w, P.h, { side }); });
+    D.arrow(ctx, F.x + half, F.y + F.h / 2, al, 0, PAL.TONES.jin);
+    return;
+  }
+  if (r.layout === 'stack') { // 12-01 画面验收第 4 条：放映室里放升级演示，前在上、后在下，各占半个放映框（左右并排只剩一条细条）
+    const half = F.h / 2, al = Math.min(26, F.h * 0.08), gap = al / 2 + 4;
+    [0, 1].forEach((side) => { const st = stateAt(R, t, side), P = { x: F.x + 4, y: side ? F.y + half + gap : F.y + 4, w: F.w - 8, h: half - 4 - gap }; drawStage(ctx, st, P, 1); rec('side', P.x, P.y, P.w, P.h, { side }); });
+    D.arrow(ctx, F.x + F.w / 2, F.y + half, al, Math.PI / 2, PAL.TONES.jin);
     return;
   }
   const P = R.clip.panes || [[0, r.len]], n = P.length, gap = 6, ph = (F.h - gap * (n - 1)) / n, cur = paneOf(R.clip, t);
@@ -7955,7 +7971,7 @@ function drawReel(ctx, r) {
     const box = { x: F.x, y: F.y + i * (ph + gap), w: F.w, h: ph };
     ctx.fillStyle = PAL.mix(B.shade, PAL.BASE.dark, 0.35); D.rrp(ctx, box.x, box.y, box.w, box.h, 8); ctx.fill(); ctx.strokeStyle = i === cur ? B.lit : B.edge; ctx.lineWidth = i === cur ? 2 : 1; ctx.stroke();
     let alpha = 0;
-    if (t >= a) { const sw = Math.min(1, (t - a) / 180); alpha = i === cur ? (i === 0 ? 1 : 0.35 + 0.65 * sw) : 0.35; if (i < cur && t - P[cur][0] < 180) alpha = 1 - 0.65 * Math.min(1, (t - P[cur][0]) / 180); drawStage(ctx, stateAt(R, Math.min(t, b - 0.01), undefined), { x: box.x + 4, y: box.y + 4, w: box.w - 8, h: box.h - 8 }, alpha); }
+    if (t >= a) { const sw = Math.min(1, (t - a) / 180); alpha = i === cur ? (i === 0 ? 1 : 0.35 + 0.65 * sw) : 0.35; if (i < cur && t - P[cur][0] < 180) alpha = 1 - 0.65 * Math.min(1, (t - P[cur][0]) / 180); const st = stateAt(R, Math.min(t, b - 0.01), undefined); if (t >= b && st.counter) st.counter.since = 9; drawStage(ctx, st, { x: box.x + 4, y: box.y + 4, w: box.w - 8, h: box.h - 8 }, alpha); } // 12-01 画面验收第 10 条：放过的那格停在演完的样子（计数器的数字滚完，不停在半路）
     rec('pane', box.x, box.y, box.w, box.h, { i, a: Math.round(alpha * 100) / 100, cur: i === cur });
   });
 }
@@ -8204,8 +8220,10 @@ const CLIPS = [
     stage: { cols: 5, rows: 2, rowsAt: ['.Xx..', '.xx..'], tray: ['1', '1'], ring: { pet: '$form', max: '$ring', lit: '$ring' }, counter: { key: 'boss', n: 9 } },
     beats: [b(0, 'skill.pop', {}, 200), b(600, 'skill.use', { kind: 'fire', who: [0, 1], flames: '$n-1' }, 500), b(900, 'counter.hit', { d: 1 }), b(1400, 'cell.set', { who: [1, 4], e: 2 }, 160), b(1600, 'counter.hit', { d: 1, min: 2, burn: [0, 1] }), b(2000, 'cell.set', { who: [0, 4], e: 3 }, 160), b(2200, 'counter.hit', { d: 1, min: 3, burn: [0, 1] })] },
   // ---------- 戊 新宠物出场（五只共用一段，换宠物）：黑处 → 剪影出来 → 剪影定住 → 一闪 → 现身 → 亮相 ----------
+  // 12-01 画面验收第 1 条：黑影后面垫一圈慢慢转的放射光（rays，进化那段同一种画法），剪影出来时亮到六成、定住时全亮、现身后退到三成，黑影才看得见
   { id: 'E', group: 'scene', lock: true, len: 4600, params: { pet: 'tongque' },
     beats: [b(0, 'prop.add', { id: 'glow', kind: 'glow', x: 0.5, y: 0.66, s: 0.7, lit: 0 }, 50), b(0, 'prop.tint', { id: 'glow', lit: 1 }, 600), b(0, 'sound', { name: 'ent1' }),
+      b(0, 'prop.add', { id: 'rays', kind: 'rays', x: 0.5, y: 0.5, s: 0.9, lit: 0 }, 1), b(600, 'prop.tint', { id: 'rays', lit: 0.6 }, 900), b(1500, 'prop.tint', { id: 'rays', lit: 1 }, 900), b(2900, 'prop.tint', { id: 'rays', lit: 0.3 }, 1100),
       b(600, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.78, s: 0.3, reveal: 0, pose: 'idle' }, 100), b(600, 'prop.move', { id: 'sil', y: 0.5, s: 0.55 }, 900), b(600, 'prop.add', { id: 'dots', kind: 'dots', x: 0.5, y: 0.5, s: 0.7, lit: 0 }, 100), b(700, 'prop.tint', { id: 'dots', lit: 1 }, 700),
       b(1500, 'prop.add', { id: 'halo', kind: 'halo', x: 0.5, y: 0.5, s: 0.72, lit: 0.4, fast: 0 }, 100), b(1500, 'prop.move', { id: 'halo', fast: 1 }, 900), b(1500, 'sound', { name: 'ent2' }), b(1800, 'sound', { name: 'ent2' }), b(2100, 'sound', { name: 'ent2' }), b(1500, 'prop.tint', { id: 'dots', lit: 0 }, 900),
       b(2400, 'flash', { snd: 'ent3', hap: 'heavy' }, 500),
@@ -8222,8 +8240,9 @@ const CLIPS = [
       [b(1500, 'ink.flow', { id: 'ink', path: [[0.5, 0.19], [0.47, 0.36], [0.42, 0.56], [0.47, 0.8], [0.43, 1.05], [0.5, 1.3], [0.46, 1.5], [0.5, 1.64]], w: 0.035, snd: 'inkFlow' }, 1200), b(1500, 'layer.pan', { id: 'cam', dy: 1 }, 1200),
         b(2700, 'prop.tint', { id: 'shop', lit: 0.12 }, 600)],
       ...[0, 1, 2].map((i) => [b(2800 + i * 120, 'prop.add', { id: 'bb' + i, kind: 'bubble', x: 0.35 + 0.15 * i, y: 1.84, s: 0.03, open: 0, mon: 'ink' }, 120), b(2800 + i * 120, 'prop.move', { id: 'bb' + i, s: 0.12 }, 350), b(3250 + i * 100, 'prop.move', { id: 'bb' + i, open: 1, snd: 'plop' }, 250)]),
-      [b(3700, 'layer.pan', { id: 'cam', dy: 1.34, z: 2.4, zx: 0.5, zy: 0.5 }, 500), b(3950, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink', blink: true }, 1), b(4120, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink' }, 1),
+      [b(3700, 'layer.pan', { id: 'cam', dy: 1.34, z: 2.4, zx: 0.5, zy: 0.5 }, 500), b(3700, 'prop.move', { id: 'shop', a: 0 }, 400), b(3700, 'prop.move', { id: 'ink', a: 0 }, 400), b(3950, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink', blink: true }, 1), b(4120, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink' }, 1),
         b(4000, 'prop.add', { id: 'cells', kind: 'cells', x: 0.5, y: 1.84, s: 0.75, lit: 0 }, 1), b(4000, 'prop.tint', { id: 'cells', lit: 1 }, 400)]) },
+  // 12-01 画面验收第 13 条：推近的时候工坊和那道墨淡掉，推到盘面上最上面不再剩半个工坊、半截墨
   // S02 第二章开场（5400，R-099）：工坊（颜色回来了，远处轮上金那一瓣亮着），镜头沿地上一道墨迹往右走 → 正午的梯田，墨泥从最上面一层往下一层层糊过去 →
   // 田埂边小洞里小穿山甲探头看一眼缩回去 → 最上面那层鼓起一个大泥包，睁眼（泥沼怪），朝镜头吐一团泥 → 泥糊住画面，被一下擦开，露出第 11 关的盘面
   { id: 'S02', group: 'story', lock: true, len: 5400,
@@ -8255,7 +8274,7 @@ const CLIPS = [
   // 五行轮亮一瓣（940，放映室用；章页上真的那一下画在章页的轮上，同一组数 TIMING.reel.wheelFly / wheelHit / wheelOn）：光从上边飞进来 420 → 撞上轮子，轮子缩一下再弹回 220 → 那一瓣从灰变成它的五行亮色 300
   { id: 'W', group: 'story', len: 940, params: { chapter: 0, tone: 'jin' },
     beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: '$chapter', par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.62, h: 0.1, seed: 2.5 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.45, s: 0.4, upTo: '$chapter' }, 1),
-      b(0, 'prop.add', { id: 'sp', kind: 'spark', x: 0.5, y: -0.05, s: 0.14, tone: '$tone' }, 1), b(0, 'prop.move', { id: 'sp', y: 0.4, lin: true }, 420), b(420, 'prop.move', { id: 'sp', a: 0 }, 60),
+      b(0, 'prop.add', { id: 'sp', kind: 'spark', x: 0.5, y: 0.06, s: 0.14, tone: '$tone' }, 80), b(0, 'prop.move', { id: 'sp', y: 0.4, lin: true }, 420), b(420, 'prop.move', { id: 'sp', a: 0 }, 60),
       b(420, 'prop.move', { id: 'wh', s: 0.36 }, 110), b(530, 'prop.move', { id: 'wh', s: 0.4 }, 110), b(420, 'prop.tint', { id: 'wh', petal: '$chapter', snd: 'wheelLit' }, 300)] },
 ];
 module.exports = { CLIPS, b, place, skillDrag, skillToTray, charge, row };
@@ -8555,7 +8574,7 @@ function draw(ctx) {
   try {
     const c = cur, Fr = frames(), sIn = Math.min(1, c.t / TM().showIn), sOut = c.closeAt >= 0 ? 1 - Math.min(1, (c.t - c.closeAt) / TM().showOut) : 1, k = Math.min(sIn, sOut);
     c.r.frame = Fr.inner;
-    if (c.layout !== 'pair') { ctx.fillStyle = PAL.a(PAL.BASE.line, (c.layout === 'full' ? 0.92 : 0.62) * k); ctx.fillRect(0, 0, A.W, A.H); }
+    ctx.fillStyle = PAL.a(PAL.BASE.line, (c.layout === 'full' ? 0.92 : c.layout === 'pair' ? 0.55 : 0.62) * k); ctx.fillRect(0, 0, A.W, A.H); // 12-01 画面验收第 5 条：宠物园的演示板后面也压暗（园里走动的宠物、喂丹气泡不再从板子上下冒出来抢眼）
     D.rec('layer', Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, { name: 'show', id: c.id }); // 画图记录：从这里起是演示（底下那页不算）
     ctx.save(); const cx = Fr.card.x + Fr.card.w / 2, cy = Fr.card.y + Fr.card.h / 2, sc = 0.85 + 0.15 * k; ctx.globalAlpha *= k; ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
     if (c.layout !== 'full') { ctx.fillStyle = PAL.a(PAL.BASE.line, 0.3); D.rrp(ctx, Fr.card.x, Fr.card.y + 3, Fr.card.w, Fr.card.h, 18); ctx.fill(); ctx.fillStyle = PAL.panelOn; D.rrp(ctx, Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, 18); ctx.fill(); ctx.strokeStyle = PAL.brass.base; ctx.lineWidth = 2; D.rrp(ctx, Fr.card.x + 1, Fr.card.y + 1, Fr.card.w - 2, Fr.card.h - 2, 18); ctx.stroke(); }

@@ -1687,7 +1687,11 @@ function drawWheel(ch, curCh, lastCh, done) {
 function forestCell(x, y, w, h) {
   const u = LY.u();
   ctx.save(); ctx.globalAlpha *= 0.55; ctx.fillStyle = TH.card; rr(x, y, w, h, TH.rCell); ctx.fill();
-  ctx.beginPath(); rr(x, y, w, h, TH.rCell); ctx.clip(); REEL.forest(ctx, x + w / 2, y + h * 0.62, Math.max(w, h) * 1.05, 0.3); ctx.restore();
+  ctx.beginPath(); rr(x, y, w, h, TH.rCell); ctx.clip(); REEL.forest(ctx, x + w / 2, y + h * 0.62, Math.max(w, h) * 1.05, 0.45); ctx.restore();
+  // 12-01 画面验收第 14 条：一眼看得出「下一章、锁着」——灰虚线框 + 正中一把小锁（只用图形，不加字）
+  ctx.save(); ctx.strokeStyle = PAL.a(TH.faint, 0.7); ctx.lineWidth = 1.5; ctx.setLineDash([5 * u, 4 * u]); rr(x + 0.75, y + 0.75, w - 1.5, h - 1.5, TH.rCell); ctx.stroke(); ctx.setLineDash([]);
+  const lr = Math.min(w, h) * 0.16, lx = x + w / 2, ly = y + h * 0.42; ctx.lineWidth = Math.max(2, lr * 0.28); ctx.beginPath(); ctx.arc(lx, ly - lr * 0.25, lr * 0.55, Math.PI, 0); ctx.lineTo(lx + lr * 0.55, ly + lr * 0.1); ctx.moveTo(lx - lr * 0.55, ly - lr * 0.25); ctx.lineTo(lx - lr * 0.55, ly + lr * 0.1); ctx.stroke();
+  ctx.fillStyle = TH.faint; rr(lx - lr * 0.85, ly + lr * 0.05, lr * 1.7, lr * 1.25, lr * 0.25); ctx.fill(); ctx.fillStyle = TH.card; ctx.beginPath(); ctx.arc(lx, ly + lr * 0.6, lr * 0.18, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   D.rec('forestCell', x, y, w, h, { locked: 1 });
 }
 let o06 = null; // 章页「重打拿丹」那只手指：{ 哪一格, 什么时候 }
@@ -2045,14 +2049,18 @@ let room = { tab: 'mural', sel: null, r: null, first: false, slow: false, scroll
 let reelsFrom = 'settings';
 function openReels() { reelsFrom = mode; mode = 'reels'; T.rec('b', 'reelRoom'); if (!room.sel) reelPick(reelCat().find((e) => e.group === room.tab)); }
 function reelFrame() { return LY.rect('reels.stage'); }
-function reelInner(e) { const F = reelFrame(); if (e && e.kind === 'clip' && CLIP[e.clip] && CLIP[e.clip].sides) { const w = Math.min(F.w - 16, 300 * LY.u()), h = w / 2; return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; } if (e && e.kind === 'clip') { const w = Math.min(F.w - 24, 288 * LY.u()), h = Math.min(F.h - 16, 340 * LY.u()); return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; } return { x: F.x + 2, y: F.y + 2, w: F.w - 4, h: F.h - 4 }; }
+const reelStacked = (e) => !!(e && e.kind === 'clip' && CLIP[e.clip] && CLIP[e.clip].sides);
+function reelInner(e) { const F = reelFrame(); if (reelStacked(e)) { const w = Math.min(F.w - 24, 300 * LY.u()), h = Math.min(F.h - 16, w * 1.1); return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; } if (e && e.kind === 'clip') { const w = Math.min(F.w - 24, 288 * LY.u()), h = Math.min(F.h - 16, 340 * LY.u()); return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; } return reelScreen(); }
+// 12-01 画面验收第 3、12、13 条：整屏的段（主线、出场、轮子、进化）在放映框里照手机屏的长宽比缩小放，不拉成放映框的样子（拉扁了三格壁画会互相压住、镜头推近会切掉东西）
+function reelScreen() { const F = reelFrame(), h = Math.min(F.h - 16, (F.w - 16) * H / W), w = h * W / H; return { x: F.x + F.w / 2 - w / 2, y: F.y + F.h / 2 - h / 2, w, h }; }
 function reelPick(e, quiet) {
   if (!e) return; room.sel = e.id; room.lastClock = clock; room.r = null; room.ended = 0; room.evo = null; room.then = null; room.step = false;
+  if (e.group === 'skill' && e.params && e.params.pet) room.pet = e.params.pet; if (e.group === 'gain') { room.pet = e.pet; room.lv = e.lv; } // 12-01 画面验收第 7 条：上面那排宠物、等级小格跟着选中的段走
   T.rec('b', 'reelRoom_' + e.id);
   if (!reelReady(e)) return;
   if (e.kind === 'live') { if (!quiet) liveStart(e.live); return; }
   if (e.kind === 'evo') { reelEvo(e); return; }
-  room.r = REEL.open(CLIP[e.clip], { params: e.params, frame: reelInner(e), rate: room.slow ? 0.5 : 1 });
+  room.r = REEL.open(CLIP[e.clip], { params: e.params, frame: reelInner(e), rate: room.slow ? 0.5 : 1, layout: reelStacked(e) ? 'stack' : undefined });
 }
 function reelEvo(e) { const P0 = e.params.pet, from = e.lv >= 10 ? PG.PETS[P0].evo : P0, to = PG.PETS[from].evo; room.evo = { from, to, t: clock, then: e.then }; }
 function reelEntry() { return reelCat().find((x) => x.id === room.sel) || null; }
@@ -2066,7 +2074,7 @@ function drawReels() {
   ctx.save(); ctx.beginPath(); ctx.rect(F.x, F.y, F.w, F.h); ctx.clip();
   const dtms = room.lastClock === undefined ? 0 : Math.min(50, (clock - room.lastClock) * 1000); room.lastClock = clock;
   if (room.r) { if (!room.step) room.r.update(dtms); room.r.draw(ctx); if (room.r.done) { room.ended += dtms; if (!room.first && room.ended > 1200 && !room.step) { if (e && e.then && CLIP[e.then] && room.r.clip.id !== e.then) { room.r = REEL.open(CLIP[e.then], { params: { pet: e.pet || e.params.pet, lv: e.lv >= 10 ? 10 : 5 }, frame: reelInner({ kind: 'clip' }) }); room.ended = 0; } else { room.r.restart(); room.ended = 0; } } } }
-  else if (room.evo) { const a = clock - room.evo.t; ctx.save(); ctx.translate(F.x, F.y); ctx.scale(F.w / W, F.h / H); drawEvoFrame(room.evo, a); ctx.restore(); if (a > EVO_LEN + 0.8 && room.evo.then && CLIP[room.evo.then]) { const th = room.evo.then, pet = PG.baseId(room.evo.to); room.evo = null; room.r = REEL.open(CLIP[th], { params: { pet, lv: th === 'K11' || ['K12', 'K13', 'K14', 'K15'].includes(th) ? 10 : 5 }, frame: reelInner({ kind: 'clip' }) }); } }
+  else if (room.evo) { const a = clock - room.evo.t, E = reelScreen(); ctx.save(); ctx.beginPath(); ctx.rect(E.x, E.y, E.w, E.h); ctx.clip(); ctx.translate(E.x, E.y); ctx.scale(E.w / W, E.h / H); drawEvoFrame(room.evo, a); ctx.restore(); if (a > EVO_LEN + 0.8 && room.evo.then && CLIP[room.evo.then]) { const th = room.evo.then, pet = PG.baseId(room.evo.to); room.evo = null; room.r = REEL.open(CLIP[th], { params: { pet, lv: th === 'K11' || ['K12', 'K13', 'K14', 'K15'].includes(th) ? 10 : 5 }, frame: reelInner({ kind: 'clip' }) }); } }
   else if (e && !reelReady(e)) { ctx.fillStyle = PAL.a(PAL.grey, 0.4); ctx.beginPath(); ctx.arc(F.x + F.w / 2, F.y + F.h / 2, 18, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
   D.rec('layer', F.x, F.y, F.w, F.h, { name: 'reelStageEnd' });
@@ -2085,7 +2093,7 @@ function drawReels() {
   drawForgetHold(rg);
   // 8 个分组小签
   const rt = LY.rect('reels.tabs'), tw = rt.w / 8;
-  REEL_TABS.forEach((tb, n) => { const on = room.tab === tb, x = rt.x + n * tw; ctx.fillStyle = on ? PAL.brass.base : PAL.panel; rr(x + 1, rt.y, tw - 2, rt.h, 8); ctx.fill(); textW(REEL_TAB_NAME[tb], x + tw / 2, rt.y + rt.h / 2, tb === 'scene' || tb === 'live' ? 9 : 11, on ? PAL.BASE.line : COL.text); buttons.push({ id: 'reelTab' + n, x, y: rt.y, w: tw, h: rt.h, fn: () => { room.tab = tb; room.scroll = 0; reelPick(reelCat().find((x2) => x2.group === tb), true); } }); });
+  REEL_TABS.forEach((tb, n) => { const on = room.tab === tb, x = rt.x + n * tw; ctx.fillStyle = on ? PAL.brass.base : PAL.panel; rr(x + 1, rt.y, tw - 2, rt.h, 8); ctx.fill(); { const nm = REEL_TAB_NAME[tb], tc = on ? PAL.BASE.line : COL.text; if (nm.length > 2 && tw < 56) { textW(nm.slice(0, 2), x + tw / 2, rt.y + rt.h / 2 - 6.5, 11, tc); textW(nm.slice(2), x + tw / 2, rt.y + rt.h / 2 + 6.5, 11, tc); } else textW(nm, x + tw / 2, rt.y + rt.h / 2, 11, tc); } buttons.push({ id: 'reelTab' + n, x, y: rt.y, w: tw, h: rt.h, fn: () => { room.tab = tb; room.scroll = 0; reelPick(reelCat().find((x2) => x2.group === tb), true); } }); }); // 12-01 画面验收第 2 条：四个字的签窄的时候折成两行，不挤出签
   // 技能、升级两组：选哪只、升到哪一级
   const rl = LY.rect('reels.list');
   if (room.tab === 'skill' || room.tab === 'gain') {
@@ -2094,12 +2102,12 @@ function drawReels() {
     if (room.tab === 'gain') { const lx = rp.x + pw * 5 + 6, lw = (rp.x + rp.w - lx) / 9; for (let lv = 2; lv <= 10; lv++) { const x = lx + (lv - 2) * lw, on = room.lv === lv; ctx.fillStyle = on ? PAL.brass.base : PAL.panel; rr(x + 1, rp.y + 3, lw - 2, rp.h - 6, 5); ctx.fill(); textW(String(lv), x + lw / 2, rp.y + rp.h / 2, 11, on ? PAL.BASE.line : COL.text); buttons.push({ id: 'reelLv_' + lv, x, y: rp.y, w: lw, h: rp.h, fn: () => { room.lv = lv; reelPick(reelCat().find((x2) => x2.id === 'G_' + room.pet + '_' + lv)); } }); } }
   }
   // 清单：一行一段（编号 + 短名 + 多长），上下划
-  const list = reelCat().filter((x) => x.group === room.tab), rowH = 26;
+  const list = reelCat().filter((x) => x.group === room.tab);
   if (room.tab === 'skill' || room.tab === 'gain') { const ph = LY.peek('reels.pick').h + 2; rl.y += ph; rl.h -= ph; }
+  const cols = rl.w > 280 ? 2 : 1, cw = rl.w / cols, rowH = rl.h < 80 ? 22 : 26; // 12-01 画面验收第 6 条：375 宽也排两列（原来只排一列、看得见两三行），清单矮的时候一行再紧一点
   ctx.fillStyle = PAL.a(PAL.BASE.line, 0.45); rr(rl.x, rl.y, rl.w, rl.h, 8); ctx.fill();
-  room.scroll = Math.max(0, Math.min(Math.max(0, list.length * rowH - rl.h), room.scroll));
+  room.scroll = Math.max(0, Math.min(Math.max(0, Math.ceil(list.length / cols) * rowH - rl.h), room.scroll));
   ctx.save(); ctx.beginPath(); ctx.rect(rl.x, rl.y, rl.w, rl.h); ctx.clip();
-  const cols = rl.w > 300 ? 2 : 1, cw = rl.w / cols;
   list.forEach((it, n) => { const cx0 = rl.x + (n % cols) * cw, y = rl.y + Math.floor(n / cols) * rowH - room.scroll; if (y + rowH < rl.y || y > rl.y + rl.h) return; const on = it.id === room.sel, ready = reelReady(it); if (on) { ctx.fillStyle = PAL.a(PAL.brass.lit, 0.25); ctx.fillRect(cx0 + 2, y + 1, cw - 4, rowH - 2); } const len = it.kind === 'clip' || it.kind === 'full' ? (CLIP[it.clip] ? CLIP[it.clip].len : 0) : it.kind === 'evo' ? EVO_LEN * 1000 : it.live ? it.live.len : 0; textW(it.id.replace(/_(tongque|huli|baozhu|modou|lvgui)/, '') + ' ' + reelName(it) + (len ? ' ' + (len / 1000).toFixed(1) + 's' : ''), cx0 + 8, y + rowH / 2, 11, ready ? (on ? COL.brassLight : COL.text) : COL.dim, 'left', 'normal'); if (y >= rl.y - 2 && y + rowH <= rl.y + rl.h + 2) buttons.push({ id: 'reelItem_' + it.id, x: cx0, y, w: cw, h: rowH, fn: () => reelPick(it) }); });
   ctx.restore();
   buttons.push({ id: 'reelList', x: rl.x, y: rl.y, w: 0, h: 0, fn: null }); // 清单的位置（划的时候用）

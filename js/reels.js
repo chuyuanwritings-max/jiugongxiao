@@ -172,8 +172,10 @@ const CLIPS = [
     stage: { cols: 5, rows: 2, rowsAt: ['.Xx..', '.xx..'], tray: ['1', '1'], ring: { pet: '$form', max: '$ring', lit: '$ring' }, counter: { key: 'boss', n: 9 } },
     beats: [b(0, 'skill.pop', {}, 200), b(600, 'skill.use', { kind: 'fire', who: [0, 1], flames: '$n-1' }, 500), b(900, 'counter.hit', { d: 1 }), b(1400, 'cell.set', { who: [1, 4], e: 2 }, 160), b(1600, 'counter.hit', { d: 1, min: 2, burn: [0, 1] }), b(2000, 'cell.set', { who: [0, 4], e: 3 }, 160), b(2200, 'counter.hit', { d: 1, min: 3, burn: [0, 1] })] },
   // ---------- 戊 新宠物出场（五只共用一段，换宠物）：黑处 → 剪影出来 → 剪影定住 → 一闪 → 现身 → 亮相 ----------
+  // 12-01 画面验收第 1 条：黑影后面垫一圈慢慢转的放射光（rays，进化那段同一种画法），剪影出来时亮到六成、定住时全亮、现身后退到三成，黑影才看得见
   { id: 'E', group: 'scene', lock: true, len: 4600, params: { pet: 'tongque' },
     beats: [b(0, 'prop.add', { id: 'glow', kind: 'glow', x: 0.5, y: 0.66, s: 0.7, lit: 0 }, 50), b(0, 'prop.tint', { id: 'glow', lit: 1 }, 600), b(0, 'sound', { name: 'ent1' }),
+      b(0, 'prop.add', { id: 'rays', kind: 'rays', x: 0.5, y: 0.5, s: 0.9, lit: 0 }, 1), b(600, 'prop.tint', { id: 'rays', lit: 0.6 }, 900), b(1500, 'prop.tint', { id: 'rays', lit: 1 }, 900), b(2900, 'prop.tint', { id: 'rays', lit: 0.3 }, 1100),
       b(600, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.78, s: 0.3, reveal: 0, pose: 'idle' }, 100), b(600, 'prop.move', { id: 'sil', y: 0.5, s: 0.55 }, 900), b(600, 'prop.add', { id: 'dots', kind: 'dots', x: 0.5, y: 0.5, s: 0.7, lit: 0 }, 100), b(700, 'prop.tint', { id: 'dots', lit: 1 }, 700),
       b(1500, 'prop.add', { id: 'halo', kind: 'halo', x: 0.5, y: 0.5, s: 0.72, lit: 0.4, fast: 0 }, 100), b(1500, 'prop.move', { id: 'halo', fast: 1 }, 900), b(1500, 'sound', { name: 'ent2' }), b(1800, 'sound', { name: 'ent2' }), b(2100, 'sound', { name: 'ent2' }), b(1500, 'prop.tint', { id: 'dots', lit: 0 }, 900),
       b(2400, 'flash', { snd: 'ent3', hap: 'heavy' }, 500),
@@ -190,8 +192,9 @@ const CLIPS = [
       [b(1500, 'ink.flow', { id: 'ink', path: [[0.5, 0.19], [0.47, 0.36], [0.42, 0.56], [0.47, 0.8], [0.43, 1.05], [0.5, 1.3], [0.46, 1.5], [0.5, 1.64]], w: 0.035, snd: 'inkFlow' }, 1200), b(1500, 'layer.pan', { id: 'cam', dy: 1 }, 1200),
         b(2700, 'prop.tint', { id: 'shop', lit: 0.12 }, 600)],
       ...[0, 1, 2].map((i) => [b(2800 + i * 120, 'prop.add', { id: 'bb' + i, kind: 'bubble', x: 0.35 + 0.15 * i, y: 1.84, s: 0.03, open: 0, mon: 'ink' }, 120), b(2800 + i * 120, 'prop.move', { id: 'bb' + i, s: 0.12 }, 350), b(3250 + i * 100, 'prop.move', { id: 'bb' + i, open: 1, snd: 'plop' }, 250)]),
-      [b(3700, 'layer.pan', { id: 'cam', dy: 1.34, z: 2.4, zx: 0.5, zy: 0.5 }, 500), b(3950, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink', blink: true }, 1), b(4120, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink' }, 1),
+      [b(3700, 'layer.pan', { id: 'cam', dy: 1.34, z: 2.4, zx: 0.5, zy: 0.5 }, 500), b(3700, 'prop.move', { id: 'shop', a: 0 }, 400), b(3700, 'prop.move', { id: 'ink', a: 0 }, 400), b(3950, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink', blink: true }, 1), b(4120, 'prop.add', { id: 'bb1', kind: 'bubble', x: 0.5, y: 1.84, s: 0.12, open: 1, mon: 'ink' }, 1),
         b(4000, 'prop.add', { id: 'cells', kind: 'cells', x: 0.5, y: 1.84, s: 0.75, lit: 0 }, 1), b(4000, 'prop.tint', { id: 'cells', lit: 1 }, 400)]) },
+  // 12-01 画面验收第 13 条：推近的时候工坊和那道墨淡掉，推到盘面上最上面不再剩半个工坊、半截墨
   // S02 第二章开场（5400，R-099）：工坊（颜色回来了，远处轮上金那一瓣亮着），镜头沿地上一道墨迹往右走 → 正午的梯田，墨泥从最上面一层往下一层层糊过去 →
   // 田埂边小洞里小穿山甲探头看一眼缩回去 → 最上面那层鼓起一个大泥包，睁眼（泥沼怪），朝镜头吐一团泥 → 泥糊住画面，被一下擦开，露出第 11 关的盘面
   { id: 'S02', group: 'story', lock: true, len: 5400,
@@ -223,7 +226,7 @@ const CLIPS = [
   // 五行轮亮一瓣（940，放映室用；章页上真的那一下画在章页的轮上，同一组数 TIMING.reel.wheelFly / wheelHit / wheelOn）：光从上边飞进来 420 → 撞上轮子，轮子缩一下再弹回 220 → 那一瓣从灰变成它的五行亮色 300
   { id: 'W', group: 'story', len: 940, params: { chapter: 0, tone: 'jin' },
     beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: '$chapter', par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.62, h: 0.1, seed: 2.5 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.45, s: 0.4, upTo: '$chapter' }, 1),
-      b(0, 'prop.add', { id: 'sp', kind: 'spark', x: 0.5, y: -0.05, s: 0.14, tone: '$tone' }, 1), b(0, 'prop.move', { id: 'sp', y: 0.4, lin: true }, 420), b(420, 'prop.move', { id: 'sp', a: 0 }, 60),
+      b(0, 'prop.add', { id: 'sp', kind: 'spark', x: 0.5, y: 0.06, s: 0.14, tone: '$tone' }, 80), b(0, 'prop.move', { id: 'sp', y: 0.4, lin: true }, 420), b(420, 'prop.move', { id: 'sp', a: 0 }, 60),
       b(420, 'prop.move', { id: 'wh', s: 0.36 }, 110), b(530, 'prop.move', { id: 'wh', s: 0.4 }, 110), b(420, 'prop.tint', { id: 'wh', petal: '$chapter', snd: 'wheelLit' }, 300)] },
 ];
 module.exports = { CLIPS, b, place, skillDrag, skillToTray, charge, row };

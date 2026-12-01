@@ -52,7 +52,7 @@ function draw(ctx) {
   try {
     const c = cur, Fr = frames(), sIn = Math.min(1, c.t / TM().showIn), sOut = c.closeAt >= 0 ? 1 - Math.min(1, (c.t - c.closeAt) / TM().showOut) : 1, k = Math.min(sIn, sOut);
     c.r.frame = Fr.inner;
-    if (c.layout !== 'pair') { ctx.fillStyle = PAL.a(PAL.BASE.line, (c.layout === 'full' ? 0.92 : 0.62) * k); ctx.fillRect(0, 0, A.W, A.H); }
+    ctx.fillStyle = PAL.a(PAL.BASE.line, (c.layout === 'full' ? 0.92 : c.layout === 'pair' ? 0.55 : 0.62) * k); ctx.fillRect(0, 0, A.W, A.H); // 12-01 画面验收第 5 条：宠物园的演示板后面也压暗（园里走动的宠物、喂丹气泡不再从板子上下冒出来抢眼）
     D.rec('layer', Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, { name: 'show', id: c.id }); // 画图记录：从这里起是演示（底下那页不算）
     ctx.save(); const cx = Fr.card.x + Fr.card.w / 2, cy = Fr.card.y + Fr.card.h / 2, sc = 0.85 + 0.15 * k; ctx.globalAlpha *= k; ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
     if (c.layout !== 'full') { ctx.fillStyle = PAL.a(PAL.BASE.line, 0.3); D.rrp(ctx, Fr.card.x, Fr.card.y + 3, Fr.card.w, Fr.card.h, 18); ctx.fill(); ctx.fillStyle = PAL.panelOn; D.rrp(ctx, Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, 18); ctx.fill(); ctx.strokeStyle = PAL.brass.base; ctx.lineWidth = 2; D.rrp(ctx, Fr.card.x + 1, Fr.card.y + 1, Fr.card.w - 2, Fr.card.h - 2, 18); ctx.stroke(); }

@@ -129,6 +129,21 @@ for (const [name, o] of [['W2 上传的接口一调就抛错', { bad: true }], [
   ok(G.save.petStage >= 1 && f.got.lines.length === 0 && UP._st().q.length >= 1, 'W7 打了一关、只跑画面：一段都没压没发（队列里排着 ' + UP._st().q.length + ' 段），压缩和发送只在定时器里');
   E.restore();
 }
+// W8 放映室（段 6）：实景段 L19 / L20 / O11 演「输」、别的演打关喂丹，用的是临时存档——一条 level_end、pet_event 都不报，也不留着等报的「输」
+{
+  const f = fakeWx();
+  const E = boot({ seed: 17, wx: f.wx });
+  const UP = UPmod();
+  const { G } = E;
+  for (let i = 0; i < 5; i++) { E.advance(3000); UP._tick(); }
+  const n0 = f.got.events.length, ids = ['L19', 'L20', 'O11', 'L05', 'O02', 'O08'];
+  for (const id of ids) { G.mode = 'reels'; G.reelPick(id); let n = 0; while (G.mode !== 'reels' && n++ < 900) G.teachTick(0.05); }
+  G.mode = 'settings'; E.run(5);
+  for (let i = 0; i < 5; i++) { E.advance(7000); UP._tick(); }
+  const leak = f.got.events.slice(n0).filter((e) => e.n === 'level_end' || e.n === 'pet_event');
+  ok(!leak.length && !UP._st().pend && E.errs().length === 0, 'W8 放映室放 ' + ids.join('、') + '（实景段，含 3 段演输）：level_end / pet_event 0 条、没有等报的输、没有出错记录' + (leak.length ? '（报了 ' + leak.map((e) => e.n + ':' + (e.d.res || '') + e.d.lv).join(' ') + '）' : ''));
+  E.restore();
+}
 
 console.log('\n' + pass + ' 项通过，' + fail + ' 项没过');
 process.exit(fail ? 1 : 0);

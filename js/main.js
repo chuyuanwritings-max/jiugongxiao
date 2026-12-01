@@ -3062,7 +3062,7 @@ function logPlay(quit) {
   });
   if (save.playLog.length > 400) save.playLog.splice(0, save.playLog.length - 400);
   g._logRow = save.playLog.length - 1;
-  UP.levelEnd(save.playLog[g._logRow], g); // 这一关的摘要报 We分析
+  if (!live) UP.levelEnd(save.playLog[g._logRow], g); // 这一关的摘要报 We分析（放映室实景段用的是临时存档，演的输赢不报：合上传线时补，原来 L19 / L20 / O11 会报出假的 level_end）
   persist();
 }
 function showPet() {

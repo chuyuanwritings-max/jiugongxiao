@@ -83,7 +83,7 @@ function drop(it, n) { const i = st.q.indexOf(it); if (i >= 0) st.q.splice(i, 1)
 function packSeg(it) {
   const evs = T.slice(it.k, it.k + it.n);
   if (!evs) return null;
-  const body = JSON.stringify({ game: '九宫捉妖', fmt: 1, ver: opts.ver, pid: st.pid, e: st.e, s: it.s, k: it.k, n: it.n, t0: T.timeAt(it.k), w: it.w, ev: evs });
+  const body = JSON.stringify({ game: '爆爆小妖', fmt: 1, ver: opts.ver, pid: st.pid, e: st.e, s: it.s, k: it.k, n: it.n, t0: T.timeAt(it.k), w: it.w, ev: evs });
   const z = Z.pack(body);
   return z ? 'JGX1:' + z : '';
 }

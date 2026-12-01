@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = '4c560687c720';</script>
+<script>window.__BUILD = '2c282228f1d5';</script>
 <script>
 // 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
 window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
@@ -4600,7 +4600,7 @@ function logPlay(quit) {
   });
   if (save.playLog.length > 400) save.playLog.splice(0, save.playLog.length - 400);
   g._logRow = save.playLog.length - 1;
-  UP.levelEnd(save.playLog[g._logRow], g); // 这一关的摘要报 We分析
+  if (!live) UP.levelEnd(save.playLog[g._logRow], g); // 这一关的摘要报 We分析（放映室实景段用的是临时存档，演的输赢不报：合上传线时补，原来 L19 / L20 / O11 会报出假的 level_end）
   persist();
 }
 function showPet() {
@@ -8944,7 +8944,7 @@ function drop(it, n) { const i = st.q.indexOf(it); if (i >= 0) st.q.splice(i, 1)
 function packSeg(it) {
   const evs = T.slice(it.k, it.k + it.n);
   if (!evs) return null;
-  const body = JSON.stringify({ game: '九宫捉妖', fmt: 1, ver: opts.ver, pid: st.pid, e: st.e, s: it.s, k: it.k, n: it.n, t0: T.timeAt(it.k), w: it.w, ev: evs });
+  const body = JSON.stringify({ game: '爆爆小妖', fmt: 1, ver: opts.ver, pid: st.pid, e: st.e, s: it.s, k: it.k, n: it.n, t0: T.timeAt(it.k), w: it.w, ev: evs });
   const z = Z.pack(body);
   return z ? 'JGX1:' + z : '';
 }

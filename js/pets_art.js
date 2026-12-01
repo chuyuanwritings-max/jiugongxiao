@@ -239,24 +239,44 @@ function sprite(id, px, sil, tiny) {
 }
 const BUCKETS = [24, 46, 96, 240];
 // (x, y) = 方框正中；size = 方框边长（像素）。pose：idle 站着 / hop 跳 / act 出手 / sad 低头 / sil 黑影（进化用）；k = 这个动作做到哪 0–1
-function drawPet(ctx, id, x, y, size, pose, k) {
+// 段 6 第 8 步（细设计第四节第 8 步，R-090、R-091）加 5 个比划的姿势，全是整只一起动（不拆手脚，以后换正式美术原样能用）：
+//   nod 点头（往前倾 10°、往下沉 6%，两下）/ shake 摇头（左右平移 ±6%、反向歪 5°，两个来回）/ bristle 炸毛（身子压低 12%，身外一圈 9 根刺，朝着目标那一侧的 3 根长 1.6 倍，整只朝目标倾 6°；刺是它自己的五行亮色）
+//   look 看一眼（朝目标倾 8°，停一下回正）/ carry 叼着（身子前面带一块半透明、虚线边的影子块）。o.dir = 目标的方向（弧度，0 = 右边）
+const RECS = { log: null };
+function drawPet(ctx, id, x, y, size, pose, k, o) {
   if (!PET_ART[id]) id = 'tongque';
   const tiny = size < 44, px = BUCKETS.find((b) => b >= size) || Math.ceil(size);
-  let dy = 0, sx = 1, sy = 1, rot = 0;
-  if (pose === 'hop') { const h = Math.sin(Math.min(1, Math.max(0, k || 0)) * Math.PI); dy = -h * size * 0.18; sy = 1 + h * 0.06; sx = 1 - h * 0.04; }
-  else if (pose === 'act') { const h = Math.sin(Math.min(1, Math.max(0, k || 0)) * Math.PI); sy = 1 - h * 0.12; sx = 1 + h * 0.1; }
+  let dy = 0, dx = 0, sx = 1, sy = 1, rot = 0; k = Math.min(1, Math.max(0, k || 0)); const dir = o && o.dir !== undefined ? o.dir : Math.PI;
+  if (pose === 'hop') { const h = Math.sin(k * Math.PI); dy = -h * size * 0.18; sy = 1 + h * 0.06; sx = 1 - h * 0.04; }
+  else if (pose === 'hop2') { const h = Math.abs(Math.sin(k * Math.PI * 2)); dy = -h * size * 0.18; sy = 1 + h * 0.06; sx = 1 - h * 0.04; }
+  else if (pose === 'act') { const h = Math.sin(k * Math.PI); sy = 1 - h * 0.12; sx = 1 + h * 0.1; }
   else if (pose === 'sad') rot = 0.12;
-  else if (pose === 'squash') { sy = 1 - (k || 0) * 0.2; sx = 1 + (k || 0) * 0.12; }
+  else if (pose === 'squash') { sy = 1 - k * 0.2; sx = 1 + k * 0.12; }
+  else if (pose === 'nod') { const t = k * 560, h = t < 120 ? 0 : Math.abs(Math.sin(((t - 120) / 220) * Math.PI)); rot = -h * 0.175; dy = h * size * 0.06; }
+  else if (pose === 'shake') { const h = Math.sin(k * Math.PI * 4); dx = h * size * 0.06; rot = -h * 0.087; }
+  else if (pose === 'look') { const h = Math.sin(k * Math.PI); rot = (Math.cos(dir) >= 0 ? 1 : -1) * h * 0.14; }
+  else if (pose === 'bristle') { const t = k * 600, pre = t < 120 ? t / 120 : 0, on = t < 120 ? 0 : Math.min(1, (t - 120) / 100); sy = 1 - 0.12 * on + 0.04 * pre; sx = 1 + 0.06 * on; rot = (Math.cos(dir) >= 0 ? 1 : -1) * 0.105 * on - (Math.cos(dir) >= 0 ? 1 : -1) * 0.05 * pre; if (on > 0) spikes(ctx, id, x, y, size, dir, on); }
+  if (pose === 'carry') carryGhost(ctx, x, y, size, dir);
+  if (RECS.log && pose && pose !== 'idle') RECS.log({ pose, x, y, size, dir, k });
   if (!mk) { // 没有离屏画布（Node 测试）：直接画
-    ctx.save(); ctx.translate(x - size / 2, y - size / 2); ctx.scale(size, size); c = ctx; U = size; try { (DRAW[id])(PAL.elem(PET_ART[id].elem), PET_ART[id], tiny); } finally { c = null; } ctx.restore(); return;
+    ctx.save(); ctx.translate(x - size / 2 + dx, y - size / 2 + dy); ctx.scale(size, size); c = ctx; U = size; try { (DRAW[id])(PAL.elem(PET_ART[id].elem), PET_ART[id], tiny); } finally { c = null; } ctx.restore(); return;
   }
   const cv = sprite(id, px, pose === 'sil', tiny);
-  if (!cv) { drawPet(ctx, id, x, y, size, pose, k); return; }
-  const fx = x, fy = y + size * 0.38; // 脚底
+  if (!cv) { drawPet(ctx, id, x, y, size, pose, k, o); return; }
+  const fx = x + dx, fy = y + size * 0.38; // 脚底
   ctx.save(); ctx.translate(fx, fy + dy); if (rot) ctx.rotate(rot); ctx.scale(sx, sy);
   ctx.drawImage(cv, -size / 2, -size * 0.88, size, size);
   ctx.restore();
 }
+// 炸毛的 9 根刺：它自己的五行亮色、线色描边；朝着目标那一侧最近的 3 根长 1.6 倍（R-091 要的是「有朝向」，红只当火用）
+function spikeAngles(dir) { const out = []; for (let i = 0; i < 9; i++) out.push(dir + ((i - 4) * Math.PI * 2) / 9); return out; }
+function spikes(ctx, id, x, y, size, dir, on) {
+  const T = PAL.elem(PET_ART[id] ? PET_ART[id].elem : 0), r0 = size * 0.36;
+  spikeAngles(dir).forEach((a, i) => { const long = Math.abs(i - 4) <= 1, len = size * 0.14 * (long ? 1.6 : 1) * on, w = size * 0.07;
+    const bx = x + Math.cos(a) * r0, by = y + Math.sin(a) * r0, tx = x + Math.cos(a) * (r0 + len), ty = y + Math.sin(a) * (r0 + len), nx = -Math.sin(a) * w, ny = Math.cos(a) * w;
+    ctx.beginPath(); ctx.moveTo(bx + nx, by + ny); ctx.lineTo(tx, ty); ctx.lineTo(bx - nx, by - ny); ctx.closePath(); ctx.fillStyle = T.lit; ctx.fill(); ctx.strokeStyle = LINE; ctx.lineWidth = Math.max(1, size * 0.02); ctx.stroke(); });
+}
+function carryGhost(ctx, x, y, size, dir) { const s = size * 0.42, gx = x + Math.cos(dir) * size * 0.45 - s / 2, gy = y + size * 0.15 - s / 2; ctx.save(); ctx.globalAlpha *= 0.5; ctx.fillStyle = PAL.a(CREAM, 0.35); ctx.fillRect(gx, gy, s, s); ctx.setLineDash([3, 3]); ctx.strokeStyle = CREAM; ctx.lineWidth = 1.5; ctx.strokeRect(gx, gy, s, s); ctx.setLineDash([]); ctx.restore(); }
 
 // ---------- 墨怪、头目（第三节第 15 项）：深色圆身子 + 一对角；身子「墨块体」，角和眼睛「敌 亮」，线色描边，左上一道敌亮色的细亮边 ----------
 // (cx, cy) 中心、r 半径；o：{ scared 吓一跳的脸, blink, wob 晃 }
@@ -321,4 +341,4 @@ function skillIcon(ctx, kind, cx, cy, s, tn, closed) {
   ctx.restore();
 }
 
-module.exports = { PET_ART, MON_ART, init, drawPet, drawMon, skillIcon, setImg, clear, BUCKETS };
+module.exports = { PET_ART, MON_ART, init, drawPet, drawMon, skillIcon, setImg, clear, BUCKETS, spikeAngles, POSES: ['nod', 'shake', 'bristle', 'look', 'carry', 'hop2', 'sad'], RECS };

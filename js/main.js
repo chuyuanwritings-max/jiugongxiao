@@ -1301,7 +1301,7 @@ function drawTray() {
     const rc = ringCenter(), rr0 = ringR(), hop = petHop();
     // 进关那 0.9 秒宠物正从左边跑进来（画在最上层），环里先空着，不然同屏两只
     const entering = (mode === 'play' || mode === 'start') && clock - enterAt < 0.8 && clock - enterAt > -0.2;
-    if (!g.hand[3] && !petOut(pt.id) && !entering) ART.drawPet(ctx, pt.id, rc.x, rc.y - hop * rr0 * 0.5, rr0 * 1.45, hop > 0 ? 'hop' : 'idle', hop);
+    const ps = petPoseNow(); if (!g.hand[3] && !petOut(pt.id) && !entering && !(stuckHint && stuckHint.out) && !(les && les.carrying)) ART.drawPet(ctx, pt.id, rc.x, rc.y - hop * rr0 * 0.5, rr0 * 1.45, hop > 0 ? 'hop' : ps ? ps.pose : 'idle', hop > 0 ? hop : ps ? ps.k : 0, ps ? { dir: ps.dir } : undefined); if (!g.hand[3] && !(stuckHint && stuckHint.out)) D.rec('ringPet', rc.x - rr0, rc.y - rr0, rr0 * 2, rr0 * 2, { pose: ps ? ps.pose : 'idle' }); // 段 6：宠物在窝里比划（点头、炸毛朝那只怪、看一眼障碍、连跳两下）
     if (!g.hand[3]) buttons.push({ id: 'petSlot', x: c3.x - w3 / 2, y: c3.y - h3 / 2, w: w3, h: h3, fn: () => { petFx.hopT = clock; if (g.rush && g.rushT0) return; const rc = ringCenter(); if (Math.hypot(lastDown.x - rc.x, lastDown.y - rc.y) > ringR() * 0.66) { tapShow('M11'); return; } petTapPlay(); } }); // 段 6：点环里的宠物 → 刚教过还没做对的那件事 / 它现在这个样子的技能壁画；点环圈 → M11；冲锋关开打以后点了不弹（表在走）
   }
   for (let i = 0; i < 4; i++) {
@@ -2339,7 +2339,26 @@ function teachAfter(ev, colorsBefore, piece) {
   if (les && les.kind !== 'none' && les.kind !== 'edge') les.resume = clock + 0.2; // 刚放下一手：手指照这一手之后的盘面重算落点
   if (les && (les.kind === 'tray' || les.kind === 'skill')) les = null; // 放了一手就换成新盘面上的落点（下一帧重挑）
 }
-function cheer(id) { petFx.hopT = clock; } // 做对以后宠物的反应（第 8 步：点头 / 连跳两下）
+// ---------- 段 6 第 8 步：宠物比划（R-090、R-091）。窝里的反应不离开铜环、不拦操作，最长 0.6 秒 ----------
+// 做对了刚教的事 → 点头（每件事头 3 次）；消 3 处以上、打掉头目的心、抓完一拨 → 连跳两下；脚印冒出来、头目的大脚印出来、泥怪抖到最快 → 炸毛，刺朝那只怪（屏幕上没有预告时绝不炸）；
+// 带着的宠物打不开盘上的障碍、你第一次把那一排摆满却没炸 → 看一眼那个障碍（一关一次）。摇头不对着玩家用（只在它自己的示范和壁画里）
+const POSE_MS = () => ({ nod: TIMING.reel.nod, shake: TIMING.reel.shakeHead, bristle: TIMING.reel.bristle, look: TIMING.reel.look, hop2: TIMING.reel.hop2 });
+const CHEER_HOP = { L05: 1, L08: 1, L10: 1, L11: 1, L13: 1, L15: 1, L18: 1 };
+let bristleLog = []; // 测试用：每次炸毛记下当时盘上有没有预告（T648）
+function petPose(pose, dir, why) { petFx.pose = { pose, t: clock, dur: (POSE_MS()[pose] || 560) / 1000, dir: dir === undefined ? Math.PI : dir }; if (pose === 'bristle') bristleLog.push({ why, warn: hazardNow(), lv: petIdx + 1 }); }
+function petPoseNow() { const p = petFx.pose; if (!p) return null; const k = (clock - p.t) / p.dur; if (k < 0) return null; if (k >= 1) { petFx.pose = null; return null; } return { pose: p.pose, k, dir: p.dir }; }
+const dirTo = (k) => { const rc = ringCenter(); return Math.atan2(cellY(Math.floor(k / 9)) + L.cell / 2 - rc.y, cellX(k % 9) + L.cell / 2 - rc.x); };
+function hazardNow() { if (!g) return false; for (let k = 0; k < 81; k++) { const m = g.mon && g.mon[k]; if (m && m.step !== undefined && m.step !== null) return true; if (m && m.t === 'sticky' && m.cd === 1) return true; } return !!(g.boss && g.boss.jumpTo !== undefined && g.boss.jumpTo !== null); }
+function cheer(id) { const t = save.taught[id] || {}; t.nods = (t.nods || 0) + 1; if (CHEER_HOP[id]) petPose('hop2'); else if (t.nods <= 3) petPose('nod'); }
+function petReact(ev) {
+  if (!g || !g.team.length || g.rush) return;
+  const fp = ev.footprint || [], boss = ev.bossJumpPlan, sticky = []; for (let k = 0; k < 81; k++) { const m = g.mon && g.mon[k]; if (m && m.t === 'sticky' && m.cd === 1 && g.board[k] === CELL.MON) sticky.push(k); }
+  const warn = fp.map((f) => f.to).concat(boss !== undefined && boss !== null ? [boss] : [], sticky);
+  if (warn.length) { const rc = ringCenter(), near = warn.slice().sort((a, b) => Math.hypot(cellX(a % 9) - rc.x, cellY(Math.floor(a / 9)) - rc.y) - Math.hypot(cellX(b % 9) - rc.x, cellY(Math.floor(b / 9)) - rc.y))[0]; petPose('bristle', dirTo(near), fp.length ? 'foot' : boss !== undefined ? 'boss' : 'sticky'); return; }
+  if ((ev.units || []).length >= 3 || (ev.bigHits || []).length || ev.wave) { petPose('hop2'); return; }
+  if ((ev.crawlBlocked || []).length) { save.nodBlock = (save.nodBlock || 0) + 1; persist(); if (save.nodBlock <= 3) timeline.push({ t: clock + 0.58, fn: () => petPose('nod') }); return; }
+  if ((ev.blockedFull || []).length && !g._looked) { const pt = g.team[0], can = OPENS[baseOf(pt.id)], b0 = ev.blockedFull.find((x) => { const v = g.board[x.at]; return !((v === CELL.METAL && can === 'metal') || (v === CELL.DIRT && can === 'dirt')); }); if (b0) { g._looked = true; petPose('look', dirTo(b0.at)); } }
+}
 function teachHush() { if (les) { les.hush = clock; les.resume = clock + TIMING.reel.handRetry / 1000; } }
 // 手指的一轮（毫秒）：出现 200 → 按住 160 → 拖 700 → 松开 120 → 影子停 420 → 淡出 200 → 歇 400（合计 2200）；点一下的那种 1200
 function handCycle(ms) { const T2 = TIMING.reel, a = T2.handIn, b = a + T2.handPress, c = b + T2.handDrag, d = c + T2.handLift, e = d + T2.handHold, f = e + T2.handOut, len = f + T2.handRest, t = ms % len;
@@ -2464,22 +2483,31 @@ function drawPetBar() {
 let rushHintCache = null, stuckHint = null;
 // 0.9.20 卡住提示第二级：25 秒没碰屏幕，出战的宠物飞出来，指一个「放得下」的地方（不是最好的那个）。一关最多 3 次，一次比一次来得晚（25 / 40 / 60 秒）
 function drawStuckHint() {
-  if (mode !== 'play' || !g.pets || g.over || drag || g.rush || !g.team.length) { stuckHint = null; return; }
+  if (mode !== 'play' || !g.pets || g.over || g.rush || !g.team.length) { stuckHint = null; return; }
   const idle = P.now() - Math.max(lastTouchMs, g.startMs || 0), used = g.hintsUsed || 0, need = [25000, 40000, 60000][used];
+  if (stuckHint && stuckHint.fin && need && idle >= need && !drag) stuckHint = null; // 宠物回窝以后又干等到下一档（40 / 60 秒）：再来一次
   if (!stuckHint) {
-    if (!need || idle < need) return;
+    if (drag || !need || idle < need) return;
     const i = [0, 1, 2].find((j) => g.hand[j] && core.anyPlacement(g.board, g.hand[j])); if (i === undefined) return;
-    const ps = core.placements(g.board, g.hand[i]); const pick = ps[Math.floor(ps.length / 2)];
-    stuckHint = { i, r: pick[0], c: pick[1], t: clock, moves: g.moves }; g.hintsUsed = used + 1; T.rec('b', 'stuckHint' + g.hintsUsed); P.sound('chirp', 0.5);
+    const ps = core.placements(g.board, g.hand[i]); const pick = ps[Math.floor(ps.length / 2)]; // 指「放得下」的位置里中间那个，不是消得最多的
+    stuckHint = { i, r: pick[0], c: pick[1], t: clock, moves: g.moves, back: -9 }; g.hintsUsed = used + 1; T.rec('b', 'stuckHint' + g.hintsUsed); P.sound('chirp', 0.5);
   }
-  if (g.moves !== stuckHint.moves || idle < 300) { stuckHint = null; return; }
-  const h = stuckHint, a = clock - h.t, p = g.hand[h.i]; if (!p) { stuckHint = null; return; }
-  const from = slotCenter(3), tx = cellX(h.c) + (p.w * L.cell) / 2, ty = cellY(h.r) - L.cell * 0.4, k = Math.min(1, a / 0.7), e = k * k * (3 - 2 * k);
-  ctx.globalAlpha = 0.35 + Math.sin(clock * 5) * 0.15; p.cells.forEach(([dr, dc]) => block(cellX(h.c + dc), cellY(h.r + dr), L.cell, 1, handColor(h.i))); ctx.globalAlpha = 1;
-  const px = from.x + (tx - from.x) * e, py = from.y + (ty - from.y) * e - Math.sin(e * Math.PI) * 60 + Math.sin(clock * 6) * 3;
-  petIcon(g.team[0].id, px, py, 40, 0, 0);
-  ctx.fillStyle = PAL.BASE.cream; ctx.beginPath(); ctx.moveTo(px, py + 18); ctx.lineTo(px - 6, py + 30); ctx.lineTo(px + 6, py + 30); ctx.fill(); // 小手指：指下去
+  if (g.moves !== stuckHint.moves) { stuckHint = null; return; }
+  // 段 6 第 8 步（细设计第五节己 X04）：看我（落地弹一下 300）→ 叼着手上那块的影子飞到放得下的地方（700）→ 悬停 400 → 放下，影子留在那儿一明一暗 → 回窝 260。一按屏幕 250 毫秒内回窝，影子留到这一手放完
+  const h = stuckHint, p = g.hand[h.i]; if (!p) { stuckHint = null; return; }
+  if ((idle < 300 || drag) && h.back < 0) h.back = clock;
+  const T2 = TIMING.reel, ms = (clock - h.t) * 1000, land = T2.carryLand, fly = land + T2.carryFly, hov = fly + T2.carryHover, home = hov + 150 + T2.carryBack;
+  const from = ringCenter(), tx = cellX(h.c) + (p.w * L.cell) / 2, ty = cellY(h.r) - L.cell * 0.5;
+  if (ms >= hov) { ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(clock * 5) * 0.15; p.cells.forEach(([dr, dc]) => block(cellX(h.c + dc), cellY(h.r + dr), L.cell, 1, handColor(h.i))); ctx.restore(); D.rec('hintGhost', cellX(h.c), cellY(h.r), L.cell, L.cell, { r: h.r, c: h.c }); }
+  let k, carry;
+  if (h.back >= 0) { const bk = Math.min(1, (clock - h.back) / (T2.handHush / 1000)), at = h.backFrom || (h.backFrom = stuckPos(Math.min(ms, home), from, tx, ty, land, fly, hov, home)); if (bk >= 1) { h.out = false; h.fin = true; return; } const e = bk * bk * (3 - 2 * bk); h.out = true; petIcon(g.team[0].id, at.x + (from.x - at.x) * e, at.y + (from.y - at.y) * e, 40, 0, 0); return; }
+  if (ms >= home) { h.out = false; h.fin = true; return; }
+  const at = stuckPos(ms, from, tx, ty, land, fly, hov, home); carry = ms >= land && ms < hov; h.out = true;
+  if (carry) { ctx.save(); ctx.globalAlpha *= 0.5; p.cells.forEach(([dr, dc]) => { const s2 = L.cell * 0.5; ctx.setLineDash([3, 3]); ctx.strokeStyle = PAL.BASE.cream; ctx.lineWidth = 1.5; ctx.strokeRect(at.x - s2 + dc * s2, at.y + 14 + dr * s2, s2, s2); ctx.setLineDash([]); }); ctx.restore(); }
+  ART.drawPet(ctx, g.team[0].id, at.x, at.y, 44, ms < land ? 'hop' : carry ? 'carry' : 'idle', ms < land ? ms / land : 0, { dir: Math.atan2(ty - from.y, tx - from.x) });
+  D.rec('hintPet', at.x - 20, at.y - 20, 40, 40, { carry: !!carry, fly: true });
 }
+function stuckPos(ms, from, tx, ty, land, fly, hov, home) { if (ms < land) return { x: from.x, y: from.y - Math.sin((ms / land) * Math.PI) * 12 }; if (ms < fly) { const k = (ms - land) / (fly - land), e = k * k * (3 - 2 * k); return { x: from.x + (tx - from.x) * e, y: from.y + (ty - from.y) * e - Math.sin(e * Math.PI) * 60 }; } if (ms < hov + 150) return { x: tx, y: ty + Math.sin(ms / 90) * 3 }; const k = Math.min(1, (ms - hov - 150) / (home - hov - 150)), e = k * k * (3 - 2 * k); return { x: tx + (from.x - tx) * e, y: ty + (from.y - ty) * e }; }
 function drawPetBoard() {
   drawStuckHint();
   // 0.9.22 冲锋关不再提示（Cc 11-27：「提示老是闪出来很讨厌，时不时就闪一下」——原来手停 2 秒就闪一下能塞的空，冲锋关本来就一眼看得出）
@@ -2595,6 +2623,7 @@ function spitMud(e, t0) {
   timeline.push({ t: tf + TIMING.spitFly / 1000, fn: () => { P.sound(SOUND_OF.spit, 0.6); haptic('light'); petFx.mudGrow = { slot: e.slot, t: clock + TIMING.spitSplat / 1000 }; const c = slotCenter(e.slot); for (let n = 0; n < 6; n++) { const a2 = Math.random() * Math.PI * 2, v = 40 + Math.random() * 60; addFx({ kind: 'shard', x: c.x, y: c.y, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 40, t: clock, life: 0.25, s: 3 + Math.random() * 3, col: n % 2 ? PAL.foe.lit : PAL.inkBody }); } } });
 }
 function juicePets(ev, colorsBefore, piece) {
+  try { petReact(ev); } catch (err) { logErr('petReact', err); }
   try { teachAfter(ev, colorsBefore, piece); } catch (err) { logErr('teachAfter', err); }
   if (les && les.id === 'L06' && (ev.footprint || []).length) les.foot = { k: ev.footprint[0].to, t: clock };
   if (ev.crawlBlocked && ev.crawlBlocked.length) lessonOk('L06'); // 段 6：堵住过一次 = 「墨怪会爬，脚印可以堵」做对了
@@ -3438,6 +3467,9 @@ function drawGallery() {
     const ids = [['tongque', 'jinchique', 'dapeng'], ['baozhu', 'baozhuwang', 'dilong'], ['modou', 'canjian', 'hudie'], ['huli', 'sanweihu', 'jiuweihu'], ['lvgui', 'dagui', 'xuanwu']];
     const cw = Math.min(96, (W - 60) / 3.4);
     ids.forEach((r, n) => r.forEach((id, m) => { const x = 14 + m * (cw + 6) + cw / 2, y = 30 + n * (cw + 18) + cw / 2; ctx.fillStyle = PAL.panel; ctx.fillRect(x - cw / 2, y - cw / 2, cw, cw); ART.drawPet(ctx, id, x, y, cw, nm === 'sil' ? 'sil' : 'idle'); ART.drawPet(ctx, id, W - 30 - (2 - m) * 0, y - cw * 0.3 + m * 26, 24, nm === 'sil' ? 'sil' : 'idle'); }));
+  } else if (nm === 'gestures') { // 段 6 第 8 步：15 个样子 × 7 个姿势（点头、摇头、炸毛、看一眼、叼着、连跳两下、低头）
+    const ids = ['tongque', 'jinchique', 'dapeng', 'baozhu', 'baozhuwang', 'dilong', 'modou', 'canjian', 'hudie', 'huli', 'sanweihu', 'jiuweihu', 'lvgui', 'dagui', 'xuanwu'], poses = ART.POSES, cw = Math.min((W - 12) / poses.length, (H - 40) / ids.length);
+    ids.forEach((id, n) => poses.forEach((ps, m) => { const x = 6 + m * cw + cw / 2, y = 20 + n * cw + cw / 2; ctx.fillStyle = (n + m) % 2 ? PAL.panel : PAL.panelOn; ctx.fillRect(x - cw / 2, y - cw / 2, cw, cw); ART.drawPet(ctx, id, x, y, cw * 0.62, ps, ps === 'bristle' ? 1 : 0.5, { dir: 0 }); D.rec('gesture', x - cw / 2, y - cw / 2, cw, cw, { id, pose: ps }); }));
   } else if (nm === 'foes') {
     // 墨怪和五只宠物放一起：敌我一眼分得出吗
     ['ink', 'moss', 'sticky'].forEach((k, n) => monFace(k, 50 + n * 80, 80, 26));
@@ -3608,7 +3640,7 @@ P.exposeForTest('__game', {
   ART, D, PAL, SOUND_OF, bgm: P.bgm, musicFor(i) { startLevelMusic(PLV[i], i, true); }, PG, PLV, EC, newPetLevel, openCamp, get petIdx() { return petIdx; },
   reset() { TEACH.clear(); save = freshSave(); persist(); newPetLevel(0); },
   setSave(o) { Object.assign(save, o); if (!('seenVer' in o)) { if (!save.seen || typeof save.seen !== 'object') save.seen = {}; if (!save.taught || typeof save.taught !== 'object') save.taught = {}; migrateSeen(save); save.seenVer = 1; } persist(); }, // 段 6：测试塞进来的老样子存档（没写 seenVer）由 fixSave 照老记号换算「看过」
-  get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipShow, showClip, TEACH, get les() { return les; }, teachTick(dt) { manualDt = dt; frame1(); manualDt = null; }, lesOk, petK, lessonOk, get taughtMural() { return g && g._taughtMural; }, tapShow, boardMural, get mural() { return g && g._mural; }, injectClip(c) { CLIP[c.id] = c; }, get showPrev() { return showPrev; }, skipCuts() { skipShow(); if (g && g._mural) { save.seen[g._mural] = (save.seen[g._mural] || 0) + 1; g._mural = null; } while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
+  get cutPlaying() { return CUT.playing; }, levelUpPet, danToLevel, get CUT() { return CUT; }, playCuts, skipShow, showClip, TEACH, petReactTest(ev) { petReact(ev); }, petPose, get bristleLog() { return bristleLog; }, get petPoseNow() { return petPoseNow(); }, get stuckHint() { return stuckHint; }, idleFor(ms) { lastTouchMs = P.now() - ms; if (g) g.startMs = P.now() - ms; }, get les() { return les; }, teachTick(dt) { manualDt = dt; frame1(); manualDt = null; }, lesOk, petK, lessonOk, get taughtMural() { return g && g._taughtMural; }, tapShow, boardMural, get mural() { return g && g._mural; }, injectClip(c) { CLIP[c.id] = c; }, get showPrev() { return showPrev; }, skipCuts() { skipShow(); if (g && g._mural) { save.seen[g._mural] = (save.seen[g._mural] || 0) + 1; g._mural = null; } while (mode === 'cut') { CUT.skip(); if (!CUT.playing) endCuts(); } if (mode === 'start' && startCard) { mode = startCard.next || 'play'; startCard = null; } },
   gallery(nm) { CUT.clear(); galleryName = nm; mode = 'gallery'; }, // 段 4：核对用的样张页
   demoFly(key, k, delay) { const at = { x: cellX(k % 9) + L.cell / 2, y: cellY(Math.floor(k / 9)) + L.cell / 2 }; fly({ icon: key === 'boss' ? 'star' : key === 'ring' ? 'light' : 'mon', kind: 'ink', from: at, to: key, n: 0, t0: clock + (delay || 0) }); }, // 段 4：截图用，摆一个飞到半路的东西
   ringFullDemo(delay) { const pt = g.team[0]; if (!ringSt) ringReset(); timeline.push({ t: clock + (delay || 0), fn: () => ringFull(pt, PG.energyMax(g, pt)) }); }, // 段 4：截图用

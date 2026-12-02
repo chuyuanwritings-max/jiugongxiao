@@ -104,7 +104,11 @@ ok(contrast(A.noLine, A.paper) >= 2.3 && contrast(A.noLine, A.paper) < contrast(
     const skip = log.filter((e) => e.what === 'litBar' || (e.what === 'btn' && e.lit)), fl = log.filter((e) => e.what === 'slab' && e.kind === 'float').pop(), veiled = G.mode === 'start' || G.mode === 'show';
     const inR = (px, py, r, pad) => px >= r.x - pad && px <= r.x + r.w + pad && py >= r.y - pad && py <= r.y + r.h + pad;
     let n = 0, paper = 0, off = 0, no = 0;
-    for (let i = 0; i < d.length; i += 4 * 3) { n++; if (PAPER.some((q) => near(i, q, 4))) paper++; const p = i / 4, px = (p % c.width) / k, py = Math.floor(p / c.width) / k; if (skip.some((r) => inR(px, py, r, 1)) || (veiled && fl && !inR(px, py, fl, 0))) continue; no++; if (!KNOWN.some((q) => near(i, q, 10))) off++; }
+    // 新皮肤第 4 块：线的抗锯齿边、缩小的方块边（一两个像素宽的过渡色）不算「色板以外的颜色」——只数「上下左右隔 2 个像素也都是色板以外」的成片的点；
+    // 半透明压出来的新颜色是成片的，照样数（原来三页靠放宽到 4% 过，第 4 块把那三页的东西收进色板以后拿掉放宽）
+    const offAt = (j) => j < 0 || j >= d.length || !KNOWN.some((q) => near(j, q, 10)), W4 = c.width * 4;
+    const blend = (i) => !(offAt(i - 8) && offAt(i + 8) && offAt(i - W4 * 2) && offAt(i + W4 * 2));
+    for (let i = 0; i < d.length; i += 4 * 3) { n++; if (PAPER.some((q) => near(i, q, 4))) paper++; const p = i / 4, px = (p % c.width) / k, py = Math.floor(p / c.width) / k; if (skip.some((r) => inR(px, py, r, 1)) || (veiled && fl && !inR(px, py, fl, 0))) continue; no++; if (!KNOWN.some((q) => near(i, q, 10)) && !blend(i)) off++; }
     G.freeze(false);
     return { paper: paper / n, off: off / Math.max(1, no), log: log.filter((e) => ['btn', 'slab', 'litBar', 'cell', 'text', 'counter', 'ring', 'layer'].includes(e.what)), dpr: cv.width / window.innerWidth, mode: G.mode };
   }, { PAPER, KNOWN });
@@ -130,7 +134,8 @@ ok(contrast(A.noLine, A.paper) >= 2.3 && contrast(A.noLine, A.paper) < contrast(
   }
   // S306 各页
   // 这三页里面是放映的小棋盘动画、关牌里没选中的宠物压了六成透明（动画画面归第 4 块 / 段 6），先放宽到 4%，第 4 块收；局内第 1 关的色板以外归 skin_paper S105 管（盘里的方块、障碍是第 2 块的）
-  const LOOSE = { '关牌_第3关': 0.04, '宠物园_演示板开着': 0.04, '放映室_目录': 0.04, '关里_第1关': 1 };
+  // 新皮肤第 4 块收：放映室壁画格、演示板小棋盘、关牌里没选中的宠物都进了色板，三页的 4% 放宽拿掉，一律 2%（数法同时改成「两色之间的抗锯齿过渡不算」，见上面 blend）
+  const LOOSE = { '关里_第1关': 1 };
   for (const n of want) {
     const m = got[n], lim = LOOSE[n] || 0.02;
     ok(m.paper >= 0.6 && m.off <= lim, 'S306 375×667 ' + n + '：纸色 ' + pc(m.paper) + '（≥ 60%）、色板以外 ' + pc(m.off) + (lim < 1 ? '（≤ ' + pc(lim) + '）' : '（S105 管）'));

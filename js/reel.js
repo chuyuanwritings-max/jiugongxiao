@@ -198,8 +198,12 @@ function drawHand(ctx, x, y, press, alpha, s) {
 function drawStage(ctx, st, F, alpha) {
   const G = geomOf(st, F), c = G.cell; ctx.save(); ctx.globalAlpha *= alpha;
   // 台子底：一块黄铜框里的暗板
-  ctx.fillStyle = PAL.pit; D.rrp(ctx, G.ox - 3, G.oy - 3, G.bw + 6, st.rows * c + 6, 5); ctx.fill();
-  for (let r = 0; r < st.rows; r++) for (let q = 0; q < st.cols; q++) { ctx.fillStyle = (r + q) % 2 ? PAL.panel : PAL.panelOn; ctx.fillRect(G.ox + q * c + 0.5, G.oy + r * c + 0.5, c - 1, c - 1); }
+  // 新皮肤第 4 块：小棋盘照真盘面的画法（盘面板底、3×3 深浅两种格、格线色细线、墨线外框、纸影硬影），原来是纸影暗板 + 面板 / 纸底棋盘格（错开半像素，叠出色板以外的色）
+  ctx.fillStyle = PAL.A.paperShade; D.rrp(ctx, G.ox - 3 + 3, G.oy - 3 + 3, G.bw + 6, st.rows * c + 6, 5); ctx.fill();
+  ctx.fillStyle = PAL.A.board; D.rrp(ctx, G.ox - 3, G.oy - 3, G.bw + 6, st.rows * c + 6, 5); ctx.fill();
+  for (let r = 0; r < st.rows; r++) for (let q = 0; q < st.cols; q++) { ctx.fillStyle = (Math.floor(r / 3) + Math.floor(q / 3)) % 2 ? PAL.A.cellDark : PAL.A.cellLight; ctx.fillRect(G.ox + q * c, G.oy + r * c, c, c); }
+  ctx.strokeStyle = PAL.A.gridLine; ctx.lineWidth = 1; ctx.beginPath(); for (let q = 1; q < st.cols; q++) { ctx.moveTo(G.ox + q * c, G.oy); ctx.lineTo(G.ox + q * c, G.oy + st.rows * c); } for (let r = 1; r < st.rows; r++) { ctx.moveTo(G.ox, G.oy + r * c); ctx.lineTo(G.ox + G.bw, G.oy + r * c); } ctx.stroke();
+  ctx.strokeStyle = PAL.A.ink; ctx.lineWidth = D.LW.blockMini; D.rrp(ctx, G.ox - 3, G.oy - 3, G.bw + 6, st.rows * c + 6, 5); ctx.stroke();
   rec('board', G.ox, G.oy, G.bw, st.rows * c, { cols: st.cols, rows: st.rows });
   st.feet.forEach((f) => { if (f.a <= 0) return; const p = pos(G, st, f.to), a = pos(G, st, f.from); D.foot(ctx, p.x + (f.big ? c / 2 : 0), p.y + (f.big ? c / 2 : 0), f.big ? c * 1.8 : c * 0.6, Math.atan2(p.y - a.y, p.x - a.x) + Math.PI / 2, PAL.foe, f.a); });
   st.cells.forEach((x, i) => {
@@ -380,9 +384,9 @@ function drawReel(ctx, r) {
   const P = R.clip.panes || [[0, r.len]], n = P.length, gap = 6, ph = (F.h - gap * (n - 1)) / n, cur = paneOf(R.clip, t);
   P.forEach(([a, b], i) => {
     const box = { x: F.x, y: F.y + i * (ph + gap), w: F.w, h: ph };
-    ctx.fillStyle = PAL.mix(PAL.pit, PAL.BASE.dark, 0.35); D.rrp(ctx, box.x, box.y, box.w, box.h, 8); ctx.fill(); ctx.strokeStyle = i === cur ? B.lit : B.edge; ctx.lineWidth = i === cur ? 2 : 1; ctx.stroke();
+    ctx.fillStyle = PAL.A.panel; D.rrp(ctx, box.x, box.y, box.w, box.h, 8); ctx.fill(); ctx.strokeStyle = i === cur ? PAL.A.ink : PAL.A.gridLine; ctx.lineWidth = i === cur ? D.LW.panel : D.LW.unit; ctx.stroke(); // 新皮肤第 4 块：壁画格 = 面板色、正在演的那格墨线 2.5、别的格线色 1.5（原来纸影兑纸底的暗格 + 黄铜边）
     let alpha = 0;
-    if (t >= a) { const sw = Math.min(1, (t - a) / 180); alpha = i === cur ? (i === 0 ? 1 : 0.35 + 0.65 * sw) : 0.35; if (i < cur && t - P[cur][0] < 180) alpha = 1 - 0.65 * Math.min(1, (t - P[cur][0]) / 180); const st = stateAt(R, Math.min(t, b - 0.01), undefined); if (t >= b && st.counter) st.counter.since = 9; drawStage(ctx, st, { x: box.x + 4, y: box.y + 4, w: box.w - 8, h: box.h - 8 }, alpha); } // 12-01 画面验收第 10 条：放过的那格停在演完的样子（计数器的数字滚完，不停在半路）
+    if (t >= a) { const sw = Math.min(1, (t - a) / 180); alpha = i === cur ? (i === 0 ? 1 : 0.35 + 0.65 * sw) : 0.35; if (i < cur && t - P[cur][0] < 180) alpha = 1 - 0.65 * Math.min(1, (t - P[cur][0]) / 180); const st = stateAt(R, Math.min(t, b - 0.01), undefined); if (t >= b && st.counter) st.counter.since = 9; drawStage(ctx, st, { x: box.x + 4, y: box.y + 4, w: box.w - 8, h: box.h - 8 }, alpha > 0 ? 1 : 0); if (alpha > 0 && alpha < 0.99) { ctx.save(); D.rrp(ctx, box.x + 2, box.y + 2, box.w - 4, box.h - 4, 7); ctx.clip(); ctx.fillStyle = PAL.A.panel; const step = alpha < 0.5 ? 3 : 4; for (let yy = Math.round(box.y); yy < box.y + box.h; yy += step) ctx.fillRect(box.x, yy, box.w, 1.5); ctx.restore(); } } // 新皮肤第 4 块：不是正在演的格 = 盖面板色细横纹（「褪色」，和关牌里没选中的宠物同一个画法），原来压三成五透明 // 12-01 画面验收第 10 条：放过的那格停在演完的样子（计数器的数字滚完，不停在半路）
     rec('pane', box.x, box.y, box.w, box.h, { i, a: Math.round(alpha * 100) / 100, cur: i === cur });
   });
 }

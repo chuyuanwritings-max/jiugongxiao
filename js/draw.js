@@ -56,12 +56,17 @@ function glyph(c, e, x, y, w, h, s) {
   c.lineCap = 'butt'; c.lineJoin = 'miter';
 }
 // 一块方块：state 'lit'（这一排马上会消：正面换高光色）/ 'dim'（放不下：正面不行灰，去掉影带和高光，描边灰线）
+// 新皮肤第 4 块：头目关 / 进化转暗时方块的描边、硬影换深墨（main.js 每帧照转暗的状态设；缓存键里带着）
+// 同一个开关也是按钮、板子、计数器、能量环、按钮上的字没写 dark 时的默认（main.js 一处设，各处不用一个个传）
+let darkTiles = false;
+function setDark(b) { darkTiles = !!b; }
+const dk = (v) => (v === undefined ? darkTiles : !!v);
 function paintBlock(c, tn, s, state, e) {
   const p = padOf(s), b = s - p * 2, mini = isMini(s), dim = state === 'dim';
   const off = lift || (mini ? OFF.blockMini : OFF.block);
   const t = dim ? { face: PAL.A.no, shade: PAL.A.no, hi: PAL.A.no } : state === 'lit' ? { face: tn.hi || tn.lit, shade: tn.shade, hi: tn.face || tn.base } : tn;
   layers(c, p, p, b, b, t, {
-    lw: mini ? LW.blockMini : LW.block, off, shadow: dim ? PAL.A.noLine : PAL.A.ink, line: dim ? PAL.A.noLine : PAL.A.ink, noHi: dim, noBand: dim,
+    lw: mini ? LW.blockMini : LW.block, off, shadow: dim ? PAL.roles(darkTiles).noLine : PAL.roles(darkTiles).line, line: dim ? PAL.roles(darkTiles).noLine : PAL.roles(darkTiles).line, noHi: dim, noBand: dim, // 新皮肤第 4 块：转暗时方块的描边、硬影换深墨（正面色不变，规矩表第一节第 3 张表）
     hiShape: e !== undefined && !dim ? (cc, x, y, w, h) => { cc.vein = t.face; glyph(cc, e, x, y, w, h, b); cc.vein = null; } : undefined,
   });
 }
@@ -69,16 +74,16 @@ function paintBlock(c, tn, s, state, e) {
 function paintStone(c, s, state) {
   if (state === 'dim') { paintBlock(c, null, s, 'dim'); return; }
   const p = padOf(s), b = s - p * 2, r = b * 0.16, off = unitOff(b);
-  c.fillStyle = PAL.A.paperShade; rrp(c, p + off, p + off, b, b, r); c.fill();
-  c.fillStyle = PAL.A.stone; rrp(c, p, p, b, b, r); c.fill();
+  c.fillStyle = PAL.roles(darkTiles).paperShadow; rrp(c, p + off, p + off, b, b, r); c.fill();
+  c.fillStyle = PAL.roles(darkTiles).stone; rrp(c, p, p, b, b, r); c.fill(); // 新皮肤第 4 块：转暗 = #6E5866、描边深墨
   c.fillStyle = PAL.a(PAL.A.white, state === 'lit' ? 0.4 : 0.18); rrp(c, p + b * 0.14, p + b * 0.12, b * 0.5, b * 0.1, b * 0.05); c.fill();
-  c.strokeStyle = PAL.A.stoneLine; c.lineWidth = LW.stone; rrp(c, p, p, b, b, r); c.stroke();
+  c.strokeStyle = PAL.roles(darkTiles).stoneLine; c.lineWidth = LW.stone; rrp(c, p, p, b, b, r); c.stroke();
 }
 // 坑：障碍坐的凹坑 = 纸影色，左上内沿一道灰线色的影（凹下去）
 function paintPit(c, s) {
   const p = padOf(s), b = s - p * 2, r = b * 0.16, w = Math.max(1.5, b * 0.09);
-  c.fillStyle = PAL.A.paperShade; rrp(c, p, p, b, b, r); c.fill();
-  c.save(); rrp(c, p, p, b, b, r); c.clip(); c.fillStyle = PAL.A.noLine; c.fillRect(p, p, b, w); c.fillRect(p, p, w, b); c.restore();
+  c.fillStyle = PAL.roles(darkTiles).paperShadow; rrp(c, p, p, b, b, r); c.fill(); // 新皮肤第 4 块：转暗时凹坑 = 深墨
+  c.save(); rrp(c, p, p, b, b, r); c.clip(); c.fillStyle = PAL.roles(darkTiles).noLine; c.fillRect(p, p, b, w); c.fillRect(p, p, w, b); c.restore();
 }
 // 金属：坑里坐一块金色的锭子（四层：正面、贴底影带、左上高光条 + 白芯、墨线 1.5）
 function paintMetal(c, s, lit) {
@@ -150,7 +155,7 @@ function tile(ctx, kind, x, y, s, state, noLog) {
   if (s <= 0.5) return;
   if (!mk) { ctx.save(); ctx.translate(x, y); paintTile(ctx, kind, s, state); ctx.restore(); return; }
   const S = s <= sizes.mini * 1.25 ? sizes.mini : s <= sizes.cell * 1.3 ? sizes.cell : Math.round(s);
-  const key = kind + '|' + state + '|' + S + '|' + lift;
+  const key = kind + '|' + state + '|' + S + '|' + lift + (darkTiles ? '|d' : '');
   let cv = cache[key];
   const T = S + MARGIN;
   if (!cv) {
@@ -232,7 +237,7 @@ const counter = {
   hit(id, n) { const s = counter.state[id] || (counter.state[id] = { n, oldN: n, bumpT: -9 }); s.oldN = s.n; s.n = n; s.bumpT = now; rec('hit', 0, 0, 0, 0, { id, n }); },
   // 位置登记（飞过去撞的目标、界面编辑器、T414 查重叠）
   pos: {},
-  draw(ctx, id, x, y, h, icon) {
+  draw(ctx, id, x, y, h, icon, dark) { // dark：头目关转暗（新皮肤第 4 块）：牌子 #3A2742、黄铜描边、深墨硬影；小牌 = 面板色、数字 = 暗面板色（PAL.DARK 的 text / panel 正好对调）
     const s = counter.state[id]; if (!s) return;
     const w = h * 2.25, t = now - s.bumpT;
     const sq = t < 0 ? 1 : t < 0.07 ? 1 - 0.15 * (t / 0.07) : t < 0.15 ? 0.85 + 0.27 * ((t - 0.07) / 0.08) : t < 0.22 ? 1.12 - 0.12 * ((t - 0.15) / 0.07) : 1;
@@ -240,7 +245,7 @@ const counter = {
     counter.pos[id] = { x, y, w, h, cx: x + h * 0.55, cy: y + h / 2 };
     rec('counter', x, y, w, h, { id, n: s.n });
     ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(tilt); ctx.scale(sq, sq); ctx.translate(-w / 2, -h / 2);
-    const R = PAL.roles(false), r = h * 0.25, sh = Math.max(2, Math.round(h * OFF.panel / 36 * 2) / 2);
+    const R = PAL.roles(dk(dark)), r = h * 0.25, sh = Math.max(2, Math.round(h * OFF.panel / 36 * 2) / 2);
     ctx.fillStyle = R.paperShadow; rrp(ctx, sh, sh, w, h, r); ctx.fill();
     ctx.fillStyle = R.panel; rrp(ctx, 0, 0, w, h, r); ctx.fill();
     ctx.strokeStyle = R.frameLine; ctx.lineWidth = h >= 24 ? LW.panel : LW.blockMini; rrp(ctx, 0, 0, w, h, r); ctx.stroke();
@@ -323,13 +328,13 @@ const OFF_INK = { blockMini: 1, block: 1, drag: 1, smallBtn: 1, mainBtn: 1, floa
 const unitOff = (w) => Math.max(1, Math.round(w * 0.08 * 2) / 2);
 // 这一种东西的硬影：{ off 错开多远, col 影子色 }
 function shadow(kind, dark) {
-  const R = PAL.roles(dark), off = OFF[kind] !== undefined ? OFF[kind] : 0;
+  const R = PAL.roles(dk(dark)), off = OFF[kind] !== undefined ? OFF[kind] : 0;
   return { off, col: OFF_INK[kind] ? R.inkShadow : R.paperShadow };
 }
 // 一块板子：硬影 + 平涂 + 一圈线（面板、托盘、卡片、按钮的底子都是它）。o：{ face, line, lw, off, shadow（影子色）, kind（照 OFF 表取影子）, dark }
 function slab(ctx, x, y, w, h, r, o) {
   o = o || {};
-  const R = PAL.roles(o.dark), sh = o.kind ? shadow(o.kind, o.dark) : { off: o.off || 0, col: o.shadow || R.paperShadow };
+  const R = PAL.roles(dk(o.dark)), sh = o.kind ? shadow(o.kind, o.dark) : { off: o.off || 0, col: o.shadow || R.paperShadow };
   const off = o.off !== undefined ? o.off : sh.off, lw = o.lw !== undefined ? o.lw : LW.panel;
   rec('slab', x, y, w, h, { lw, off, kind: o.kind || '' });
   if (off > 0) { ctx.fillStyle = o.shadow || sh.col; rrp(ctx, x + off, y + off, w, h, r); ctx.fill(); }
@@ -378,9 +383,24 @@ function litBar(ctx, x, y, w, h, k, o) {
   rec('litBar', x, y, w, h, { k: Math.round(k * 100) / 100 });
 }
 // 画一个按钮的底子。st：{ pressed, off（用不了）, lit（0–1 = 可以点、一明一暗的拍子；不写 = 不亮）, sel（选中：纸底色）, dark, id }。返回 { dx, dy }：按下去沉了多少，上面的图标跟着挪
+// 新皮肤第 4 块（规矩表第五节第 1 条「按下去 60 毫秒内……松手 80 毫秒弹回」）：按下去那一帧马上沉一半（手指一碰就看得见），60 毫秒沉到底；
+// 松手 80 毫秒弹回（先快后慢）。走真实时间（不跟游戏的钟：顿帧、冻住的时候按钮照样跟手）。没写 id 的（测试直接画的）不过渡，按下就到底
+const press = {};
+const wall = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()) / 1000;
+function pressK(id, down) {
+  if (!id) return down ? 1 : 0;
+  const t = wall(); let p = press[id];
+  if (!p) { if (!down) return 0; p = press[id] = { down: false, t, k0: 0, k: 0 }; }
+  if (p.down !== down) { p.down = down; p.t = t; p.k0 = p.k; }
+  const e = t - p.t;
+  p.k = down ? Math.min(1, Math.max(p.k0, 0.5) + (e / (BTN_MS.press / 1000)) * 0.5) : p.k0 * Math.pow(Math.max(0, 1 - e / (BTN_MS.release / 1000)), 2);
+  if (!down && p.k <= 0.001) { delete press[id]; return 0; }
+  return p.k;
+}
+const BTN_MS = { press: 60, release: 80 };
 function btn(ctx, x, y, w, h, kind, st) {
-  st = st || {}; const B = BTN[kind] || BTN.small, R = PAL.roles(st.dark), r = Math.min(B.r, h / 2), J = PAL.TONES.jin;
-  const dis = !!st.off, lit = !dis && typeof st.lit === 'number', off = dis ? 0 : st.pressed ? B.rest : B.off, d = st.pressed && !dis ? B.off - B.rest : 0, X = x + d, Y = y + d;
+  st = st || {}; const B = BTN[kind] || BTN.small, R = PAL.roles(dk(st.dark)), r = Math.min(B.r, h / 2), J = PAL.TONES.jin;
+  const dis = !!st.off, lit = !dis && typeof st.lit === 'number', pk = dis ? 0 : pressK(st.id, !!st.pressed), d = Math.round((B.off - B.rest) * pk * 2) / 2, off = dis ? 0 : B.off - d, X = x + d, Y = y + d;
   rec('btn', x, y, w, h, { kind, lw: B.lw, off, pressed: d > 0 ? 1 : 0, dis: dis ? 1 : 0, lit: lit ? 1 : 0, sel: st.sel ? 1 : 0, id: st.id || '' });
   if (off > 0) { ctx.fillStyle = B.ink ? R.inkShadow : R.paperShadow; rrp(ctx, X + off, Y + off, w, h, r); ctx.fill(); }
   ctx.fillStyle = dis ? R.no : kind === 'main' ? J.face : st.sel ? R.paper : R.panel; rrp(ctx, X, Y, w, h, r); ctx.fill();
@@ -392,7 +412,7 @@ function btn(ctx, x, y, w, h, kind, st) {
   return { dx: d, dy: d };
 }
 // 字、图标的颜色：用不了 = 灰线，别的一律墨线（规矩表第六节字色：纸底、面板、金按钮上都是墨线）
-const inkOf = (dis, dark) => (dis ? PAL.roles(dark).noLine : PAL.roles(dark).text);
+const inkOf = (dis, dark) => (dis ? PAL.roles(dk(dark)).noLine : PAL.roles(dk(dark)).text);
 // 胶带（第五节第 3 条）：60×26（逻辑像素，跟屏幕倍数走由调用的人乘），圆角 4，描边 1.5，可以斜着贴
 function tape(ctx, cx, cy, w, h, ang, col) {
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang || 0);
@@ -402,7 +422,7 @@ function tape(ctx, cx, cy, w, h, ang, col) {
 }
 // ---------- 纸底 + 九宫暗纹（规矩表第八节第 1 条）：画一次存成一张图，之后只贴，不每帧重画 ----------
 // 小格 13×13，每 3 格一条三格线（一个九宫 39×39）；细线宽 1、色 = 暗纹细线 #EBD4AC；三格线宽 1、色 = 这一章的点缀线色。只铺纸底，盘面、托盘、面板、卡片自己是实心的，盖在上面
-const paperCache = { key: '', cv: null };
+const paperCache = { key: '', cv: null, slots: {} }; // 新皮肤第 4 块：平时、转暗两张都留着（漫墨那 360 毫秒两张一起贴，不许每帧重画）
 function paperTile(c, w, h, accent, dark) {
   const R = PAL.roles(dark);
   c.fillStyle = R.paper; c.fillRect(0, 0, w, h);
@@ -421,11 +441,13 @@ function paperTile(c, w, h, accent, dark) {
 function paper(ctx, w, h, accent, dark) {
   const key = (accent || '') + '|' + (dark ? 1 : 0) + '|' + w + 'x' + h + '@' + DPR;
   rec('paper', 0, 0, w, h, { accent: accent || '', dark: !!dark });
+  if (paperCache.key !== key && paperCache.slots[key]) { paperCache.key = key; paperCache.cv = paperCache.slots[key]; }
   if (paperCache.key !== key) {
     let cv = null; if (mk) { try { cv = mk(Math.max(1, Math.round(w * DPR)), Math.max(1, Math.round(h * DPR))); } catch (e) { cv = null; } }
     if (!cv || !cv.getContext) { paperCache.key = ''; paperCache.cv = null; paperTile(ctx, w, h, accent, dark); return; }
     const c = cv.getContext('2d'); c.scale(DPR, DPR); paperTile(c, w, h, accent, dark);
-    paperCache.key = key; paperCache.cv = cv; paperCache.built = (paperCache.built || 0) + 1;
+    if (Object.keys(paperCache.slots).length >= 4) paperCache.slots = {};
+    paperCache.key = key; paperCache.cv = cv; paperCache.slots[key] = cv; paperCache.built = (paperCache.built || 0) + 1;
   }
   ctx.drawImage(paperCache.cv, 0, 0, w, h);
 }
@@ -437,7 +459,7 @@ const ring = {
     o = o || {}; max = Math.max(1, max | 0);
     rec('ring', cx - r, cy - r, r * 2, r * 2, { max, lit });
     // 新皮肤第 3 块（规矩表第一节色表）：底座 = 黄铜、外面一圈墨线；没亮的格 = 格线色，亮起来的格 = 金正面（色表「金 … 亮起来的能量环格」）
-    const R = PAL.roles(o.dark), w = Math.max(5, r * 0.18), gap = (4 * Math.PI) / 180, seg = (Math.PI * 2) / max, J = PAL.TONES.jin;
+    const R = PAL.roles(dk(o.dark)), w = Math.max(5, r * 0.18), gap = (4 * Math.PI) / 180, seg = (Math.PI * 2) / max, J = PAL.TONES.jin;
     ctx.lineWidth = w + 2 * LW.panel; ctx.strokeStyle = R.frameLine; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.lineWidth = w; ctx.strokeStyle = PAL.A.brass; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     for (let k = 0; k < max; k++) {
@@ -450,4 +472,4 @@ const ring = {
   merge() { /* 段 6：升级后少一格的合并动画，这一段只留接口 */ },
 };
 
-module.exports = { BTN, btn, litBar, inkOf, padOf, setLift, ghost, glyph, LW, LW_SET, OFF, OFF_INK, unitOff, shadow, slab, layers, roundHi, barHi, hiPulse, tape, paper, paperBuilt: () => paperCache.built || 0, cacheCount: () => cacheN, init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };
+module.exports = { BTN, BTN_MS, pressK, setDark, isDark: () => darkTiles, btn, litBar, inkOf, padOf, setLift, ghost, glyph, LW, LW_SET, OFF, OFF_INK, unitOff, shadow, slab, layers, roundHi, barHi, hiPulse, tape, paper, paperBuilt: () => paperCache.built || 0, cacheCount: () => cacheN, init, setClock, setSizes, setLog, rec, tile, kindOf, TILE_ART, star, arrow, arcArrow, foot, counter, spray, stroke, ring, rrp, sizes: () => sizes };

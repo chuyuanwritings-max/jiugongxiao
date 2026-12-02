@@ -96,22 +96,25 @@ ok(contrast(A.noLine, A.paper) >= 2.3 && contrast(A.noLine, A.paper) < contrast(
   const KNOWN = [...new Set(PAL.SWATCH.concat(PAL.DERIVED))].map(hex);
   // 色板以外怎么数（和 skin_paper S105 同一个办法，屏幕倍数 2）：两样东西不算——①「可以点」那道高光条一明一暗，拍子中间本来就是两个色之间的过渡色；
   // ② 浮起来的卡后面盖的纸底色六成（规矩表第五节第 2 条）把底下整页都兑成了过渡色，所以有盖层的页（关牌、演示板）只数卡里面
-  const measure = (page) => page.evaluate(({ PAPER, KNOWN }) => {
+  // ov（总复查加的自检）：截下来以后在一块方块上盖一层 ov.a 透明的 ov.col，再照同一个办法数，另外回一个「盖住那块里有几成算成色板以外」
+  const measure = (page, ov) => page.evaluate(({ PAPER, KNOWN, ov }) => {
     const G = window.__game; G.freeze(true); G.redraw();
-    G.setDrawLog(true); G.redraw(); const log = G.drawLog.slice(); G.setDrawLog(false);
+    G.setDrawLog(true, ov ? { tiles: true } : undefined); G.redraw(); const log = G.drawLog.slice(); G.setDrawLog(false);
     const cv = document.querySelector('canvas'), k = cv.width / window.innerWidth, c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d'); x.drawImage(cv, 0, 0);
+    let ovR = null;
+    if (ov) { const t = log.filter((e) => e.what === 'tile' && /^b\d/.test(e.kind) && e.w >= 12).sort((a, b) => b.w - a.w)[0]; if (t) { ovR = { x: t.x + 2, y: t.y + 2, w: t.w - 4, h: t.h - 4, kind: t.kind }; x.globalAlpha = ov.a; x.fillStyle = ov.col; x.fillRect(ovR.x * k, ovR.y * k, ovR.w * k, ovR.h * k); x.globalAlpha = 1; } }
     const d = x.getImageData(0, 0, c.width, c.height).data, near = (i, q, t) => Math.abs(d[i] - q[0]) <= t && Math.abs(d[i + 1] - q[1]) <= t && Math.abs(d[i + 2] - q[2]) <= t;
     const skip = log.filter((e) => e.what === 'litBar' || (e.what === 'btn' && e.lit)), fl = log.filter((e) => e.what === 'slab' && e.kind === 'float').pop(), veiled = G.mode === 'start' || G.mode === 'show';
     const inR = (px, py, r, pad) => px >= r.x - pad && px <= r.x + r.w + pad && py >= r.y - pad && py <= r.y + r.h + pad;
-    let n = 0, paper = 0, off = 0, no = 0;
+    let n = 0, paper = 0, off = 0, no = 0, inN = 0, inOff = 0;
     // 新皮肤第 4 块：线的抗锯齿边、缩小的方块边（一两个像素宽的过渡色）不算「色板以外的颜色」——只数「上下左右隔 2 个像素也都是色板以外」的成片的点；
     // 半透明压出来的新颜色是成片的，照样数（原来三页靠放宽到 4% 过，第 4 块把那三页的东西收进色板以后拿掉放宽）
     const offAt = (j) => j < 0 || j >= d.length || !KNOWN.some((q) => near(j, q, 10)), W4 = c.width * 4;
     const blend = (i) => !(offAt(i - 8) && offAt(i + 8) && offAt(i - W4 * 2) && offAt(i + W4 * 2));
-    for (let i = 0; i < d.length; i += 4 * 3) { n++; if (PAPER.some((q) => near(i, q, 4))) paper++; const p = i / 4, px = (p % c.width) / k, py = Math.floor(p / c.width) / k; if (skip.some((r) => inR(px, py, r, 1)) || (veiled && fl && !inR(px, py, fl, 0))) continue; no++; if (!KNOWN.some((q) => near(i, q, 10)) && !blend(i)) off++; }
+    for (let i = 0; i < d.length; i += 4 * 3) { n++; if (PAPER.some((q) => near(i, q, 4))) paper++; const p = i / 4, px = (p % c.width) / k, py = Math.floor(p / c.width) / k; if (skip.some((r) => inR(px, py, r, 1)) || (veiled && fl && !inR(px, py, fl, 0))) continue; no++; const isOff = !KNOWN.some((q) => near(i, q, 10)) && !blend(i); if (isOff) off++; if (ovR && inR(px, py, ovR, -1)) { inN++; if (isOff) inOff++; } }
     G.freeze(false);
-    return { paper: paper / n, off: off / Math.max(1, no), log: log.filter((e) => ['btn', 'slab', 'litBar', 'cell', 'text', 'counter', 'ring', 'layer'].includes(e.what)), dpr: cv.width / window.innerWidth, mode: G.mode };
-  }, { PAPER, KNOWN });
+    return { ovR, offIn: inOff / Math.max(1, inN), paper: paper / n, off: off / Math.max(1, no), log: log.filter((e) => ['btn', 'slab', 'litBar', 'cell', 'text', 'counter', 'ring', 'layer'].includes(e.what)), dpr: cv.width / window.innerWidth, mode: G.mode };
+  }, { PAPER, KNOWN, ov: ov || null });
   const pc = (v) => (v * 100).toFixed(1) + '%';
   const page = await browser.newPage({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errs.push(String(e)));
@@ -120,6 +123,13 @@ ok(contrast(A.noLine, A.paper) >= 2.3 && contrast(A.noLine, A.paper) < contrast(
   const want = ['章页_新存档', '章页_第12关', '宠物园_5只', '设置_试玩版', '关牌_第3关', '放映室_目录', '关里_第1关', '宠物园_气泡丹够', '宠物园_演示板开着'];
   const got = {};
   for (const n of want) { await page.evaluate(() => window.__game.freeze(false)); await L5.setState(page, st(n), 1300); got[n] = await measure(page); }
+  // S306 自检（总复查，第 287 条「新数法能不能抓到半透明叠色」）：第 1 关局内，在最大的一块方块上盖一层四成透明的墨线色 → 叠出来的是成片的新颜色，必须算成色板以外；
+  // 同一页不盖时整页色板以外还是原来那点。证明「隔 2 个像素也都是色板以外才算」只放过线边的抗锯齿，不放过半透明盖层
+  {
+    await page.evaluate(() => window.__game.freeze(false)); await L5.setState(page, st('关里_第1关'), 1300);
+    const m0 = await measure(page), m1 = await measure(page, { col: A.ink, a: 0.4 });
+    ok(m1.ovR && m1.offIn >= 0.6 && m1.off > m0.off, 'S306 自检：方块（' + (m1.ovR ? m1.ovR.kind + ' ' + Math.round(m1.ovR.w) + '×' + Math.round(m1.ovR.h) : '没找到') + '）上盖四成透明墨线色，盖住那块 ' + pc(m1.offIn) + ' 算成色板以外（≥ 60%），整页 ' + pc(m0.off) + ' → ' + pc(m1.off));
+  }
   // S305 章页
   {
     const m = got['章页_第12关'], cells = m.log.filter((e) => e.what === 'btn' && /^cell\d+$/.test(e.id)), locked = m.log.filter((e) => e.what === 'btn' && e.kind === 'locked');

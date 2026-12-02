@@ -334,10 +334,12 @@ function drawMon(ctx, kind, cx, cy, r, o) {
   // 角（压在身体后面）
   hornParts.forEach((p) => { p(); ctx.fillStyle = R.monHorn; ctx.fill(); ctx.strokeStyle = R.line; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); });
   // 身体：几块拼起来的剪影只描外沿（先每块描两倍宽的线，再整体平涂盖掉里面那半）
-  ctx.lineJoin = 'round'; ctx.strokeStyle = R.line; ctx.lineWidth = lw * 2; bodyParts.forEach((p) => { p(); ctx.stroke(); });
+  // 新皮肤总复查：和身体同色的滴墨（主页大墨怪那 3 道墨黑的）也算身体的一块，一起「先描两倍宽、再平涂」——原来单独描一整圈，顶头那段线落在墨黑身体上，看着像一道接缝
+  const sameBody = (n) => !!drips[n][3];
+  ctx.lineJoin = 'round'; ctx.strokeStyle = R.line; ctx.lineWidth = lw * 2; bodyParts.forEach((p) => { p(); ctx.stroke(); }); dripParts.forEach((p, n) => { if (sameBody(n)) { p(); ctx.stroke(); } });
   ctx.fillStyle = R.monBody; bodyParts.forEach((p) => { p(); ctx.fill(); });
   // 滴墨（压在身体前面）+ 末端玫红亮点
-  dripParts.forEach((p, n) => { p(); ctx.fillStyle = drips[n][3] ? R.monBody : R.drip; ctx.fill(); ctx.strokeStyle = R.line; ctx.lineWidth = lw; ctx.stroke(); if (r >= 8) { const [tx, ty] = dripTip(n); ctx.fillStyle = R.monHorn; ctx.beginPath(); ctx.arc(tx - r * 0.03, ty - r * 0.01, Math.max(0.8, r * 0.045), 0, Math.PI * 2); ctx.fill(); } });
+  dripParts.forEach((p, n) => { p(); ctx.fillStyle = sameBody(n) ? R.monBody : R.drip; ctx.fill(); if (!sameBody(n)) { ctx.strokeStyle = R.line; ctx.lineWidth = lw; ctx.stroke(); } if (r >= 8) { const [tx, ty] = dripTip(n); ctx.fillStyle = R.monHorn; ctx.beginPath(); ctx.arc(tx - r * 0.03, ty - r * 0.01, Math.max(0.8, r * 0.045), 0, Math.PI * 2); ctx.fill(); } });
   ctx.lineJoin = 'miter';
   // 左上一道白高光弧（规矩表第三节第 3 条、第九节）
   if (r >= 6) { ctx.strokeStyle = PAL.A.white; ctx.lineWidth = Math.max(1, r * 0.09); ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.74, ry * 0.74, 0, Math.PI * 1.1, Math.PI * 1.36); ctx.stroke(); ctx.lineCap = 'butt'; }

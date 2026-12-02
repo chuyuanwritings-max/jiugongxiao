@@ -1691,14 +1691,16 @@ function drawSnapButton() {
   const { x, y, w, h } = LY.rect('sys.pen'); // 段 5：贴内容底再上 8（原来离屏幕底 6，伸进底部横杠）；布局表 2.0 登记
   const a = clock - snapFlash;
   // 新皮肤第 3 块：笔 = 图标按钮（面板色、圆角 9、描边 2.5、纸影 3；按下沉 2）；刚拍完那 0.4 秒按钮底换纸底色（「记下了」）。笔身金正面、笔尖墨线、笔帽黄铜，外面一圈墨线
-  const sh = D.btn(ctx, x, y, w, h, 'icon', { pressed: downBtn === 'snap', sel: a < 0.4, id: 'snap' });
+  // 新皮肤总复查：头目关转暗时笔也跟着暗（暗面板底、深墨硬影、笔的描边换面板色，规矩表第一节第 3 张表「墨线（图标）→ 面板色」）；盖着演示板、进化时照旧浅色（那时 DK 已经关了，上面那层是浅的）
+  const dk = lastDK && mode !== 'show', Rk = PAL.roles(dk);
+  const sh = D.btn(ctx, x, y, w, h, 'icon', { pressed: downBtn === 'snap', sel: a < 0.4, id: 'snap', dark: dk });
   ctx.save(); ctx.translate(x + w / 2 + sh.dx, y + h / 2 + sh.dy); ctx.rotate(-0.7); ctx.lineJoin = 'round';
   const body = () => { ctx.beginPath(); ctx.moveTo(-3.5, -14); ctx.lineTo(3.5, -14); ctx.lineTo(3.5, 6); ctx.lineTo(0, 12); ctx.lineTo(-3.5, 6); ctx.closePath(); };
   body(); ctx.fillStyle = PAL.TONES.jin.face; ctx.fill();
   ctx.fillStyle = PAL.brass.base; ctx.fillRect(-3.5, -14, 7, 5);
   ctx.fillStyle = PAL.A.ink; ctx.beginPath(); ctx.moveTo(-1.6, 9.2); ctx.lineTo(1.6, 9.2); ctx.lineTo(0, 12); ctx.closePath(); ctx.fill();
-  body(); ctx.strokeStyle = PAL.A.ink; ctx.lineWidth = D.LW.unit; ctx.stroke(); ctx.restore();
-  if (snapCount) { ctx.fillStyle = PAL.A.ink; ctx.beginPath(); ctx.arc(x + w - 4, y + 4, 8, 0, Math.PI * 2); ctx.fill(); text(String(snapCount), x + w - 4, y + 5, 11, PAL.A.panel); } // 新皮肤第 3 块：墨色小圆牌 + 面板色数字（试玩工具）
+  body(); ctx.strokeStyle = Rk.text; ctx.lineWidth = D.LW.unit; ctx.stroke(); ctx.restore();
+  if (snapCount) { ctx.fillStyle = dk ? PAL.A.brass : PAL.A.ink; ctx.beginPath(); ctx.arc(x + w - 4, y + 4, 8, 0, Math.PI * 2); ctx.fill(); text(String(snapCount), x + w - 4, y + 5, 11, PAL.A.panel); } // 新皮肤第 3 块：墨色小圆牌 + 面板色数字（试玩工具）
   if (a < 0.5) { ctx.fillStyle = PAL.a(PAL.A.white, (0.5 - a)); ctx.fillRect(0, 0, W, H); } // 拍照一闪
   buttons.push({ id: 'snap', x, y, w, h, fn: snapNow, label: '记一下' });
 }
@@ -2134,7 +2136,7 @@ function homeHero() { // 主角大墨怪 + 身后喷漆粉 + 脚下墨滩 + 飞�
 function drawHome() {
   CH = PAL.chapter(Math.floor(Math.min(save.petStage, PLV.length - 1) / 10)); // 段 4：主菜单、宠物园用打到的那一章的染色
   drawBg();
-  const S = LY.frame('screen'); homeDots(S.x, S.y + S.h, 1, -1); homeDots(S.x + S.w, S.y, -1, 1); // 左下、右上两片印刷网点
+  const S = LY.frame('screen'), Bd = LY.frame('body'); homeDots(S.x, Bd.y + Bd.h, 1, -1); homeDots(S.x + S.w, S.y, -1, 1); // 左下、右上两片印刷网点；新皮肤总复查：左下那片从内容底往上长（原来从屏幕底，伸进底部横杠那一条）
   homeHero();
   // 段 5 第 10 步（细设计三-6，R-008）：左上角胶囊那一行放设置（主菜单没有回去）；游戏名在内容顶下面
   sysButton('homeSettings', LY.rect('home.settings'), 'gear', () => { settingsFrom = 'home'; mode = 'settings'; });
@@ -3462,10 +3464,15 @@ function drawCamp() {
   gardenAt = { x: gx, y: gy, t: clock };
   const ids = save.petOrder, sz = Math.min(92 * u, gw / 3.4); // 走路按游戏的钟算（钟停了就不走）
   const pad = sz * 0.62, ax0 = gx + pad, ax1 = gx + gw - pad, ay0 = gy + pad + 10, ay1 = gy + gh - pad - 8;
+  // 新皮肤总复查：5 只时出生点原来排成一横排（间隔不到一只宽）、走去的点随便挑，停下来会叠在一起（截图里小龟压着狐狸）。
+  // 改成：出生点在园子里 5×5 个候选点里挑离已有宠物最远的（第一只在正中，后面的往四角散开，不用随机）；挑走去的点时试 16 次，离别的宠物停下来的地方（它要去的点；没有就是站的地方）都至少 1.1 只宽、走过去的直线离它们至少 0.95 只宽，挑不到就挑最宽松的那个。走路的规矩（多快、多久换一次点）没动
+  const gap = sz * 1.1, mx = (ax0 + ax1) / 2, my = (ay0 + ay1) / 2;
+  const clearOf = (id, x, y, now) => ids.reduce((m, o) => { if (o === id || !garden[o]) return m; const q = garden[o], dp = Math.hypot(q.x - x, q.y - y); return Math.min(m, q.tx ? Math.hypot(q.tx - x, q.ty - y) : dp, now ? dp : Infinity); }, Infinity); // 别的宠物停下来会在哪：有要去的点就是那个点，没有就是现在站的地方；now = 出生点，现在站的地方也要让开
+  const pathClear = (id, x0, y0, x1, y1) => ids.reduce((m, o) => { if (o === id || !garden[o]) return m; const q = garden[o], qx = q.tx || q.x, qy = q.tx ? q.ty : q.y, vx = x1 - x0, vy = y1 - y0, L2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((qx - x0) * vx + (qy - y0) * vy) / L2)); return Math.min(m, Math.hypot(x0 + vx * t - qx, y0 + vy * t - qy)); }, Infinity); // 走过去的那条直线别从别的宠物停的地方穿过去（穿过去会被「互相让开」顶住、卡在半路叠着）
   ids.forEach((id, k) => {
     let p = garden[id];
-    if (!p) p = garden[id] = { x: ax0 + ((k + 0.5) / Math.max(1, ids.length)) * (ax1 - ax0), y: (ay0 + ay1) / 2 + (k % 2 ? 40 : -40), tx: 0, ty: 0, next: 0, face: 1 };
-    if (clock > p.next && gardenSel !== id && !lvScene) { p.tx = ax0 + Math.random() * (ax1 - ax0); p.ty = ay0 + Math.random() * (ay1 - ay0); p.next = clock + 2 + Math.random() * 3; }
+    if (!p) { let best = null; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const x = ax0 + (i / 4) * (ax1 - ax0), y = ay0 + (j / 4) * (ay1 - ay0), d = Math.min(1e6, clearOf(id, x, y, true)), dc = Math.hypot(x - mx, y - my); if (!best || d > best.d + 0.5 || (Math.abs(d - best.d) <= 0.5 && dc < best.dc)) best = { x, y, d, dc }; } p = garden[id] = { x: best.x, y: best.y, tx: 0, ty: 0, next: 0, face: 1 }; }
+    if (clock > p.next && gardenSel !== id && !lvScene) { let best = null; for (let t = 0; t < 16; t++) { const x = ax0 + Math.random() * (ax1 - ax0), y = ay0 + Math.random() * (ay1 - ay0), d = Math.min(clearOf(id, x, y) / gap, pathClear(id, p.x, p.y, x, y) / (sz * 0.95)); if (!best || d > best.d) best = { x, y, d }; if (d >= 1) break; } p.tx = best.x; p.ty = best.y; p.next = clock + 2 + Math.random() * 3; }
     if (gardenSel !== id && p.tx && !lvScene) { const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy); if (d > 2) { const v = Math.min(d, (40 / 60) * fdt); p.x += (dx / d) * v; p.y += (dy / d) * v; p.face = dx < 0 ? -1 : 1; } }
   });
   // 别挤成一团：挨得太近就互相让开一点，目标点也换开
@@ -4002,7 +4009,7 @@ const GAME_API = { // 测试口子；放映室的实景段（reels.js 的 go / f
   setFrameTimes(on) { frameTimes = on ? [] : null; }, get frameTimes() { return frameTimes; },
   setDrawLog(on, o) { drawLogArr = on ? [] : null; D.setLog(drawLogArr, o); }, get drawLog() { return drawLogArr; }, liftOf, skillLive, LIFT_GAP, // 段 4：测试读画图记录（T402、T403、T409）
   soundLog: () => P.soundLog.slice(), clearSoundLog: () => { P.soundLog.length = 0; }, rushPulse: () => rushPlayPulse(), endGame, core, T, fixSave, get capsule() { return CAP; }, get uiTop() { return uiTop(); }, openCard, closeCard, cardSettle() { if (startCard) startCard.t = clock - 2; }, readRun, writeRun,
-  demoWin(i, full) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; g.moves = full ? 1 : Math.min(g.moves, 1); g.over = true; g.won = true; g.reason = 'win'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock; }, // 段 5：截图、测试用，摆一个刚赢的结算
+  demoWin(i, full) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; g.moves = full ? 1 : Math.min(g.moves, 1); g.over = true; g.won = true; g.reason = 'win'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); if (g.bigHp > 0 && g.bigCells && g.bigCells.length) { g.bigCells.forEach((k) => { g.board[k] = 0; }); g.bigHp = 0; } mode = 'over'; overAt = clock; }, // 新皮肤总复查：头目关摆的「刚赢」把头目也打掉（真赢头目时头目那 4 格清空）；原来头目还活着、停在开局先演那一跳之前的左上角，结算页暗层后面露半只灰头目 // 段 5：截图、测试用，摆一个刚赢的结算
   demoLose(i, pre) { CUT.clear(); newPetLevel(i); this.skipCuts(); CUT.clear(); mode = 'play'; if (pre) (0, eval)(pre.replace(/G\.g/g, 'window.__game.g')); g.over = true; g.won = false; g.reason = g.rush ? 'time' : 'stuck'; g._ended = false; endGame(); this.skipCuts(); CUT.clear(); mode = 'over'; overAt = clock - 0.4; },
   get version() { return VERSION; }, holdReset(sec) { resetDemo = sec === null ? null : Math.min(0.99, sec / (TIMING.resetHold / 1000)); }, pid: () => UP.pid(),
   get chapView() { return chapView; }, resetMap() { chapView = null; mapSeen = null; mapAnim = null; chapSlide = null; wheelFx = null; danFx = null; danPend = true; silAway = {}; o06 = null; }, get danFx() { return danFx; }, get danBusy() { return danBusy(); }, get silAway() { return silAway; }, get lossLook() { return g && g._look !== undefined ? { at: g._look, len: TIMING.retain.lossLook / 1000 } : null; }, get wheelFx() { return wheelFx; }, get chTint() { return CH.accentLine; }, // 新皮肤：每章同一张纸，换的是暗纹三格线的点缀色（第 278 条）

@@ -79,9 +79,25 @@ function main(files) {
   rows.forEach((r) => console.log(r.join(' | ')));
 }
 
+// 段 7：We分析摘要事件里的备用位 n1 / n2 / s1 解成人话（格式 test/uplink_spare.md）。用法：node tools/pull_uplog.js --spare level_end 4 7 wo
+//   或 node tools/pull_uplog.js --spare session_end 0 0 s390x844t47b34c296,51,87,32p3
+function spare(ev, n1, n2, s1) {
+  s1 = String(s1 || '');
+  if (ev === 'level_end') return { taught: Number(n1) || 0, wait: Number(n2), from: s1 === 'wo' ? '打开游戏' : s1 === 'wr' ? '上一关结算' : '没量到', text: '教学做对 ' + (Number(n1) || 0) + ' 项；' + (Number(n2) < 0 ? '关间等待没量到' : (s1 === 'wo' ? '打开游戏' : '上一关结算') + '到能拖 ' + n2 + ' 秒（只算前台）') };
+  if (ev === 'session_end') {
+    const m = s1.match(/^s(\d+)x(\d+)(?:t(\d+))?(?:b(\d+))?(?:c(\d+),(\d+),(\d+),(\d+))?(?:p([\d.]+))?/);
+    if (!m) return { unsure: Number(n1) || 0, text: '上传拿不准 ' + (Number(n1) || 0) + ' 段；没有屏幕数' };
+    const o = { unsure: Number(n1) || 0, W: +m[1], H: +m[2], top: +(m[3] || 0), bottom: +(m[4] || 0), capL: m[5] ? +m[5] : null, capT: m[6] ? +m[6] : null, capW: m[7] ? +m[7] : null, capH: m[8] ? +m[8] : null, dpr: m[9] ? +m[9] : null };
+    o.text = '屏 ' + o.W + '×' + o.H + ' · 栏 ' + o.top + ' · 底 ' + o.bottom + (o.capW !== null ? ' · 胶囊 左' + o.capL + ' 上' + o.capT + ' 宽' + o.capW + ' 高' + o.capH : '') + (o.dpr ? ' · 像素比 ' + o.dpr : '') + '；上传拿不准 ' + o.unsure + ' 段';
+    return o;
+  }
+  return { text: 'n1=' + n1 + ' n2=' + n2 + ' s1=' + s1 + '（这个事件的备用位还没用）' };
+}
+
 if (require.main === module) {
+  if (process.argv[2] === '--spare') { console.log(spare(process.argv[3], process.argv[4], process.argv[5], process.argv[6]).text); process.exit(0); }
   const files = process.argv.slice(2);
-  if (!files.length) { console.log('用法：node tools/pull_uplog.js 拉下来的日志.txt [更多文件…]'); process.exit(1); }
+  if (!files.length) { console.log('用法：node tools/pull_uplog.js 拉下来的日志.txt [更多文件…]　｜　node tools/pull_uplog.js --spare 事件名 n1 n2 s1'); process.exit(1); }
   main(files);
 }
-module.exports = { parse, join };
+module.exports = { parse, join, spare };

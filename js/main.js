@@ -130,7 +130,8 @@ function resumeRun(i) {
 // ---------- 画布和布局 ----------
 const scr = P.setup(onTouch);
 T.rec('o', VERSION, Math.round(scr.width), Math.round(scr.height), Math.round(Date.now() / 1000)); // 试玩记录：开游戏
-UP.start({ ver: VERSION, state: () => ({ stage: save.petStage, dan: save.dan, pets: save.pets, tester: save.tester ? 1 : 0, mode, lv: petIdx + 1 }) }); // 上传模块只读这几样，不碰存档
+UP.start({ ver: VERSION, state: () => ({ stage: save.petStage, dan: save.dan, pets: save.pets, tester: save.tester ? 1 : 0, mode, lv: petIdx + 1, taught: taughtOk(), scr: { W: LY.M.W, H: LY.M.H, top: LY.M.safe.top, bottom: LY.M.safe.bottom, cap: LY.M.safe.capsule, dpr } }) }); // 段 7：taught、scr 给备用位（test/uplink_spare.md）
+function taughtOk() { let n = 0; const t = save.taught || {}; for (const k in t) if (t[k] && t[k].ok) n++; return n; } // 局内局外教学一共做对过几项（持续想玩计划第二节「备用位」） // 上传模块只读这几样，不碰存档
 let ctx = scr.ctx; // let：过场要借现成的画法（petIcon、inkMonster）画到离屏画布上，见 withCtx
 const { width: W, height: H, dpr } = scr;
 D.init({ makeCanvas: P.makeCanvas, dpr }); ART.init({ makeCanvas: P.makeCanvas, dpr, loadImage: P.loadImage }); // 段 4：零件、宠物画到离屏小画布上缓存
@@ -949,6 +950,7 @@ function update(dt) {
   if (mode === 'play' && g && g.pets && g._mural && !g.over && !g.moves && clock > Math.max(enterAt + 0.9, (g._playAt || 0) + 0.4)) { const id = g._mural; g._mural = null; g._taughtMural = id; if (OLD_INTRO[id]) save.introSeen[OLD_INTRO[id]] = true; showClip(id, muralParams(id)); } // 段 6：壁画（只第一次，锁着），演完你点 ▶ 才开局先演
   if (mode === 'play' && g && g.pets && !g._openTried && !g._mural && !g.over && !g.moves && g.stage.firstAct && !g._opened && !g._openAt && !g._fastOpen) { g._openAt = Math.max(clock, enterAt + 0.9, (g._playAt || 0) + 0.4) + TIMING.reel.openWait / 1000; const spit = g.stage.firstAct.kind === 'spit'; g._handHide = spit ? 0 : g._openAt + 9; g._dragAt = g._openAt + 9; } // 段 6 第 9 步：开局先演的几关，盘面进场完停 400 再演，手上的块演完才滑上来
   if (mode === 'play' && g && g.pets && !g._openTried && !g._mural && !g.over && !g.moves && (!g._openAt || clock >= g._openAt)) { g._openTried = true; const oev = g.openingAct(); if (oev) { T.rec('A', oev.opening); for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juiceOpening(oev); } }
+  if (mode === 'play' && g && g.pets && !g._upReady && !g.over && !g._mural && !(g._dragAt && clock < g._dragAt) && !evoAnim && !live) { g._upReady = true; UP.ready(); } // 段 7（R-203 备用位）：这一关第一次能拖（条件和下面拖块那句一样），上传模块记「上一关结算到这一刻隔了几秒」
   if (mode === 'play' && g && g.rush && g.rushFixStart && !g._fixStarted) { g._fixStarted = true; playRushFix(g.rushFixStart, Math.max(clock, enterAt + 0.6) + 0.3); }
   if (mode === 'play' && g && g.rush && !g.over && !drag && g.rushStuck && g.rushStuck()) { g.rushRepair(); for (let k = 0; k < 81; k++) if (g.board[k] && !cellIn[k]) cellIn[k] = clock + ((k % 9) + Math.floor(k / 9)) * 0.01; T.rec('b', 'rushRepair'); } // 0.9.21 冲锋关万一卡住：整盘重铺（保险）
   if (mode === 'play' && g && !g.over && P.now() >= stopUntil) {
@@ -1711,7 +1713,8 @@ function drawOver() {
   return drawPetOver(); // 0.9.25 只剩宠物关
 }
 function drawAd() { // 段 6（第 113 条「无字无倒计时」）：小电视 + 外面一圈黄铜环转满（占位 3 秒），不出数字
-  { const RV = PAL.roles(false); ctx.fillStyle = PAL.a(RV.veil, RV.veilAlpha); ctx.fillRect(0, 0, W, H); D.rec('adVeil', 0, 0, W, H, { col: RV.veil, a: RV.veilAlpha }); } // 新皮肤收尾块（第 289 条）：暗层 = 纸底六成，和结算页、关牌一样（原来墨线 90%）
+  buttons = buttons.filter((b) => b.id === 'snap'); // 段 7：看广告那 3 秒底下的按钮都点不到（暗层几乎不透，看不见的按钮不许点）
+  { const RV = PAL.roles(false); ctx.fillStyle = PAL.a(RV.veil, RV.adVeilAlpha); ctx.fillRect(0, 0, W, H); D.rec('adVeil', 0, 0, W, H, { col: RV.veil, a: RV.adVeilAlpha }); } // 段 7：暗层 = 纸底 94%（新皮肤收尾块是六成，结算板透出来太多），底下只隐约看得到盘
   const k = Math.max(0, Math.min(1, 1 - (ad.until - clock) / C.adSec)), cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.16;
   ctx.lineWidth = 8; ctx.strokeStyle = PAL.greyDim; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = PAL.brass.lit; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
@@ -2183,6 +2186,7 @@ let copyMsg = null; // 「复制试玩记录」之后的一句提示
 // 结算页底下也放一个。正式上线把 PLAYTEST 改成 false，结算页的就不出了（设置里的留着）
 let PLAYTEST = true; // 段 5：测试里 G.setPlaytest(false) 看正式版的样子（笔、试玩记录那一块都没有）
 function copyPlayLog() {
+  if (!PLAYTEST) return; // 段 7（R-201、R-202）：剪贴板是隐私接口，提审版（PLAYTEST = false）走不到这里；按钮也只在 if (PLAYTEST) 里画
   const n = (save.playLog || []).length;
   P.copyText(T.exportText({ ver: VERSION, log: save.playLog || [] }), (ok, why) => {
     copyMsg = { text: ok === true ? '已复制 ' + n + ' 局，粘到微信发回来' : ok === 'box' ? '在弹出的框里复制' : ok === 'modal' ? '弹窗里长按全选拷贝，一段段发回来' : '复制失败：' + String(why || '原因不明').slice(0, 24), t: clock, dur: ok === true ? 2.5 : 8 };
@@ -2196,6 +2200,7 @@ const LI = require('./logimg.js');
 // 只带新版第一章以后的记录（一般 1–2 页）。Cc 存图后 tools/decode_log_image.py 图1 图2 … 解开
 let logPages = null; // { pages, i, cell, rows, from }
 function sendPlayLog() {
+  if (!PLAYTEST) return; // 段 7（R-201）：提审版没有这个按钮
   const topH = 64, botH = 96;
   const cell = Math.max(4, Math.floor((W * dpr - 24 * dpr) / (LI.PCOLS + 4)));
   const rows = Math.max(20, Math.floor(((H - topH - botH) * dpr) / cell) - 4);
@@ -3949,7 +3954,7 @@ function frameBody() {
     if (flash > 0) edgeFlash(Math.round(Math.min(1, flash) * 40), 'flash');
     if (mode === 'play' && g && g.rush && !g.over) rushBoardFrame(rushPlayPulse());
     if (mode === 'over' || mode === 'start') buttons = buttons.filter((b) => b.id === 'snap' || (mode === 'over' && b.id === 'map')); // 段 5：盖在关里上面的板 / 牌：底下关里的按钮不再点得到（结算时左上角回章页照旧能点）
-    if (mode === 'over' || (mode === 'ad' && result)) drawOver();
+    if (mode === 'over') drawOver(); // 段 7：广告页底下不再画结算板（新皮肤后纸底六成透出结算板，小电视压在上面乱）
     if (mode === 'start') { const rb = rushCardBeat(); ctx.save(); if (rb) ctx.translate(rb.x * 1.4, rb.y * 1.4); drawStartCard(); ctx.restore(); }
     if (mode === 'ad') drawAd();
   }

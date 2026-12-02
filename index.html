@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = '12836b6ac6ab';</script>
+<script>window.__BUILD = 'ed961c143e79';</script>
 <script>
 // 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
 window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
@@ -1646,7 +1646,7 @@ module.exports = { levelInfo, waveTotal, MON_CHAR };
 __def("js/logimg.js", function (module, exports, require) {
 // 试玩记录 → 一张黑白小方格的图（0.9.17，Cc 11-27：「测试结果转发的按钮一定要一定要修好啊！一定要让我朋友可以把测试结果转发给我」）
 // 为什么是图：微信小游戏不能发文件；复制要后台声明「剪贴板」隐私接口才放行；分段弹窗太累。
-// 但 wx.showShareImageMenu 能把一张图直接「发送给朋友」。所以把压缩好的记录（JGX1:… 那串字）画成黑白方格，
+// 但微信的发图菜单能把一张图直接「发送给朋友」（段 7：发图属于相册类隐私接口，platform.js 里那段已删；现在只用截屏页 drawPage）。所以把压缩好的记录（JGX1:… 那串字）画成黑白方格，
 // 朋友点一下 → 选 Cc → 发送；Cc 把图存下来，用 tools/decode_log_image.py 解回原来那串字，再走 test/decode_log.js。
 //
 // 图的样子（从上往下）：
@@ -1871,7 +1871,8 @@ function resumeRun(i) {
 // ---------- 画布和布局 ----------
 const scr = P.setup(onTouch);
 T.rec('o', VERSION, Math.round(scr.width), Math.round(scr.height), Math.round(Date.now() / 1000)); // 试玩记录：开游戏
-UP.start({ ver: VERSION, state: () => ({ stage: save.petStage, dan: save.dan, pets: save.pets, tester: save.tester ? 1 : 0, mode, lv: petIdx + 1 }) }); // 上传模块只读这几样，不碰存档
+UP.start({ ver: VERSION, state: () => ({ stage: save.petStage, dan: save.dan, pets: save.pets, tester: save.tester ? 1 : 0, mode, lv: petIdx + 1, taught: taughtOk(), scr: { W: LY.M.W, H: LY.M.H, top: LY.M.safe.top, bottom: LY.M.safe.bottom, cap: LY.M.safe.capsule, dpr } }) }); // 段 7：taught、scr 给备用位（test/uplink_spare.md）
+function taughtOk() { let n = 0; const t = save.taught || {}; for (const k in t) if (t[k] && t[k].ok) n++; return n; } // 局内局外教学一共做对过几项（持续想玩计划第二节「备用位」） // 上传模块只读这几样，不碰存档
 let ctx = scr.ctx; // let：过场要借现成的画法（petIcon、inkMonster）画到离屏画布上，见 withCtx
 const { width: W, height: H, dpr } = scr;
 D.init({ makeCanvas: P.makeCanvas, dpr }); ART.init({ makeCanvas: P.makeCanvas, dpr, loadImage: P.loadImage }); // 段 4：零件、宠物画到离屏小画布上缓存
@@ -2690,6 +2691,7 @@ function update(dt) {
   if (mode === 'play' && g && g.pets && g._mural && !g.over && !g.moves && clock > Math.max(enterAt + 0.9, (g._playAt || 0) + 0.4)) { const id = g._mural; g._mural = null; g._taughtMural = id; if (OLD_INTRO[id]) save.introSeen[OLD_INTRO[id]] = true; showClip(id, muralParams(id)); } // 段 6：壁画（只第一次，锁着），演完你点 ▶ 才开局先演
   if (mode === 'play' && g && g.pets && !g._openTried && !g._mural && !g.over && !g.moves && g.stage.firstAct && !g._opened && !g._openAt && !g._fastOpen) { g._openAt = Math.max(clock, enterAt + 0.9, (g._playAt || 0) + 0.4) + TIMING.reel.openWait / 1000; const spit = g.stage.firstAct.kind === 'spit'; g._handHide = spit ? 0 : g._openAt + 9; g._dragAt = g._openAt + 9; } // 段 6 第 9 步：开局先演的几关，盘面进场完停 400 再演，手上的块演完才滑上来
   if (mode === 'play' && g && g.pets && !g._openTried && !g._mural && !g.over && !g.moves && (!g._openAt || clock >= g._openAt)) { g._openTried = true; const oev = g.openingAct(); if (oev) { T.rec('A', oev.opening); for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juiceOpening(oev); } }
+  if (mode === 'play' && g && g.pets && !g._upReady && !g.over && !g._mural && !(g._dragAt && clock < g._dragAt) && !evoAnim && !live) { g._upReady = true; UP.ready(); } // 段 7（R-203 备用位）：这一关第一次能拖（条件和下面拖块那句一样），上传模块记「上一关结算到这一刻隔了几秒」
   if (mode === 'play' && g && g.rush && g.rushFixStart && !g._fixStarted) { g._fixStarted = true; playRushFix(g.rushFixStart, Math.max(clock, enterAt + 0.6) + 0.3); }
   if (mode === 'play' && g && g.rush && !g.over && !drag && g.rushStuck && g.rushStuck()) { g.rushRepair(); for (let k = 0; k < 81; k++) if (g.board[k] && !cellIn[k]) cellIn[k] = clock + ((k % 9) + Math.floor(k / 9)) * 0.01; T.rec('b', 'rushRepair'); } // 0.9.21 冲锋关万一卡住：整盘重铺（保险）
   if (mode === 'play' && g && !g.over && P.now() >= stopUntil) {
@@ -3452,7 +3454,8 @@ function drawOver() {
   return drawPetOver(); // 0.9.25 只剩宠物关
 }
 function drawAd() { // 段 6（第 113 条「无字无倒计时」）：小电视 + 外面一圈黄铜环转满（占位 3 秒），不出数字
-  { const RV = PAL.roles(false); ctx.fillStyle = PAL.a(RV.veil, RV.veilAlpha); ctx.fillRect(0, 0, W, H); D.rec('adVeil', 0, 0, W, H, { col: RV.veil, a: RV.veilAlpha }); } // 新皮肤收尾块（第 289 条）：暗层 = 纸底六成，和结算页、关牌一样（原来墨线 90%）
+  buttons = buttons.filter((b) => b.id === 'snap'); // 段 7：看广告那 3 秒底下的按钮都点不到（暗层几乎不透，看不见的按钮不许点）
+  { const RV = PAL.roles(false); ctx.fillStyle = PAL.a(RV.veil, RV.adVeilAlpha); ctx.fillRect(0, 0, W, H); D.rec('adVeil', 0, 0, W, H, { col: RV.veil, a: RV.adVeilAlpha }); } // 段 7：暗层 = 纸底 94%（新皮肤收尾块是六成，结算板透出来太多），底下只隐约看得到盘
   const k = Math.max(0, Math.min(1, 1 - (ad.until - clock) / C.adSec)), cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.16;
   ctx.lineWidth = 8; ctx.strokeStyle = PAL.greyDim; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = PAL.brass.lit; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
@@ -3924,6 +3927,7 @@ let copyMsg = null; // 「复制试玩记录」之后的一句提示
 // 结算页底下也放一个。正式上线把 PLAYTEST 改成 false，结算页的就不出了（设置里的留着）
 let PLAYTEST = true; // 段 5：测试里 G.setPlaytest(false) 看正式版的样子（笔、试玩记录那一块都没有）
 function copyPlayLog() {
+  if (!PLAYTEST) return; // 段 7（R-201、R-202）：剪贴板是隐私接口，提审版（PLAYTEST = false）走不到这里；按钮也只在 if (PLAYTEST) 里画
   const n = (save.playLog || []).length;
   P.copyText(T.exportText({ ver: VERSION, log: save.playLog || [] }), (ok, why) => {
     copyMsg = { text: ok === true ? '已复制 ' + n + ' 局，粘到微信发回来' : ok === 'box' ? '在弹出的框里复制' : ok === 'modal' ? '弹窗里长按全选拷贝，一段段发回来' : '复制失败：' + String(why || '原因不明').slice(0, 24), t: clock, dur: ok === true ? 2.5 : 8 };
@@ -3937,6 +3941,7 @@ const LI = require('./logimg.js');
 // 只带新版第一章以后的记录（一般 1–2 页）。Cc 存图后 tools/decode_log_image.py 图1 图2 … 解开
 let logPages = null; // { pages, i, cell, rows, from }
 function sendPlayLog() {
+  if (!PLAYTEST) return; // 段 7（R-201）：提审版没有这个按钮
   const topH = 64, botH = 96;
   const cell = Math.max(4, Math.floor((W * dpr - 24 * dpr) / (LI.PCOLS + 4)));
   const rows = Math.max(20, Math.floor(((H - topH - botH) * dpr) / cell) - 4);
@@ -5690,7 +5695,7 @@ function frameBody() {
     if (flash > 0) edgeFlash(Math.round(Math.min(1, flash) * 40), 'flash');
     if (mode === 'play' && g && g.rush && !g.over) rushBoardFrame(rushPlayPulse());
     if (mode === 'over' || mode === 'start') buttons = buttons.filter((b) => b.id === 'snap' || (mode === 'over' && b.id === 'map')); // 段 5：盖在关里上面的板 / 牌：底下关里的按钮不再点得到（结算时左上角回章页照旧能点）
-    if (mode === 'over' || (mode === 'ad' && result)) drawOver();
+    if (mode === 'over') drawOver(); // 段 7：广告页底下不再画结算板（新皮肤后纸底六成透出结算板，小电视压在上面乱）
     if (mode === 'start') { const rb = rushCardBeat(); ctx.save(); if (rb) ctx.translate(rb.x * 1.4, rb.y * 1.4); drawStartCard(); ctx.restore(); }
     if (mode === 'ad') drawAd();
   }
@@ -6157,7 +6162,7 @@ const LIGHT = {
   stone: A.stone, stoneLine: A.stoneLine,
   monBody: A.inkBody, monHorn: A.horn, monEye: A.eyeWhite, monPupil: A.eyePupil, drip: A.inkDrip,
   no: A.no, noLine: A.noLine,
-  veil: A.paper, veilAlpha: 0.6, // 浮起来的卡后面盖一层：纸底色六成（第五节第 2 条）
+  veil: A.paper, veilAlpha: 0.6, adVeilAlpha: 0.94, // adVeilAlpha：广告页那层几乎不透（段 7，底下不画结算板）； 浮起来的卡后面盖一层：纸底色六成（第五节第 2 条）
 };
 const DARK = {
   paper: A.inkBody, cellDark: '#3A2742', cellLight: '#43304C', board: '#3A2742', panel: '#3A2742', gridLine: '#523B5B',
@@ -6166,7 +6171,7 @@ const DARK = {
   stone: '#6E5866', stoneLine: A.deep,
   monBody: A.horn, monHorn: A.horn, monEye: A.eyeWhite, monPupil: A.eyePupil, drip: A.inkDrip, // 转暗时墨怪反过来：玫红身体，眼睛不变
   no: '#523B5B', noLine: '#3A2742',
-  veil: A.deep, veilAlpha: 0.55,
+  veil: A.deep, veilAlpha: 0.55, adVeilAlpha: 0.94, // adVeilAlpha：和平时同一套键（skin_paper S101）；广告页只用平时那套
 };
 const roles = (dark) => (dark ? DARK : LIGHT);
 
@@ -8064,9 +8069,8 @@ function copyText(str, ok, title) {
     try { showCopyBox(str, title); cb('box'); } catch (e2) { cb(false); }
   }
 }
-// 把一张画好的图「发送给朋友」（0.9.17：试玩记录画成方格图发给 Cc，见 js/logimg.js）
-// 微信：画布 → 临时 png → wx.showShareImageMenu（弹出「发送给朋友 / 收藏 / 保存」）。cb(true) 弹出来了，cb(false, 原因) 没弹出来
-// 网页：盖一层，上面是这张图，长按图片就能发送 / 保存
+// 段 7（R-202）：原来这里有 shareImage（画布存图 → 微信发图菜单，相册类隐私接口）。0.9.19 起试玩记录改成截屏页，它早就没人调了；
+// 单机隐私指引没声明相册，删掉，代码里一个相册接口都不留（test/privacy_api.js 查）
 // 0.9.19：微信的隐私接口（剪贴板、相册）先走一遍官方的「同意隐私」弹窗；后台《用户隐私保护指引》里声明了才放行（没声明会报 no privacy api permission）
 function withPrivacy(fn, fail) {
   try {
@@ -8075,42 +8079,6 @@ function withPrivacy(fn, fail) {
   fn();
 }
 function openPrivacy() { try { if (isWx && wx.openPrivacyContract) wx.openPrivacyContract({}); } catch (e) { /* */ } }
-function shareImage(canvas, cb) {
-  const done = (v, why) => cb && cb(v, why);
-  try {
-    if (isWx) {
-      if (!cb || !cb._p) { const cb2 = (v, why) => done(v, why); cb2._p = true; return withPrivacy(() => shareImage(canvas, cb2), (why) => done(false, why)); }
-      if (typeof wx.showShareImageMenu !== 'function') return done(false, '微信版本太老，没有发图功能');
-      canvas.toTempFilePath({
-        x: 0, y: 0, width: canvas.width, height: canvas.height, destWidth: canvas.width, destHeight: canvas.height, fileType: 'png',
-        success: (r) => wx.showShareImageMenu({ path: r.tempFilePath, success: () => done(true), fail: (e) => done(false, (e && e.errMsg) || '取消了') }),
-        fail: (e) => done(false, '图没存下来：' + ((e && e.errMsg) || '')),
-      });
-      return;
-    }
-    const old = document.getElementById('shareImgBox');
-    if (old) old.remove();
-    const box = document.createElement('div');
-    box.id = 'shareImgBox';
-    box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(8,10,24,0.97);display:flex;flex-direction:column;align-items:center;padding:16px;gap:10px;overflow:auto;font-family:"PingFang SC",sans-serif;color:#f3e6c8;';
-    const tip = document.createElement('div');
-    tip.textContent = '长按下面这张图 → 发送给朋友（发给 Cc）或保存到相册再发';
-    tip.style.cssText = 'font-size:15px;line-height:1.5;text-align:center;';
-    const img = document.createElement('img');
-    img.id = 'shareImg';
-    img.src = canvas.toDataURL('image/png');
-    img.style.cssText = 'width:100%;max-width:540px;background:#fff;';
-    const close = document.createElement('button');
-    close.textContent = '关闭';
-    close.style.cssText = 'height:48px;width:160px;font-size:18px;border:none;border-radius:12px;background:#3a3550;color:#f3e6c8;flex:none;';
-    close.addEventListener('click', () => box.remove());
-    box.appendChild(tip); box.appendChild(img); box.appendChild(close);
-    document.body.appendChild(box);
-    done(true);
-  } catch (e) {
-    done(false, String((e && e.message) || e));
-  }
-}
 // 让玩家打一句话（试玩「记一下」用）：微信用可输入的弹窗，网页用 prompt。取消或不写 → cb('')
 function askText(title, hint, cb) {
   try {
@@ -8199,7 +8167,7 @@ function enableShare(title, image, imageSq) {
     return true;
   } catch (e) { return false; }
 }
-module.exports = { enableShare, soundLog, onError, askText, onVisibility, copyText, shareImage, isWx, setup, urlFlag, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy, setDiag, wxInfo, report, rtLog, rtTag, netState, onNet, onRejection, onMemory };
+module.exports = { enableShare, soundLog, onError, askText, onVisibility, copyText, isWx, setup, urlFlag, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy, setDiag, wxInfo, report, rtLog, rtTag, netState, onNet, onRejection, onMemory };
 
 });
 __def("js/reel.js", function (module, exports, require) {
@@ -9459,14 +9427,37 @@ Object.keys(FIELDS).forEach((k) => { SPEC[k] = FIELDS[k].split(' ').map((f) => [
 // 照字段表整理：多的扔掉，少的补 0 / 空，数一律取整
 function shape(name, d) {
   const out = {};
-  SPEC[name].forEach(([k, isNum]) => { const v = d[k]; out[k] = isNum ? (Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0) : String(v === undefined || v === null ? '' : v).slice(0, 120); });
+  SPEC[name].forEach(([k, isNum]) => { const v = d[k]; out[k] = isNum ? (Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0) : String(v === undefined || v === null ? '' : v).slice(0, k === 's1' ? S1_MAX : 120); });
   return out;
 }
+
+// ---------- 段 7：备用位（R-183、R-203；持续想玩计划第二节「备用位还缺什么」）。格式说明：test/uplink_spare.md ----------
+// FIELDS 冻结（test/fields_freeze.js）：要多记只用 n1 / n2 / s1。一个备用位定了意思就不再改，s1 是「小包」，以后只往里加记号。
+//   level_end   n1 = 到这一关结束，局内局外教学一共做对过几项（0–28）
+//               n2 = 上一关结算（这次打开的第一关：从打开游戏）到这一关第一次能拖，隔了几秒；只算在前台的时间；没量到 = -1
+//               s1 = 'w' + 'r'（从上一关结算起算）/ 'o'（这次打开的第一关，从打开游戏起算，冷启动）
+//   session_end s1 = 屏幕和胶囊（真机核布局用，R-183）：s宽x高 t状态栏 b底部横杠 c胶囊左,上,宽,高 p像素比，都是逻辑像素取整，例 s390x844t47b34c296,51,87,32p3
+const S1_MAX = 40; // 「字」最长写多少文档里没写：先控制在 40 个字符以内（持续想玩计划第二节），真机试过再定
+const WAIT_MAX = 3600; // 关间等待最多记 1 小时
+const int = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(9999, n)) : 0; };
+function packScreen(sc) {
+  if (!sc || typeof sc !== 'object') return '';
+  const c = sc.cap || null, r = Number(sc.dpr);
+  const parts = ['s' + int(sc.W) + 'x' + int(sc.H), 't' + int(sc.top), 'b' + int(sc.bottom)];
+  if (c && Number.isFinite(Number(c.left)) && Number.isFinite(Number(c.right))) parts.push('c' + int(c.left) + ',' + int(c.top) + ',' + int(c.right - c.left) + ',' + int(c.bottom - c.top));
+  if (Number.isFinite(r) && r > 0) parts.push('p' + Math.round(Math.min(r, 9) * 100) / 100);
+  let out = '';
+  for (const p of parts) { if ((out + p).length > S1_MAX) break; out += p; } // 超了就从后往前丢整段（像素比先丢），不切半个数
+  return out;
+}
+function packWait(src) { return src === 'o' || src === 'r' ? 'w' + src : ''; }
 
 let st = null, opts = null, info = { env: '', plat: '', sdk: '' };
 let live = false, sending = true, visible = true, online = true, timer = null;
 let sends = 0, sums = 0, errs = 0, diags = 0, lastSendAt = -1e15, lastCut = 0, booted = false, primed = false;
 let stint = null, lvl = { idle: 0, hides: 0 };
+let fgAcc = 0, fgSince = 0, mark = { fg: 0, src: 'o' }, wait = null; // 段 7：只算前台的钟；上一关结算（或打开游戏）那一刻；这一关量到的等待 { lv, n2, s1 }
+const fgNow = () => fgAcc + (visible ? now() - fgSince : 0);
 const sent = []; // 这次打开发出去的东西（测试看）：[种类, ...]
 
 const now = () => Date.now();
@@ -9578,13 +9569,14 @@ function topLv() { const p = (state().pets) || {}; let m = 0; Object.keys(p).for
 
 function onHide() {
   if (!visible) return;
+  fgAcc += now() - fgSince;
   visible = false;
   const s = state();
   petDiff();
   sum('session_end', {
     secs: (now() - stint.t) / 1000, levels: stint.levels, wins: stint.wins, stage: s.stage, dan: s.dan, pets: Object.keys(s.pets || {}).length, toplv: topLv(), feeds: stint.feeds,
     nth: st.opens, day: dayNo(), last: s.mode, lastlv: s.mode === 'play' || s.mode === 'over' ? s.lv : 0, errs: stint.errs, upq: st.q.length, uplost: st.lost,
-    plat: info.plat, sdk: info.sdk, tester: s.tester, n1: st.unsure,
+    plat: info.plat, sdk: info.sdk, tester: s.tester, n1: st.unsure, s1: packScreen(s.scr),
   });
   // 发出去还没确认的：人走了，算没确认，下次再发
   st.q.forEach((it) => { it.a = 0; });
@@ -9598,6 +9590,7 @@ function onHide() {
 function onShow() {
   if (visible) return;
   visible = true;
+  fgSince = now();
   stint = { t: now(), levels: 0, wins: 0, errs: 0, feeds: 0 };
   P.netState((v) => { online = v; });
   schedule(FIRST);
@@ -9656,6 +9649,7 @@ function start(o) {
     if (info.plat === 'devtools') return; // 开发者工具里不传，免得 Kira 自己测的混进去
     st = loadState();
     stint = { t: now(), levels: 0, wins: 0, errs: 0, feeds: 0 };
+    fgAcc = 0; fgSince = now(); mark = { fg: 0, src: 'o' }; wait = null;
     live = true;
     P.rtTag(st.pid);
     persist();
@@ -9682,11 +9676,18 @@ function levelEnd(row, gg) {
       pet: row.pet, petlv: row.petLv, first: row.won && gg && gg._settleInfo && !gg._settleInfo.petReplay ? 1 : 0, skills: row.skills, rescues: row.rescues, ads: row.ads,
       wave: row.wave, lent: row.lent, resumed: row.resumed, rush: row.rushSec, fclr: row.firstClear, fgoal: row.firstGoal, dry: row.maxDry, pgoal: row.petGoals, mgoal: row.myGoals,
       idle: lvl.idle, hides: lvl.hides, tester: s.tester, seq: lastCut, late: 0,
+      n1: s.taught, n2: wait && wait.lv === lv ? wait.n2 : -1, s1: wait && wait.lv === lv ? wait.s1 : '',
     };
+    mark = { fg: fgNow(), src: 'r' }; // 下一关的等待从这一刻（结算）起算；wait 留着：看广告救回来再打完，报的还是这一关开头那次等待
     if (d.res === 'lose') { st.pend = { d, at: now() }; persist(); } else reportLevel(d, 0);
     petDiff();
     persist();
   } catch (e) { /* */ }
+}
+// 段 7：main.js 在这一关第一次能拖的那一帧调一次
+function ready() {
+  if (!live) return;
+  try { wait = { lv: state().lv, n2: Math.min(WAIT_MAX, Math.max(0, Math.round((fgNow() - mark.fg) / 1000))), s1: packWait(mark.src) }; } catch (e) { /* */ }
 }
 function flushPend() { if (st && st.pend) { const p = st.pend; st.pend = null; reportLevel(p.d, p.at); persist(); } }
 function reportLevel(d, at) {
@@ -9698,7 +9699,7 @@ function reportLevel(d, at) {
   sum('level_end', d);
 }
 
-module.exports = { start, levelEnd, pid: () => (st ? st.pid : ''), FIELDS, SPEC, ON, _st: () => st, _sent: sent, _tick: () => { if (timer) { clearTimeout(timer); timer = null; } tick(); }, _live: () => live };
+module.exports = { start, levelEnd, ready, packScreen, packWait, S1_MAX, pid: () => (st ? st.pid : ''), FIELDS, SPEC, ON, _st: () => st, _sent: sent, _tick: () => { if (timer) { clearTimeout(timer); timer = null; } tick(); }, _live: () => live };
 
 });
 __require('')('./game.js');

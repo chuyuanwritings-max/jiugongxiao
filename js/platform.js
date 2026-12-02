@@ -388,9 +388,8 @@ function copyText(str, ok, title) {
     try { showCopyBox(str, title); cb('box'); } catch (e2) { cb(false); }
   }
 }
-// 把一张画好的图「发送给朋友」（0.9.17：试玩记录画成方格图发给 Cc，见 js/logimg.js）
-// 微信：画布 → 临时 png → wx.showShareImageMenu（弹出「发送给朋友 / 收藏 / 保存」）。cb(true) 弹出来了，cb(false, 原因) 没弹出来
-// 网页：盖一层，上面是这张图，长按图片就能发送 / 保存
+// 段 7（R-202）：原来这里有 shareImage（画布存图 → 微信发图菜单，相册类隐私接口）。0.9.19 起试玩记录改成截屏页，它早就没人调了；
+// 单机隐私指引没声明相册，删掉，代码里一个相册接口都不留（test/privacy_api.js 查）
 // 0.9.19：微信的隐私接口（剪贴板、相册）先走一遍官方的「同意隐私」弹窗；后台《用户隐私保护指引》里声明了才放行（没声明会报 no privacy api permission）
 function withPrivacy(fn, fail) {
   try {
@@ -399,42 +398,6 @@ function withPrivacy(fn, fail) {
   fn();
 }
 function openPrivacy() { try { if (isWx && wx.openPrivacyContract) wx.openPrivacyContract({}); } catch (e) { /* */ } }
-function shareImage(canvas, cb) {
-  const done = (v, why) => cb && cb(v, why);
-  try {
-    if (isWx) {
-      if (!cb || !cb._p) { const cb2 = (v, why) => done(v, why); cb2._p = true; return withPrivacy(() => shareImage(canvas, cb2), (why) => done(false, why)); }
-      if (typeof wx.showShareImageMenu !== 'function') return done(false, '微信版本太老，没有发图功能');
-      canvas.toTempFilePath({
-        x: 0, y: 0, width: canvas.width, height: canvas.height, destWidth: canvas.width, destHeight: canvas.height, fileType: 'png',
-        success: (r) => wx.showShareImageMenu({ path: r.tempFilePath, success: () => done(true), fail: (e) => done(false, (e && e.errMsg) || '取消了') }),
-        fail: (e) => done(false, '图没存下来：' + ((e && e.errMsg) || '')),
-      });
-      return;
-    }
-    const old = document.getElementById('shareImgBox');
-    if (old) old.remove();
-    const box = document.createElement('div');
-    box.id = 'shareImgBox';
-    box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(8,10,24,0.97);display:flex;flex-direction:column;align-items:center;padding:16px;gap:10px;overflow:auto;font-family:"PingFang SC",sans-serif;color:#f3e6c8;';
-    const tip = document.createElement('div');
-    tip.textContent = '长按下面这张图 → 发送给朋友（发给 Cc）或保存到相册再发';
-    tip.style.cssText = 'font-size:15px;line-height:1.5;text-align:center;';
-    const img = document.createElement('img');
-    img.id = 'shareImg';
-    img.src = canvas.toDataURL('image/png');
-    img.style.cssText = 'width:100%;max-width:540px;background:#fff;';
-    const close = document.createElement('button');
-    close.textContent = '关闭';
-    close.style.cssText = 'height:48px;width:160px;font-size:18px;border:none;border-radius:12px;background:#3a3550;color:#f3e6c8;flex:none;';
-    close.addEventListener('click', () => box.remove());
-    box.appendChild(tip); box.appendChild(img); box.appendChild(close);
-    document.body.appendChild(box);
-    done(true);
-  } catch (e) {
-    done(false, String((e && e.message) || e));
-  }
-}
 // 让玩家打一句话（试玩「记一下」用）：微信用可输入的弹窗，网页用 prompt。取消或不写 → cb('')
 function askText(title, hint, cb) {
   try {
@@ -523,4 +486,4 @@ function enableShare(title, image, imageSq) {
     return true;
   } catch (e) { return false; }
 }
-module.exports = { enableShare, soundLog, onError, askText, onVisibility, copyText, shareImage, isWx, setup, urlFlag, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy, setDiag, wxInfo, report, rtLog, rtTag, netState, onNet, onRejection, onMemory };
+module.exports = { enableShare, soundLog, onError, askText, onVisibility, copyText, isWx, setup, urlFlag, makeCanvas, loadImage, now, nextFrame, vibrate, showRewardedAd, load, save, exposeForTest, sound, unlockAudio, setMuted, warmSounds, bgm, openPrivacy, setDiag, wxInfo, report, rtLog, rtTag, netState, onNet, onRejection, onMemory };

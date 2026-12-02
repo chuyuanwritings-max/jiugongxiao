@@ -235,6 +235,40 @@ const queue = (ph) => ph.UP._st().q;
   console.log((ms <= 8 ? '✓' : '△') + ' U13 一关 240 条，压缩加发送一次 ' + ms.toFixed(1) + ' 毫秒（超 8 毫秒算黄，不算没过）');
 }
 
+// U14–U17 段 7 备用位（R-183、R-203；格式 test/uplink_spare.md）
+{
+  const ph = phone().boot();
+  const le = () => ph.events.filter((e) => e.n === 'level_end');
+  ph.S.taught = 4;
+  ph.advance(7400); ph.S.lv = 1; ph.UP.ready(); // 冷启动：打开 7.4 秒后第一关能拖
+  ph.level(1, 6, true);
+  let d = le()[0] && le()[0].d;
+  ok(d && d.n1 === 4 && d.n2 === 7 && d.s1 === 'wo', 'U14 冷启动那一关：n1 = 做对过几项教学 4，n2 = 打开到能拖 7 秒，s1 = wo（' + JSON.stringify(d && [d.n1, d.n2, d.s1]) + '）');
+  // 结算后 5 秒切后台，后台 10 分钟，回来 6 秒后下一关能拖：只算前台 5 + 6 = 11 秒（ph.level 结束后已过了 2 秒）
+  ph.advance(3000); ph.hide(); ph.advance(600000); ph.show(); ph.advance(6000);
+  ph.S.taught = 6; ph.S.lv = 2; ph.UP.ready(); ph.level(2, 6, true);
+  d = le()[1] && le()[1].d;
+  ok(d && d.n1 === 6 && d.n2 === 11 && d.s1 === 'wr', 'U15 关间等待只算前台：结算 → 切走 10 分钟 → 回来能拖 = 11 秒，s1 = wr（' + JSON.stringify(d && [d.n2, d.s1]) + '）');
+  ph.advance(2 * 3600 * 1000); ph.S.lv = 3; ph.UP.ready(); ph.level(3, 6, false); ph.T.rec('a', 'revive'); ph.level(3, 4, true);
+  d = le()[2] && le()[2].d;
+  ok(d && d.lv === 3 && d.n2 === 3600, 'U16 等太久封顶 3600 秒；看广告救回来再赢，报的还是开头那次等待（' + (d && d.n2) + '）');
+  ph.S.lv = 4; ph.level(4, 6, true); // 这一关没量到能拖
+  d = le()[3] && le()[3].d;
+  ok(d && d.n2 === -1 && d.s1 === '', 'U16b 没量到能拖的那一关 n2 = -1、s1 空，不借上一关的数');
+  ph.S.scr = { W: 390, H: 844, top: 47, bottom: 34, cap: { left: 296, top: 51, right: 383, bottom: 83 }, dpr: 3 };
+  ph.hide();
+  const se = ph.events.filter((e) => e.n === 'session_end').pop();
+  ok(se && se.d.s1 === 's390x844t47b34c296,51,87,32p3' && se.d.n1 === 0, 'U17 session_end s1 = 屏幕和胶囊（' + (se && se.d.s1) + '），n1 照旧记上传体检');
+  const UP = ph.UP, ext = UP.packScreen({ W: 99999, H: 99999, top: 99999, bottom: 99999, cap: { left: 99999, top: 99999, right: 199999, bottom: 199999 }, dpr: 2.7512 });
+  const vps = [[375, 667, 20, 0, 2], [390, 844, 47, 34, 3], [412, 915, 24, 0, 2.625], [430, 932, 59, 34, 3]].map(([W, H, top, bottom, dpr]) => UP.packScreen({ W, H, top, bottom, cap: { left: W - 94, top: top + 4, right: W - 7, bottom: top + 36 }, dpr }));
+  ok(vps.every((x) => x.length <= UP.S1_MAX && /^s\d+x\d+t\d+b\d+c\d+,\d+,\d+,\d+p[\d.]+$/.test(x)) && ext.length <= 40 && /^s9999x9999t9999b9999c/.test(ext), 'U17b 屏幕小包 ≤ 40 字：四种屏 ' + vps.map((x) => x.length).join('/') + ' 字，极端值 ' + ext.length + ' 字（' + ext + '）');
+  ok(UP.packScreen(null) === '' && UP.packScreen({ W: 390, H: 844 }) === 's390x844t0b0' && UP.packWait('o') === 'wo' && UP.packWait('x') === '', 'U17c 缺数据不报错：没屏幕 = 空，没胶囊就不写 c 段');
+  // 解码工具认得
+  const dec = PULL.spare('session_end', 0, 0, se.d.s1);
+  ok(dec && dec.W === 390 && dec.capW === 87 && dec.dpr === 3 && PULL.spare('level_end', 4, 7, 'wo').from === '打开游戏', 'U17d tools/pull_uplog.js 的 spare() 解得回来：' + JSON.stringify(dec));
+  // 字段超长也截在 40
+}
+
 Date.now = realNow; global.setTimeout = realST; global.clearTimeout = realCT;
 console.log('\n' + pass + ' 项通过，' + fail + ' 项没过');
 process.exit(fail ? 1 : 0);

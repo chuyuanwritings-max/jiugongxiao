@@ -1,0 +1,15 @@
+{
+  "_说明": "uplink.js 的 FIELDS 冻结快照（段 7，台账 R-203，全量设计第 264 条）。和 We 分析后台建好的属性一字不差；改了 test/fields_freeze.js 就红。要多记只用 n1 / n2 / s1（test/uplink_spare.md）。这份快照不许跟着代码改。",
+  "events": [
+    "level_end",
+    "session_end",
+    "pet_event",
+    "game_err"
+  ],
+  "FIELDS": {
+    "level_end": "pid字 ver字 env字 lv数 ch数 kind字 res字 moves数 secs数 prog数 slots数 dan数 pet字 petlv数 tries数 first数 skills数 rescues数 ads数 wave数 lent数 resumed数 rush数 fclr数 fgoal数 dry数 pgoal数 mgoal数 idle数 hides数 nlv数 day数 tester数 seq数 late数 grp字 n1数 n2数 s1字",
+    "session_end": "pid字 ver字 env字 secs数 levels数 wins数 stage数 dan数 pets数 toplv数 feeds数 nth数 day数 last字 lastlv数 errs数 upq数 uplost数 plat字 sdk字 tester数 n1数 n2数 s1字",
+    "pet_event": "pid字 ver字 env字 kind字 pet字 lv数 stage数 dan数 pets数 day数 n1数 s1字",
+    "game_err": "pid字 ver字 env字 where字 msg字 mode字 lv数 n1数"
+  }
+}

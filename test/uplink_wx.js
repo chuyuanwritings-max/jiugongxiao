@@ -58,6 +58,13 @@ const segOf = (a) => JSON.parse(zlib.inflateRawSync(Buffer.from(a[3].slice(5), '
   ok(segs.length >= 2 && JSON.stringify(joined) === JSON.stringify(mine), 'W1 实时日志收到 ' + segs.length + ' 段 JGUP，拼起来和手机里的记录一字不差（' + joined.length + ' 条）');
   ok(segs.length && segs[0].ev[0][1] === 'o', 'W1 第一段从「开游戏」那条起');
   ok(E.errs().length === 0, 'W1 没有出错记录');
+  // 段 7 备用位（test/uplink_spare.md）：真游戏里报出来的样子
+  const taught = Object.keys(E.G.save.taught || {}).filter((k) => E.G.save.taught[k].ok).length;
+  ok(le.length >= 2 && le[0].d.s1 === 'wo' && le.slice(1).every((e) => e.d.s1 === 'wr' || (e.d.s1 === '' && e.d.n2 === -1)) && le.every((e) => e.d.n2 >= -1 && e.d.n2 <= 3600), 'W1b 关间等待：第一关从打开游戏算（wo），后面从上一关结算算（wr）；n2 = ' + le.map((e) => e.d.n2 + e.d.s1).join('、'));
+  ok(le.every((e, i) => e.d.n1 >= 0 && e.d.n1 <= 40 && (i === 0 || e.d.n1 >= le[i - 1].d.n1)) && le[le.length - 1].d.n1 <= taught, 'W1c 教学做对几项只增不减（' + le.map((e) => e.d.n1).join('、') + '，存档里现在 ' + taught + ' 项）');
+  E.env.hide();
+  const se = f.got.events.filter((e) => e.n === 'session_end').pop();
+  ok(se && /^s390x844t\d+b\d+c\d+,\d+,87,32p\d/.test(se.d.s1) && se.d.s1.length <= 40, 'W1d 切后台 session_end s1 = 屏幕和胶囊（' + (se && se.d.s1) + '）');
   E.restore();
 }
 // W2 上传全坏 / W3 老微信没有这些接口：游戏照玩，不记出错，结算正常

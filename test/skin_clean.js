@@ -89,9 +89,9 @@ const REELS = [].concat(
     ok(!bad('reel').length, 'C701 放映画面（出场、主线、章末壁画、壁画重看、放映室）每一帧色板以外 ≤ 2%（最高 ' + pc(sum.reel.max) + '）' + (bad('reel').length ? '：' + bad('reel').join('、') : ''));
     ok(!bad('fx').length, 'C702 消除特效动到一半（一排、连消三排各 6 帧）色板以外 ≤ 2%（最高 ' + pc(sum.fx.max) + '）' + (bad('fx').length ? '：' + bad('fx').join('、') : ''));
     ok(!bad('rush').length, 'C703 冲锋关第 7 关（关牌、关里各 7 帧）色板以外 ≤ 2%（最高 ' + pc(sum.rush.max) + '）' + (bad('rush').length ? '：' + bad('rush').join('、') : ''));
-    // 广告页没有卡：暗层（纸底六成，规矩表第五节）盖在结算页上，后面那片叠色和别的有暗层的页一样不算（整张的数照样打出来）；判广告页自己画的小电视 ≤ 2%
+    // 广告页没有卡：暗层（段 7 起纸底 94%，底下不画结算板；原来纸底六成盖在结算页上）盖在关里上面，后面那片叠色和别的有暗层的页一样不算（整张的数照样打出来）；判广告页自己画的小电视 ≤ 2%
     const adWhole = whole.filter((x) => x[0] === 'ad').map((x) => x[2]);
-    ok(adOk && adVeil && adVeil.col === PAL.roles(false).veil && adVeil.a === PAL.roles(false).veilAlpha && !bad('ad').length, 'C704 广告页暗层 = 纸底六成（和结算页、关牌一样）；小电视那块色板以外 ' + pc(sum.ad.max) + '（整张 ' + adWhole.map(pc).join(' / ') + '，底下那页整张 ' + pc(under) + '）' + (adVeil ? '' : '：没有 adVeil 记录'));
+    ok(adOk && adVeil && adVeil.col === PAL.roles(false).veil && adVeil.a === PAL.roles(false).adVeilAlpha && PAL.roles(false).adVeilAlpha >= 0.9 && !bad('ad').length, 'C704 广告页暗层 = 纸底 ' + Math.round(PAL.roles(false).adVeilAlpha * 100) + '%（段 7：几乎不透，底下不画结算板）；小电视那块色板以外 ' + pc(sum.ad.max) + '（整张 ' + adWhole.map(pc).join(' / ') + '，底下那页整张 ' + pc(under) + '）' + (adVeil ? '' : '：没有 adVeil 记录'));
     // 冲锋关：整屏不再盖色、盘外一圈实心光框跟着鼓点变粗变细；关牌照旧整个跟着鼓点抖
     const rush = await (async () => {
       await go(st('关里_第7关冲锋'), 900); await page.evaluate(() => window.__game.freeze(true));

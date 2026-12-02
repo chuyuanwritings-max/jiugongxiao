@@ -74,7 +74,7 @@ const LIGHT = {
   stone: A.stone, stoneLine: A.stoneLine,
   monBody: A.inkBody, monHorn: A.horn, monEye: A.eyeWhite, monPupil: A.eyePupil, drip: A.inkDrip,
   no: A.no, noLine: A.noLine,
-  veil: A.paper, veilAlpha: 0.6, // 浮起来的卡后面盖一层：纸底色六成（第五节第 2 条）
+  veil: A.paper, veilAlpha: 0.6, adVeilAlpha: 0.94, // adVeilAlpha：广告页那层几乎不透（段 7，底下不画结算板）； 浮起来的卡后面盖一层：纸底色六成（第五节第 2 条）
 };
 const DARK = {
   paper: A.inkBody, cellDark: '#3A2742', cellLight: '#43304C', board: '#3A2742', panel: '#3A2742', gridLine: '#523B5B',
@@ -83,7 +83,7 @@ const DARK = {
   stone: '#6E5866', stoneLine: A.deep,
   monBody: A.horn, monHorn: A.horn, monEye: A.eyeWhite, monPupil: A.eyePupil, drip: A.inkDrip, // 转暗时墨怪反过来：玫红身体，眼睛不变
   no: '#523B5B', noLine: '#3A2742',
-  veil: A.deep, veilAlpha: 0.55,
+  veil: A.deep, veilAlpha: 0.55, adVeilAlpha: 0.94, // adVeilAlpha：和平时同一套键（skin_paper S101）；广告页只用平时那套
 };
 const roles = (dark) => (dark ? DARK : LIGHT);
 

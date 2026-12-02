@@ -33,14 +33,37 @@ Object.keys(FIELDS).forEach((k) => { SPEC[k] = FIELDS[k].split(' ').map((f) => [
 // 照字段表整理：多的扔掉，少的补 0 / 空，数一律取整
 function shape(name, d) {
   const out = {};
-  SPEC[name].forEach(([k, isNum]) => { const v = d[k]; out[k] = isNum ? (Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0) : String(v === undefined || v === null ? '' : v).slice(0, 120); });
+  SPEC[name].forEach(([k, isNum]) => { const v = d[k]; out[k] = isNum ? (Number.isFinite(Number(v)) ? Math.round(Number(v)) : 0) : String(v === undefined || v === null ? '' : v).slice(0, k === 's1' ? S1_MAX : 120); });
   return out;
 }
+
+// ---------- 段 7：备用位（R-183、R-203；持续想玩计划第二节「备用位还缺什么」）。格式说明：test/uplink_spare.md ----------
+// FIELDS 冻结（test/fields_freeze.js）：要多记只用 n1 / n2 / s1。一个备用位定了意思就不再改，s1 是「小包」，以后只往里加记号。
+//   level_end   n1 = 到这一关结束，局内局外教学一共做对过几项（0–28）
+//               n2 = 上一关结算（这次打开的第一关：从打开游戏）到这一关第一次能拖，隔了几秒；只算在前台的时间；没量到 = -1
+//               s1 = 'w' + 'r'（从上一关结算起算）/ 'o'（这次打开的第一关，从打开游戏起算，冷启动）
+//   session_end s1 = 屏幕和胶囊（真机核布局用，R-183）：s宽x高 t状态栏 b底部横杠 c胶囊左,上,宽,高 p像素比，都是逻辑像素取整，例 s390x844t47b34c296,51,87,32p3
+const S1_MAX = 40; // 「字」最长写多少文档里没写：先控制在 40 个字符以内（持续想玩计划第二节），真机试过再定
+const WAIT_MAX = 3600; // 关间等待最多记 1 小时
+const int = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(9999, n)) : 0; };
+function packScreen(sc) {
+  if (!sc || typeof sc !== 'object') return '';
+  const c = sc.cap || null, r = Number(sc.dpr);
+  const parts = ['s' + int(sc.W) + 'x' + int(sc.H), 't' + int(sc.top), 'b' + int(sc.bottom)];
+  if (c && Number.isFinite(Number(c.left)) && Number.isFinite(Number(c.right))) parts.push('c' + int(c.left) + ',' + int(c.top) + ',' + int(c.right - c.left) + ',' + int(c.bottom - c.top));
+  if (Number.isFinite(r) && r > 0) parts.push('p' + Math.round(Math.min(r, 9) * 100) / 100);
+  let out = '';
+  for (const p of parts) { if ((out + p).length > S1_MAX) break; out += p; } // 超了就从后往前丢整段（像素比先丢），不切半个数
+  return out;
+}
+function packWait(src) { return src === 'o' || src === 'r' ? 'w' + src : ''; }
 
 let st = null, opts = null, info = { env: '', plat: '', sdk: '' };
 let live = false, sending = true, visible = true, online = true, timer = null;
 let sends = 0, sums = 0, errs = 0, diags = 0, lastSendAt = -1e15, lastCut = 0, booted = false, primed = false;
 let stint = null, lvl = { idle: 0, hides: 0 };
+let fgAcc = 0, fgSince = 0, mark = { fg: 0, src: 'o' }, wait = null; // 段 7：只算前台的钟；上一关结算（或打开游戏）那一刻；这一关量到的等待 { lv, n2, s1 }
+const fgNow = () => fgAcc + (visible ? now() - fgSince : 0);
 const sent = []; // 这次打开发出去的东西（测试看）：[种类, ...]
 
 const now = () => Date.now();
@@ -152,13 +175,14 @@ function topLv() { const p = (state().pets) || {}; let m = 0; Object.keys(p).for
 
 function onHide() {
   if (!visible) return;
+  fgAcc += now() - fgSince;
   visible = false;
   const s = state();
   petDiff();
   sum('session_end', {
     secs: (now() - stint.t) / 1000, levels: stint.levels, wins: stint.wins, stage: s.stage, dan: s.dan, pets: Object.keys(s.pets || {}).length, toplv: topLv(), feeds: stint.feeds,
     nth: st.opens, day: dayNo(), last: s.mode, lastlv: s.mode === 'play' || s.mode === 'over' ? s.lv : 0, errs: stint.errs, upq: st.q.length, uplost: st.lost,
-    plat: info.plat, sdk: info.sdk, tester: s.tester, n1: st.unsure,
+    plat: info.plat, sdk: info.sdk, tester: s.tester, n1: st.unsure, s1: packScreen(s.scr),
   });
   // 发出去还没确认的：人走了，算没确认，下次再发
   st.q.forEach((it) => { it.a = 0; });
@@ -172,6 +196,7 @@ function onHide() {
 function onShow() {
   if (visible) return;
   visible = true;
+  fgSince = now();
   stint = { t: now(), levels: 0, wins: 0, errs: 0, feeds: 0 };
   P.netState((v) => { online = v; });
   schedule(FIRST);
@@ -230,6 +255,7 @@ function start(o) {
     if (info.plat === 'devtools') return; // 开发者工具里不传，免得 Kira 自己测的混进去
     st = loadState();
     stint = { t: now(), levels: 0, wins: 0, errs: 0, feeds: 0 };
+    fgAcc = 0; fgSince = now(); mark = { fg: 0, src: 'o' }; wait = null;
     live = true;
     P.rtTag(st.pid);
     persist();
@@ -256,11 +282,18 @@ function levelEnd(row, gg) {
       pet: row.pet, petlv: row.petLv, first: row.won && gg && gg._settleInfo && !gg._settleInfo.petReplay ? 1 : 0, skills: row.skills, rescues: row.rescues, ads: row.ads,
       wave: row.wave, lent: row.lent, resumed: row.resumed, rush: row.rushSec, fclr: row.firstClear, fgoal: row.firstGoal, dry: row.maxDry, pgoal: row.petGoals, mgoal: row.myGoals,
       idle: lvl.idle, hides: lvl.hides, tester: s.tester, seq: lastCut, late: 0,
+      n1: s.taught, n2: wait && wait.lv === lv ? wait.n2 : -1, s1: wait && wait.lv === lv ? wait.s1 : '',
     };
+    mark = { fg: fgNow(), src: 'r' }; // 下一关的等待从这一刻（结算）起算；wait 留着：看广告救回来再打完，报的还是这一关开头那次等待
     if (d.res === 'lose') { st.pend = { d, at: now() }; persist(); } else reportLevel(d, 0);
     petDiff();
     persist();
   } catch (e) { /* */ }
+}
+// 段 7：main.js 在这一关第一次能拖的那一帧调一次
+function ready() {
+  if (!live) return;
+  try { wait = { lv: state().lv, n2: Math.min(WAIT_MAX, Math.max(0, Math.round((fgNow() - mark.fg) / 1000))), s1: packWait(mark.src) }; } catch (e) { /* */ }
 }
 function flushPend() { if (st && st.pend) { const p = st.pend; st.pend = null; reportLevel(p.d, p.at); persist(); } }
 function reportLevel(d, at) {
@@ -272,4 +305,4 @@ function reportLevel(d, at) {
   sum('level_end', d);
 }
 
-module.exports = { start, levelEnd, pid: () => (st ? st.pid : ''), FIELDS, SPEC, ON, _st: () => st, _sent: sent, _tick: () => { if (timer) { clearTimeout(timer); timer = null; } tick(); }, _live: () => live };
+module.exports = { start, levelEnd, ready, packScreen, packWait, S1_MAX, pid: () => (st ? st.pid : ''), FIELDS, SPEC, ON, _st: () => st, _sent: sent, _tick: () => { if (timer) { clearTimeout(timer); timer = null; } tick(); }, _live: () => live };

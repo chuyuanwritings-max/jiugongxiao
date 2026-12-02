@@ -36,6 +36,8 @@ const TESTS = [
   ['wx-play', 'pw'], ['newplayer', 'pw'], ['revive', 'pw'], ['chapter_pick', 'pw'], ['gnaw_cancel', 'pw'], ['rush_sound', 'pw'], ['rush_speed', 'pw'], ['logpages_real', 'pw'], ['logimg', 'node'], ['wx-smoke', 'pw'], ['wx-copy', 'node'], ['wx-full', 'node'], ['softlock', 'node'],
   // 试玩数据自动上传（上传线 11-29，设计稿 2.11）
   ['uplink', 'node'], ['uplink_wx', 'node'],
+  // 段 7 提审前（台账 R-201、R-202、R-203）：提审版收起剪贴板 / 发记录按钮；代码里不许有隐私接口；上传字段表冻结
+  ['release_buttons', 'node'], ['privacy_api', 'node'], ['fields_freeze', 'node'],
 ];
 const only = process.argv.filter((a) => !a.startsWith('--')).slice(2);
 const res = [];

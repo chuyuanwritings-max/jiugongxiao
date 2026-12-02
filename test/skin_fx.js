@@ -1,6 +1,6 @@
 // 新皮肤第 4 块（全量设计第 279、286 条，台账 R-198；《风格规矩表 1.0》一.3、五.3、七、八.3、十一）：消除特效 + 结算页 + 头目关 / 进化转暗 + 第 3 块交下来的零碎
 // 用法：node test/skin_fx.js            跑检查
-//       node test/skin_fx.js --shots    另外截动到一半的几张（三种尺寸，存 test/baseline/shots/skin4/）
+//       node test/skin_fx.js --shots    另外截动到一半的几张（三种尺寸，存 test/baseline/shots/skin4/；SHOTS_DIR=skin5 换目录）
 const path = require('path'), fs = require('fs');
 const L5 = require('./seg5_lib.js'), PAL = require('../js/palette.js');
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -200,7 +200,7 @@ const sprayShare = (page) => page.evaluate(([P, C]) => { const cv = document.que
   process.exit(done() ? 1 : 0);
 
   // 截图小工具（三种尺寸各一张，屏幕倍数 2；page 已经停在要截的那一帧）
-  function shotPath(w, h, name) { const d = path.join(__dirname, 'baseline', 'shots', 'skin4', w + 'x' + h); fs.mkdirSync(d, { recursive: true }); return path.join(d, name + '.png'); }
+  function shotPath(w, h, name) { const d = path.join(__dirname, 'baseline', 'shots', process.env.SHOTS_DIR || 'skin4', w + 'x' + h); fs.mkdirSync(d, { recursive: true }); return path.join(d, name + '.png'); }
   async function openShot(w, h) { const p = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 }); p.on('pageerror', (e) => errs.push(String(e))); await p.goto(L5.URL); await p.waitForTimeout(300); return p; }
   async function shoot(p, name) { const vp = p.viewportSize(); await p.screenshot({ path: shotPath(vp.width, vp.height, name) }); }
 })();

@@ -2,16 +2,16 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFileSync } = require('child_process');
 const root = path.join(__dirname, '..');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('✓ ' + m); } else { fail++; console.log('✗ ' + m); } };
-// T418：images/ 里的文件和 0.9.25（git bd60f2e）一样
+// T418：images/ 里的文件和 0.9.25（git bd60f2e）一样（新皮肤第 5 块起少一张 home.jpg：主页改代码画）
 let same = null, detail = '';
 try {
-  const old = execFileSync('git', ['ls-tree', '-r', 'bd60f2e', 'images/'], { cwd: root }).toString().trim().split('\n').filter(Boolean).map((l) => { const [meta, f] = l.split('\t'); return { f, sha: meta.split(' ')[2] }; });
+  const old = execFileSync('git', ['ls-tree', '-r', 'bd60f2e', 'images/'], { cwd: root }).toString().trim().split('\n').filter(Boolean).map((l) => { const [meta, f] = l.split('\t'); return { f, sha: meta.split(' ')[2] }; }).filter((o) => o.f !== 'images/home.jpg'); // 新皮肤第 5 块（台账 R-200）：旧 MJ 主页大图撤了、删出包，只许少这一张
   const now = fs.readdirSync(path.join(root, 'images')).filter((f) => !f.startsWith('.')).map((f) => 'images/' + f);
   const sha = (f) => { const b = fs.readFileSync(path.join(root, f)); return crypto.createHash('sha1').update('blob ' + b.length + '\0').update(b).digest('hex'); };
   same = old.length === now.length && old.every((o) => now.includes(o.f) && sha(o.f) === o.sha);
   detail = old.length + ' 个文件';
 } catch (e) { same = null; }
-ok(same !== false, 'T418 images/ 里的文件和 0.9.25 一样（' + (same === null ? '没有 git，跳过' : detail) + '）；音频不算');
+ok(same !== false, 'T418 images/ 里的文件和 0.9.25 一样、只少了撤掉的 home.jpg（' + (same === null ? '没有 git，跳过' : detail) + '）；音频不算');
 // T420：主包 = 项目里除了 project.config.json 的 ignore 和分包以外的文件
 const cfg = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8')), game = JSON.parse(fs.readFileSync(path.join(root, 'game.json'), 'utf8'));
 const ign = (cfg.packOptions && cfg.packOptions.ignore) || [], subs = (game.subpackages || []).map((x) => x.root.replace(/\/$/, ''));

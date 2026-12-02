@@ -283,7 +283,7 @@ function carryGhost(ctx, x, y, size, dir, id) { const s = size * 0.42, gx = x + 
 // 墨黑身体平涂 + 玫红角 + 奶白大眼黑眼珠；身下几道墨滴色的滴墨，滴墨末端一个玫红亮点；左上一道白高光弧；墨线描边；往右下错开的纸影色硬影（自己宽度的 8%）。
 // 玫红只给角、滴墨的亮点、泥巴的湿光，眼睛不用它。五种剪影各不一样：小墨怪 = 圆 + 一对短角；墨苔怪 = 扁圆、头顶三团苔；粘墨怪 = 尖顶水滴 + 独角 + 嘴边挂一大滴泥；
 // 吐墨头目 = 大圆 + 一对弯大角 + 头顶喷嘴；泥头目 = 更宽的扁圆 + 一对弯大角 + 脚下一摊泥。
-// (cx, cy) 中心、r 半径；o：{ scared 吓一跳的脸, blink, wob 晃, dark 转暗（第 4 块用：身体换玫红，眼睛不变）, noShadow }
+// (cx, cy) 中心、r 半径；o：{ scared 吓一跳的脸, blink, wob 晃, dark 转暗（第 4 块用：身体换玫红，眼睛不变）, noShadow, drips 换一套滴墨、off 硬影错开多远（第 5 块主页用）}
 const MON_SHAPE = {
   ink: { sx: 1, sy: 1, horns: 2, hr: 1, drips: [[-0.42, 0.34], [0.3, 0.26]] },
   moss: { sx: 1.12, sy: 0.9, horns: 2, hr: 0.8, drips: [[-0.5, 0.26], [0.1, 0.36], [0.55, 0.22]], moss: true },
@@ -317,11 +317,13 @@ function drawMon(ctx, kind, cx, cy, r, o) {
   if (S.horns === 1) hornParts.push(() => { ctx.beginPath(); ctx.moveTo(-r * 0.2, -ry * 1.0); ctx.lineTo(r * 0.1, -ry * (1.5 + 0.2 * S.hr)); ctx.lineTo(r * 0.24, -ry * 0.92); ctx.closePath(); });
   else { hornParts.push(hornAt(-1, S.hr)); hornParts.push(hornAt(1, S.hr)); }
   // 滴墨：从身体下沿往下淌（墨滴色），末端一个圆头
-  const dripParts = S.drips.map(([x, len]) => () => { const w = r * 0.17, x0 = x * rx, y0 = ry * Math.sqrt(Math.max(0, 1 - x * x)) - w * 0.9; ctx.beginPath(); ctx.moveTo(x0 - w / 2, y0); ctx.lineTo(x0 - w / 2, y0 + len * r); ctx.arc(x0, y0 + len * r, w / 2, Math.PI, 0, true); ctx.lineTo(x0 + w / 2, y0); ctx.closePath(); });
-  const dripTip = (n) => { const [x, len] = S.drips[n], w = r * 0.17, y0 = ry * Math.sqrt(Math.max(0, 1 - x * x)) - w * 0.9; return [x * rx, y0 + len * r]; };
+  // o.drips（新皮肤第 5 块，主页那只大墨怪用）：换一套滴墨 [x, 长, 宽（× 半径，不写 0.17）, 1 = 用墨怪身体色（不写 = 墨滴色）]
+  const drips = o.drips || S.drips;
+  const dripParts = drips.map(([x, len, dw]) => () => { const w = r * (dw || 0.17), x0 = x * rx, y0 = ry * Math.sqrt(Math.max(0, 1 - x * x)) - w * 0.9; ctx.beginPath(); ctx.moveTo(x0 - w / 2, y0); ctx.lineTo(x0 - w / 2, y0 + len * r); ctx.arc(x0, y0 + len * r, w / 2, Math.PI, 0, true); ctx.lineTo(x0 + w / 2, y0); ctx.closePath(); });
+  const dripTip = (n) => { const [x, len, dw] = drips[n], w = r * (dw || 0.17), y0 = ry * Math.sqrt(Math.max(0, 1 - x * x)) - w * 0.9; return [x * rx, y0 + len * r]; };
   // 硬影：纸影色，往右下错开自己宽度的 8%
   if (!o.noShadow) {
-    const off = Math.max(1, Math.round(rx * 2 * 0.08 * 2) / 2);
+    const off = o.off || Math.max(1, Math.round(rx * 2 * 0.08 * 2) / 2); // o.off：主页大墨怪照规矩表第九节错开 10
     ctx.save(); ctx.translate(off, off); ctx.fillStyle = R.paperShadow; [...hornParts, ...bodyParts, ...dripParts].forEach((p) => { p(); ctx.fill(); }); if (S.puddle) { ctx.beginPath(); ctx.ellipse(0, ry * 0.98, rx * 1.12, r * 0.26, 0, 0, Math.PI * 2); ctx.fill(); } ctx.restore();
   }
   // 泥头目脚下一摊泥：墨滴色，墨线，左边一道玫红湿光
@@ -335,7 +337,7 @@ function drawMon(ctx, kind, cx, cy, r, o) {
   ctx.lineJoin = 'round'; ctx.strokeStyle = R.line; ctx.lineWidth = lw * 2; bodyParts.forEach((p) => { p(); ctx.stroke(); });
   ctx.fillStyle = R.monBody; bodyParts.forEach((p) => { p(); ctx.fill(); });
   // 滴墨（压在身体前面）+ 末端玫红亮点
-  dripParts.forEach((p, n) => { p(); ctx.fillStyle = R.drip; ctx.fill(); ctx.strokeStyle = R.line; ctx.lineWidth = lw; ctx.stroke(); if (r >= 8) { const [tx, ty] = dripTip(n); ctx.fillStyle = R.monHorn; ctx.beginPath(); ctx.arc(tx - r * 0.03, ty - r * 0.01, Math.max(0.8, r * 0.045), 0, Math.PI * 2); ctx.fill(); } });
+  dripParts.forEach((p, n) => { p(); ctx.fillStyle = drips[n][3] ? R.monBody : R.drip; ctx.fill(); ctx.strokeStyle = R.line; ctx.lineWidth = lw; ctx.stroke(); if (r >= 8) { const [tx, ty] = dripTip(n); ctx.fillStyle = R.monHorn; ctx.beginPath(); ctx.arc(tx - r * 0.03, ty - r * 0.01, Math.max(0.8, r * 0.045), 0, Math.PI * 2); ctx.fill(); } });
   ctx.lineJoin = 'miter';
   // 左上一道白高光弧（规矩表第三节第 3 条、第九节）
   if (r >= 6) { ctx.strokeStyle = PAL.A.white; ctx.lineWidth = Math.max(1, r * 0.09); ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.74, ry * 0.74, 0, Math.PI * 1.1, Math.PI * 1.36); ctx.stroke(); ctx.lineCap = 'butt'; }

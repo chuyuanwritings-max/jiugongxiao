@@ -190,9 +190,7 @@ function setLayout(kind) {
 }
 setLayout('normal');
 
-// Midjourney 正式图：主菜单主视觉、宠物头像（读到了就用，读不到就用代码画的）
-let homeArtImg = null, homeArtCache = null;
-if (C.homeArt) P.loadImage('images/' + C.homeArt, (img) => { homeArtImg = img; });
+// 新皮肤第 5 块（台账 R-200，全量设计第 261 条）：11-24 的 MJ 主页大图撤了（images/home.jpg 删出包，原图在 生图/Midjourney/九宫消_第1批/），主页全用代码画（drawHome）
 // 段 4：旧的五张 MJ 宠物头像（config.petArt）不再引用，宠物全照 js/pets_art.js 的画法表画（文件留着不删，T418）
 // 块的颜色：棋盘上每格记住放下时的颜色
 const colorAt = new Array(81).fill(0);
@@ -2068,47 +2066,90 @@ function teachSwitchTap(id, from) {
 }
 // ---------- 画册 ----------
 
-// ---------- 主菜单：标题 + 继续 + 设置 ----------
-// （正式的标题背景图等 Midjourney 主页图到了再换；现在是代码画的九宫格 + 宠物）
+// ---------- 主菜单：临时主页（新皮肤第 5 块；《风格规矩表 1.0》第九节，全量设计第 261、279 条，台账 R-200）----------
+// 纸底 + 九宫暗纹，左下、右上两片印刷网点；游戏名 = 代码画的字（面板色、墨线 5、墨线硬影 5，一字顺一字逆 3 度、相邻压 6，后面一道喷漆青横刷）；
+// 头像那只小墨怪放大当主角（墨黑身体、玫红角、奶白大眼黑眼珠、5 道滴墨其中 2 道墨滴色、脚下一摊墨、周围墨点、纸影硬影 10），身后一道喷漆粉；
+// 开始按钮、版本号、设置、笔的位置和点的范围照旧（布局表 home.*）。不贴图、不用渐变。
+// 小动作：每 3.2 秒眨一次眼（120 毫秒）；每 2 秒一滴墨往下落（400 毫秒）落进墨滩，墨滩鼓一下
+const HOME5 = { blinkEvery: 3.2, blinkMs: 120, dropEvery: 2, dropMs: 400, bulgeMs: 220 };
+// 5 道滴墨：[x（× 身体半径）, 长, 宽, 1 = 墨怪身体色]（规矩表：宽 10–16、长 24–70，2 道墨滴色）；会往下落墨的是短的那三道
+const HOME_DRIPS = [[-0.64, 0.3, 0.12, 1], [-0.32, 0.62, 0.16, 0], [0.0, 0.42, 0.1, 1], [0.32, 0.7, 0.14, 0], [0.62, 0.24, 0.11, 1]], HOME_DROP_FROM = [0, 2, 4];
+// 周围飞溅的墨点：[角度（度，0 = 右、顺时针）, 离身体边多远（× 半径）, 半径（规矩表 3–8）]
+const HOME_SPLAT = [[200, 0.22, 5], [222, 0.46, 3], [246, 0.18, 7], [300, 0.3, 4], [326, 0.16, 6], [352, 0.4, 3], [18, 0.2, 8], [40, 0.5, 4], [150, 0.36, 4], [168, 0.14, 6]];
+// 墨怪那一团摆在哪、多大：身体中心在内容区 46% 处、直径 = 屏宽 51%（390 屏 200）；连角带墨滩上下约 3.1 个半径，挤不下就缩，不压游戏名和开始按钮
+function homeHeroGeo() {
+  const B = LY.frame('body'), S = LY.frame('screen'), rT = LY.rect('home.title'), rP = LY.rect('home.play');
+  const top = rT.y + rT.h + 10, bot = rP.y - 10;
+  const r = Math.max(30, Math.min(S.w * 0.256, (bot - top) / 3.1));
+  const cy = Math.max(top + 1.36 * r, Math.min(B.y + B.h * 0.46, bot - 1.74 * r));
+  return { cx: S.x + S.w / 2, cy, r, u: r / 100 };
+}
+function homeDots(x0, y0, sx, sy) { // 一片印刷网点：越靠角越大（纸影色，规矩表第九节「底」）
+  ctx.fillStyle = PAL.A.paperShade;
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 9 - i; j++) {
+    const rad = 2.6 - (i + j) * 0.24; if (rad < 0.8) continue;
+    ctx.beginPath(); ctx.arc(x0 + sx * (8 + i * 10 + (j % 2) * 5), y0 + sy * (8 + j * 10), rad, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function homeSpray(cx, cy, len, wid, ang, col, drips) { // 一道喷漆：平涂、不描边、圆头，两头往下挂滴流
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.fillStyle = col; rr(-len / 2, -wid / 2, len, wid, wid / 2); ctx.fill(); ctx.restore();
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  drips.forEach(([t, dl, dw]) => { // t：沿着这道漆从中间往两头（-0.5…0.5），挂在下沿
+    const px = cx + ca * len * t - sa * wid * 0.32, py = cy + sa * len * t + ca * wid * 0.32;
+    ctx.fillStyle = col; rr(px - dw / 2, py - dw / 2, dw, dl + dw / 2, dw / 2); ctx.fill(); ctx.beginPath(); ctx.arc(px, py + dl, dw * 0.62, 0, Math.PI * 2); ctx.fill();
+  });
+  D.rec('homeSpray', cx - len / 2, cy - wid / 2, len, wid, { col, ang });
+}
+function homeTitle() { // 游戏名：代码画的字（规矩表第九节；第 182、261 条「一定有游戏名」）
+  const rT = LY.rect('home.title'), s = '爆爆小妖', cx = rT.x + rT.w / 2, cy = rT.y + rT.h / 2;
+  const cs = Math.round(Math.min(rT.h * 0.94, (rT.w + 18) / 4)), k = cs / 68, step = cs - 6, x0 = cx - step * 1.5;
+  homeSpray(cx + 8 * k, cy + cs * 0.3, 230 * k, 34 * k, (-4 * Math.PI) / 180, PAL.A.sprayCyan, []); // 字后面一道喷漆青横刷（230 × 34，逆时针 4 度）；往下挪三成字高，从字的下半截露出来（正中间会被字整个盖住）
+  D.rec('text', cx, cy, 0, cs, { s, mode });
+  D.rec('homeTitle', rT.x, rT.y, rT.w, rT.h, { cs, lw: D.LW.title, off: 5, face: PAL.A.panel, line: PAL.A.ink });
+  ctx.font = '900 ' + cs + 'px "PingFang SC", "Hiragino Sans GB", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = D.LW.title;
+  for (let n = 0; n < 4; n++) { // 一个顺时针 3 度、一个逆时针 3 度；后一个字压前一个
+    ctx.save(); ctx.translate(x0 + n * step, cy); ctx.rotate(((n % 2 ? -3 : 3) * Math.PI) / 180);
+    ctx.fillStyle = PAL.A.ink; ctx.strokeStyle = PAL.A.ink; ctx.strokeText(s[n], 5, 5); ctx.fillText(s[n], 5, 5); // 墨线硬影往右下 5
+    ctx.strokeText(s[n], 0, 0); ctx.fillStyle = PAL.A.panel; ctx.fillText(s[n], 0, 0);
+    ctx.restore();
+  }
+  ctx.lineJoin = 'miter';
+}
+function homeHero() { // 主角大墨怪 + 身后喷漆粉 + 脚下墨滩 + 飞溅墨点 + 落墨
+  const { cx, cy, r, u } = homeHeroGeo(), R = PAL.roles(false);
+  homeSpray(cx - 0.95 * r, cy + 0.05 * r, 230 * u, 56 * u, (70 * Math.PI) / 180, PAL.A.sprayPink, [[-0.5, 26 * u, 9 * u], [0.5, 18 * u, 8 * u]]); // 一道喷漆粉：宽 56、长 230，左上斜到右下（离竖直 20 度），被墨怪压住一半（中心放在身体左边沿）
+  const dt = clock % HOME5.dropEvery, land = HOME5.dropMs / 1000, bk = dt >= land && dt < land + HOME5.bulgeMs / 1000 ? Math.sin(((dt - land) / (HOME5.bulgeMs / 1000)) * Math.PI) : 0;
+  const py = cy + 1.52 * r, pw = 110 * u * (1 + 0.06 * bk), ph = 18 * u * (1 + 0.18 * bk); // 脚下一摊墨（椭圆 220 × 36），落墨进来鼓一下
+  ctx.fillStyle = R.monBody; ctx.beginPath(); ctx.ellipse(cx, py, pw, ph, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = R.line; ctx.lineWidth = D.LW.art; ctx.stroke();
+  ctx.strokeStyle = R.monHorn; ctx.lineWidth = Math.max(1.5, 4 * u); ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(cx, py, pw * 0.8, ph * 0.55, 0, Math.PI * 1.08, Math.PI * 1.3); ctx.stroke(); ctx.lineCap = 'butt'; // 墨滩上一道玫红湿光
+  ctx.fillStyle = R.monBody; HOME_SPLAT.forEach(([a, d, rad]) => { const t = (a * Math.PI) / 180; ctx.beginPath(); ctx.arc(cx + Math.cos(t) * r * (1 + d), cy + Math.sin(t) * r * (1 + d), rad * u, 0, Math.PI * 2); ctx.fill(); });
+  const blink = clock % HOME5.blinkEvery < HOME5.blinkMs / 1000;
+  ART.drawMon(ctx, 'ink', cx, cy, r, { blink, drips: HOME_DRIPS, off: D.OFF.homeMon, dark: false });
+  if (dt < land) { // 一滴墨从一道短滴墨的末端落进墨滩（先慢后快）
+    const [x, len, dw] = HOME_DRIPS[HOME_DROP_FROM[Math.floor(clock / HOME5.dropEvery) % HOME_DROP_FROM.length]], w = r * dw, y0 = cy + r * Math.sqrt(1 - x * x) - w * 0.9 + len * r + w * 0.6, p = (dt / land) * (dt / land);
+    ctx.fillStyle = R.monBody; ctx.strokeStyle = R.line; ctx.lineWidth = D.LW.unit; ctx.beginPath(); ctx.ellipse(cx + x * r, y0 + (py - y0) * p, w * 0.42, w * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  D.rec('homeMon', cx - r, cy - r, r * 2, r * 2, { r, blink, eye: R.monEye, pupil: R.monPupil, body: R.monBody, off: D.OFF.homeMon, drips: HOME_DRIPS.length, splat: HOME_SPLAT.length });
+}
 function drawHome() {
   CH = PAL.chapter(Math.floor(Math.min(save.petStage, PLV.length - 1) / 10)); // 段 4：主菜单、宠物园用打到的那一章的染色
   drawBg();
-  const S = LY.frame('screen');
-  if (homeArtImg) ctx.drawImage(homeArtBg(), S.x, S.y, S.w, S.h); // MJ 那张主视觉铺满（现在的）
-  else { // 没有主视觉图：九宫格徽记（正中间一格亮着），宠物绕着转
-    const B = LY.frame('body'), s = 34 * LY.u(), cx = B.x + B.w / 2, cy = B.y + B.h * 0.42, x0 = cx - s * 1.5 - 4, y0 = cy - s * 1.5 - 4;
-    ctx.fillStyle = COL.copper; rr(x0 - 10, y0 - 10, s * 3 + 28, s * 3 + 28, 14); ctx.fill();
-    for (let n = 0; n < 9; n++) { const x = x0 + (n % 3) * (s + 4), y = y0 + Math.floor(n / 3) * (s + 4); if (n === 4) block(x, y, s, 1, 0, Math.sin(clock * 3) > 0); else { ctx.fillStyle = n % 2 ? COL.cellC : COL.cellA; ctx.fillRect(x, y, s, s); } }
-  }
-  // 段 5 第 10 步（细设计三-6，R-008）：左上角胶囊那一行放设置（主菜单没有回去）；游戏名在内容顶下面（小字那一行不留位置，正式的涂鸦 logo 换图时用同一个框）
+  const S = LY.frame('screen'); homeDots(S.x, S.y + S.h, 1, -1); homeDots(S.x + S.w, S.y, -1, 1); // 左下、右上两片印刷网点
+  homeHero();
+  // 段 5 第 10 步（细设计三-6，R-008）：左上角胶囊那一行放设置（主菜单没有回去）；游戏名在内容顶下面
   sysButton('homeSettings', LY.rect('home.settings'), 'gear', () => { settingsFrom = 'home'; mode = 'settings'; });
-  const rTi = LY.rect('home.title'), kt = LY.k('home.title', rTi);
-  textW('爆爆小妖', rTi.x + rTi.w / 2, rTi.y + rTi.h / 2, Math.round(40 * kt), COL.brassLight); // 11-28 改名（Cc 定，小琦起的）；11-30 再改「爆爆小妖」（台账 R-193）；0.9.24 游戏名字一定留着（Cc：「主页上面得有游戏名字啊，大哥，那个文字你不能删啊」）
+  homeTitle(); // 11-28 改名（Cc 定，小琦起的）；11-30 再改「爆爆小妖」（台账 R-193）；0.9.24 游戏名字一定留着（Cc：「主页上面得有游戏名字啊，大哥，那个文字你不能删啊」）
   drawHomeButtons();
 }
-// 主视觉整张底图（缩放 + 顶上夜空 + 上下渐暗）只画一次，存进离屏画布，以后每帧原样贴上（0.8.4：每帧缩放一张 1080×1920 的大图会卡）
-function homeArtBg() {
-  if (homeArtCache) return homeArtCache;
-  homeArtCache = P.makeCanvas(Math.round(W * dpr), Math.round(H * dpr));
-  withCtx(homeArtCache.getContext('2d'), () => {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const sc = Math.max(W / homeArtImg.width, H / homeArtImg.height), dw = homeArtImg.width * sc, dh = homeArtImg.height * sc;
-    const off = Math.round(H * 0.09) + contentTop() - 30; // 图整体往下挪一截（图里机关雀飞在上面，标题不压在它身上），顶上空出来的一条用夜空色接上
-    ctx.fillStyle = PAL.BASE.dark; ctx.fillRect(0, 0, W, off + 2);
-    ctx.drawImage(homeArtImg, (W - dw) / 2, (H - dh) / 2 + off, dw, dh);
-    const gt = ctx.createLinearGradient(0, off - 4, 0, off + H * 0.16); gt.addColorStop(0, PAL.a(PAL.BASE.dark, 1)); gt.addColorStop(0.35, PAL.a(PAL.BASE.dark, 0.75)); gt.addColorStop(1, PAL.a(PAL.BASE.dark, 0));
-    ctx.fillStyle = gt; ctx.fillRect(0, off - 4, W, H * 0.16 + 4);
-    const gb = ctx.createLinearGradient(0, H * 0.7, 0, H); gb.addColorStop(0, PAL.a(PAL.BASE.line, 0)); gb.addColorStop(1, PAL.a(PAL.BASE.line, 0.85));
-    ctx.fillStyle = gb; ctx.fillRect(0, H * 0.7, W, H * 0.3);
-  });
-  return homeArtCache;
-}
-// ▶：贴底往上 96、居中，黄铜亮边一明一暗；有打到一半的一盘就接着打，没有就去章页（段 3 规则 11）。版本号贴内容底往上 8（不再伸进底部横杠）
+// ▶：贴底往上 96、居中，主按钮高光一明一暗（新皮肤第 3 块）；有打到一半的一盘就接着打，没有就去章页（段 3 规则 11）。版本号贴内容底往上 8（不再伸进底部横杠）
 function drawHomeButtons() {
   const rM = LY.rect('home.play'), cur = Math.min(save.petStage, PLV.length - 1);
   button('homePlay', rM.x, rM.y, rM.w, rM.h, save.petStage ? '继续 · ' + petLevelName(cur) : '开始', { size: 20, hot: true, fn: () => { const rr0 = P.load(RUN_KEY); if (rr0 && typeof rr0.idx === 'number' && resumeRun(rr0.idx)) return; chapView = null; chapSel = null; mode = 'map'; } });
   const rV = LY.rect('home.version');
-  textW('试玩版 ' + VERSION, rV.x + rV.w / 2, rV.y + rV.h / 2, 13, COL.dim, 'center', 'normal'); // 0.9.24 主页一定看得到版本号（Cc：「主页没有版本号，这不行啊」）
+  // 0.9.24 主页一定看得到版本号（Cc：「主页没有版本号，这不行啊」）。新皮肤第 5 块：12 号、墨线色（规矩表第九节）；text() 只有 11/13/… 五档、12 会被并成 11，所以这里自己写
+  const vs = '试玩版 ' + VERSION, vx = rV.x + rV.w / 2, vy = rV.y + rV.h / 2;
+  D.rec('text', vx, vy, 0, 12, { s: vs, mode });
+  ctx.font = 'normal 12px "PingFang SC", "Hiragino Sans GB", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = PAL.roles(false).text; ctx.fillText(vs, vx, vy);
 }
 
 // ---------- 设置：声音、振动、重新开始（Cc 11-24：「没有设置页，没法让我重新开始……退不回主菜单」） ----------

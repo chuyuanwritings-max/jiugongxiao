@@ -898,12 +898,12 @@ function drawClearing() {
     }
     const a = (clock - cl.t) / sp, wE = TIMING.breakWhite / 1000, sE = wE + TIMING.breakStar / 1000, eE = sE + TIMING.breakScatter / 1000, tn = cl.mon ? PAL.foe : ci < 0 ? PAL.foe : toneOf(ci);
     if (cl.mon) { if (a < 0.1) drawMon(cl.mon === true ? null : cl.mon, -1, cx, cy - Math.sin((a / 0.1) * Math.PI) * cell * 0.35, cell * 0.4, { scared: true }); return; }
-    if (a < wE) { const k2 = a / wE, sz = cell * (1 + 0.15 * k2); block(cx - sz / 2, cy - sz / 2, sz, 1, ci, true); ctx.fillStyle = PAL.a(PAL.BASE.cream, 0.85 * k2); rr(cx - sz / 2, cy - sz / 2, sz, sz, sz * 0.14); ctx.fill(); }
+    if (a < wE) { const k2 = a / wE, sz = cell * (1 + 0.15 * k2); block(cx - sz / 2, cy - sz / 2, sz, 1, ci, true); const iz = (sz - 6) * k2; if (iz > 1) { ctx.fillStyle = PAL.A.panel; rr(cx - iz / 2, cy - iz / 2, iz, iz, iz * 0.14); ctx.fill(); } } // 新皮肤收尾块：变面板色 = 一块实心面板色从正中长满（留一圈墨线；原来奶白一层层变浓）
     else if (a < eE) {
-      const grow = Math.min(1, (a - wE) / (sE - wE)), fade = a < sE ? 1 : 1 - (a - sE) / (eE - sE);
-      ctx.globalAlpha = Math.max(0, fade); D.star(ctx, cx, cy, cell * (0.35 + 0.4 * grow), tn); ctx.globalAlpha = 1;
+      const grow = Math.min(1, (a - wE) / (sE - wE)), shrink = a < sE ? 1 : Math.max(0, 1 - (a - sE) / (eE - sE));
+      D.star(ctx, cx, cy, cell * (0.35 + 0.4 * grow) * shrink, tn); // 新皮肤收尾块：星炸开后缩没，不变淡
       if (!cl.burst && a >= sE) { cl.burst = true; for (let n = 0; n < 4; n++) { const a2 = n * 1.57 + Math.random() * 0.8, v = 90 + Math.random() * 70; addFx({ kind: 'shard', x: cx, y: cy, vx: Math.cos(a2) * v, vy: Math.sin(a2) * v - 60, t: clock, life: 0.35, s: 5, col: tn.face || tn.base, edge: true }); } } // 新皮肤第 4 块：4 片碎片 = 这块的正面色 5×5 + 墨线（规矩表第七节；原来每格还溅 2 点喷漆，喷漆只留给两头的喷漆花）
-    } else { D.spray(ctx, cx, cy, cell * 0.3, PAL.a(tn.lit, 0.3 * (1 - (a - eE) / 0.12)), k); } // 收：空出来的格子留一圈淡淡的喷漆印，再淡掉
+    } else { const k3 = 1 - (a - eE) / 0.12; if (k3 > 0) D.spray(ctx, cx, cy, cell * 0.3 * k3, tn.lit, k); } // 收：空出来的格子留一圈喷漆印（高光色实心），再缩没（新皮肤收尾块：原来 30% 透明再淡掉）
   });
 }
 // ---------- 一局结束 ----------
@@ -1341,7 +1341,7 @@ function drawBoard(showGhost) {
   drawClearing(); // 段 4：正在消的格子（先闪两下，再从落点往两边碎）
   drawClearDeco(); // 新皮肤第 4 块：两头的喷漆花、正中的大爆炸星
   drawPraise(); // 段 4：正好填满的夸奖
-  if (petFx.bigFlash && clock > petFx.bigFlash && clock - petFx.bigFlash < 0.32) { const a = clock - petFx.bigFlash; if (a % 0.16 < 0.08) { ctx.fillStyle = PAL.a(PAL.BASE.cream, 0.18); ctx.fillRect(0, 0, W, H); } } // 三排以上：整屏淡淡闪两下奶白光
+  if (petFx.bigFlash && clock > petFx.bigFlash && clock - petFx.bigFlash < 0.32) { const a = clock - petFx.bigFlash; if (a % 0.16 < 0.08) edgeFlash(Math.round(24 * LY.u()), 'bigFlash'); } // 三排以上：整屏淡淡闪两下奶白光
   // 光阵（救命清格、狐火）：从那里一圈圈亮开
   rings.forEach((rg) => {
     const a = (clock - rg.t) / 0.9;
@@ -1711,7 +1711,7 @@ function drawOver() {
   return drawPetOver(); // 0.9.25 只剩宠物关
 }
 function drawAd() { // 段 6（第 113 条「无字无倒计时」）：小电视 + 外面一圈黄铜环转满（占位 3 秒），不出数字
-  ctx.fillStyle = PAL.a(PAL.BASE.line, 0.9); ctx.fillRect(0, 0, W, H);
+  { const RV = PAL.roles(false); ctx.fillStyle = PAL.a(RV.veil, RV.veilAlpha); ctx.fillRect(0, 0, W, H); D.rec('adVeil', 0, 0, W, H, { col: RV.veil, a: RV.veilAlpha }); } // 新皮肤收尾块（第 289 条）：暗层 = 纸底六成，和结算页、关牌一样（原来墨线 90%）
   const k = Math.max(0, Math.min(1, 1 - (ad.until - clock) / C.adSec)), cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.16;
   ctx.lineWidth = 8; ctx.strokeStyle = PAL.greyDim; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = PAL.brass.lit; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
@@ -1919,6 +1919,27 @@ function rushCardBeat() {
 }
 // 0.9.22 冲锋关打的时候：整个画面跟着同一个鼓点缓缓地一闪一闪（Cc 11-27：「整个屏幕也在缓缓地跟着节奏一起闪……跟外面的那个闪动节奏是一样的，跟着音乐走」）
 function rushPlayPulse() { if (mode !== 'play' || !g || !g.rush || g.over) return 0; return Math.pow(1 - rushPhase(), 2.2); }
+// 新皮肤收尾块（全量设计第 289 条，Claude 定）：鼓点光 = 实心光框，不再整屏盖半透明的光色（规矩表第七节「不许用半透明的大片颜色」）。颜色 = 这一章的高光色（规矩表第一节）。
+// 关里：盘框里面那圈留白（墨线框内沿到格子之间 5.25）里，一圈高光色从框往里长，1.5（拍子之间）→ 5.25（正打在拍子上）；不盖顶栏、托盘。整个界面跟着鼓点抖照旧（第 174 条）
+function rushBoardFrame(p) {
+  const w2 = 1.5 + 3.75 * Math.max(0, Math.min(1, p)), o = 5.25 - w2 / 2, gc = rushGlow();
+  ctx.save(); ctx.strokeStyle = gc; ctx.lineWidth = w2; D.rrp(ctx, L.bx - o, L.by - o, L.board + o * 2, L.board + o * 2, Math.max(0, 7.25 - w2 / 2)); ctx.stroke(); ctx.restore();
+  D.rec('rushFrame', L.bx - 5.25, L.by - 5.25, L.board + 10.5, L.board + 10.5, { w2: Math.round(w2 * 100) / 100, p: Math.round(p * 100) / 100, col: gc });
+}
+// 关牌：牌外面一圈高光色实心框 + 外沿墨线 2，2（拍子之间）→ 8（正打在拍子上）；画在牌底下、跟着牌一起抖
+function rushCardFrame(R, rb, i) {
+  const w2 = 2 + 6 * Math.max(0, Math.min(1, rb.pulse)), gc = rushGlow(i), o = 1.75 + w2 / 2;
+  ctx.save(); ctx.lineJoin = 'round'; D.rrp(ctx, R.x - o - w2 / 2 - 1, R.y - o - w2 / 2 - 1, R.w + (o + w2 / 2 + 1) * 2, R.h + (o + w2 / 2 + 1) * 2, 18 + o + w2 / 2 + 1); ctx.strokeStyle = PAL.A.ink; ctx.lineWidth = D.LW.fx; ctx.stroke();
+  D.rrp(ctx, R.x - o, R.y - o, R.w + o * 2, R.h + o * 2, 18 + o); ctx.strokeStyle = gc; ctx.lineWidth = w2; ctx.stroke(); ctx.restore();
+  D.rec('rushFrame', R.x - o - w2, R.y - o - w2, R.w + (o + w2) * 2, R.h + (o + w2) * 2, { w2: Math.round(w2 * 100) / 100, p: Math.round(rb.pulse * 100) / 100, col: gc, sh: Math.round(Math.hypot(rb.x, rb.y) * 100) / 100 });
+}
+// 新皮肤收尾块：整屏闪一下 = 屏幕四边一圈面板色实心宽边 + 内沿墨线 2，宽 bw（原来整屏盖半透明奶白）。用在：过关、头目落地、宠物出手、重新开始按满（flash，宽 = 亮度 × 40，跟着原来的亮度一起退）；三排以上闪两下（bigFlash，宽 24）
+function edgeFlash(bw, what) {
+  if (!(bw >= 1)) return;
+  ctx.save(); ctx.fillStyle = PAL.A.panel; ctx.fillRect(0, 0, W, bw); ctx.fillRect(0, H - bw, W, bw); ctx.fillRect(0, 0, bw, H); ctx.fillRect(W - bw, 0, bw, H);
+  ctx.strokeStyle = PAL.A.ink; ctx.lineWidth = D.LW.fx; ctx.strokeRect(bw + 1, bw + 1, W - bw * 2 - 2, H - bw * 2 - 2); ctx.restore();
+  D.rec(what, 0, 0, W, H, { bw });
+}
 // ---------- 段 5 第 4 步：进关卡片 = 关牌（细设计三-2，R-079、R-080、R-084）----------
 // 一块牌三行 + 牌下面一个 ▶：一、任务（一个大计数器，和关里顶栏右边那个长得一样）；二、会出现的怪和障碍（一拨一组、组和组之间空一截，
 // 后面跟这关盘上的金属、土堆；没见过的怪画黑影；头目关一张大头目脸；冲锋关一根短倒计时条）；三、宠物几选一（带对的那只慢慢发亮，它打得开的那种障碍同一拍一起亮）。
@@ -1989,6 +2010,7 @@ function drawStartCard() {
   const scr0 = LY.frame('screen');
   { const RV = PAL.roles(false); ctx.fillStyle = PAL.a(RV.veil, RV.veilAlpha * A.dim); ctx.fillRect(scr0.x, scr0.y, scr0.w, scr0.h); } // 新皮肤第 3 块：浮起来的卡后面盖一层纸底色六成（规矩表第五节第 2 条；原来墨线 78%）
   D.rec('layer', P0.x, P0.y, P0.w, P0.h, { name: 'card' }); // 画图记录：从这里起是关牌（底下的关里画面不算）
+  { const rb = rushCardBeat(); if (rb) rushCardFrame(R, rb, c.i); } // 新皮肤收尾块：冲锋关关牌外面一圈实心光框跟着鼓点变粗变细（跟着牌一起抖；原来整屏盖半透明光色）
   ctx.save(); ctx.globalAlpha = A.alpha === undefined ? 1 : A.alpha;
   panel(R.x, R.y, R.w, R.h);
   { const k = R.w / P0.w, tch = PAL.chapter(Math.floor(c.i / 10)); D.tape(ctx, R.x + R.w / 2, R.y, 60 * u * k, 26 * u * k, 0, tch.tape); D.rec('tape', R.x + R.w / 2 - 30 * u * k, R.y - 13 * u * k, 60 * u * k, 26 * u * k, { col: tch.tape }); } // 新皮肤第 1 块：关牌上沿中间一条章节色胶带（规矩表第八节第 2 条、第五节第 3 条）
@@ -2714,7 +2736,7 @@ function drawRing(pt) {
   if (!ringSt || ringSt.g !== g) ringReset();
   const max = PG.energyMax(g, pt), tn = petTone(pt.id), rc = ringCenter(), r = ringR(), st = ringSt;
   let lit = st.lit, o = {};
-  if (g.rush) { lit = max; const rp = rushPlayPulse(); o = { flash: true }; ctx.globalAlpha = 0.6 + rp * 0.4; D.ring.draw(ctx, rc.x, rc.y, r, max, max, tn, o); ctx.globalAlpha = 1; return; } // 冲锋关：环一直全亮，跟着鼓点一闪一闪
+  if (g.rush) { lit = max; const rp = rushPlayPulse(); o = { flash: rp > 0.3 }; D.ring.draw(ctx, rc.x, rc.y, r, max, max, tn, o); return; } // 新皮肤收尾块：不再半透明一明一暗，改成正打在拍子上时整圈亮（flash） // 冲锋关：环一直全亮，跟着鼓点一闪一闪
   const ft = clock - st.fullT, on = TIMING.ringFullOn / 1000, off = TIMING.ringFullOff / 1000;
   if (ft >= 0 && ft < (on + off) * 2) o.flash = (ft % (on + off)) < on; // 攒满：整圈闪两下
   else if (clock >= st.offT && st.offFrom > st.offTo) { const n = Math.floor((clock - st.offT) / (TIMING.ringOffStep / 1000)); lit = Math.max(st.offTo, st.offFrom - n); if (lit <= st.offTo) { st.offFrom = st.offTo; st.lit = st.offTo; } } // 一格格熄掉
@@ -3924,11 +3946,11 @@ function frameBody() {
     drawTeach(); // 段 6 第 7 步：局内教学的手指、宠物示范
     drawRevHop(); // 段 6 第 9 步：救命时宠物在被清的大格上各跳一下
     ctx.restore();
-    if (flash > 0) { ctx.fillStyle = PAL.a(PAL.BASE.cream, flash); ctx.fillRect(0, 0, W, H); }
-    { const rp = rushPlayPulse(); if (rp > 0.01) { const gc = rushGlow(); ctx.fillStyle = PAL.a(gc, 0.05 + rp * 0.15); ctx.fillRect(0, 0, W, H); ctx.save(); ctx.strokeStyle = PAL.a(gc, 0.25 * rp); ctx.lineWidth = 16 + rp * 14; ctx.strokeRect(L.bx - 7, L.by - 7, L.board + 14, L.board + 14); ctx.strokeStyle = PAL.a(gc, 0.35 + rp * 0.65); ctx.lineWidth = 5 + rp * 7; ctx.strokeRect(L.bx - 7, L.by - 7, L.board + 14, L.board + 14); ctx.restore(); } }
+    if (flash > 0) edgeFlash(Math.round(Math.min(1, flash) * 40), 'flash');
+    if (mode === 'play' && g && g.rush && !g.over) rushBoardFrame(rushPlayPulse());
     if (mode === 'over' || mode === 'start') buttons = buttons.filter((b) => b.id === 'snap' || (mode === 'over' && b.id === 'map')); // 段 5：盖在关里上面的板 / 牌：底下关里的按钮不再点得到（结算时左上角回章页照旧能点）
     if (mode === 'over' || (mode === 'ad' && result)) drawOver();
-    if (mode === 'start') { const rb = rushCardBeat(); ctx.save(); if (rb) ctx.translate(rb.x * 1.4, rb.y * 1.4); drawStartCard(); ctx.restore(); if (rb) { ctx.fillStyle = PAL.a(rushGlow(startCard.i), 0.06 + rb.pulse * 0.1); ctx.fillRect(0, 0, W, H); } }
+    if (mode === 'start') { const rb = rushCardBeat(); ctx.save(); if (rb) ctx.translate(rb.x * 1.4, rb.y * 1.4); drawStartCard(); ctx.restore(); }
     if (mode === 'ad') drawAd();
   }
   lastDK = DK; DK = false; D.setDark(false);

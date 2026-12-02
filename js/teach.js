@@ -52,11 +52,12 @@ function draw(ctx) {
   try {
     const c = cur, Fr = frames(), sIn = Math.min(1, c.t / TM().showIn), sOut = c.closeAt >= 0 ? 1 - Math.min(1, (c.t - c.closeAt) / TM().showOut) : 1, k = Math.min(sIn, sOut);
     c.r.frame = Fr.inner;
-    { const RV = PAL.roles(false); ctx.fillStyle = c.layout === 'full' ? PAL.a(PAL.DARK.paper, k) : PAL.a(RV.veil, RV.veilAlpha * k); /* 新皮肤第 4 块：整屏的出场、主线 = 头目底 #2E1D34 不透明（和进化同一套暗色），原来墨线 92% */ ctx.fillRect(0, 0, A.W, A.H); } // 新皮肤第 3 块：说明卡、演示板后面盖纸底色六成（规矩表第五节第 2 条）；整屏的段（出场、主线）照旧墨色，转暗归第 4 块 // 12-01 画面验收第 5 条：宠物园的演示板后面也压暗（园里走动的宠物、喂丹气泡不再从板子上下冒出来抢眼）
+    const full = c.layout === 'full', strp = (A.REEL && A.REEL.stripes) || ((cx2, kk, fn) => { if (kk >= 0.5) fn(); });
+    { const RV = PAL.roles(false); if (full) strp(ctx, k, () => { ctx.fillStyle = PAL.DARK.paper; ctx.fillRect(0, 0, A.W, A.H); }); else { ctx.fillStyle = PAL.a(RV.veil, RV.veilAlpha * k); ctx.fillRect(0, 0, A.W, A.H); } /* 新皮肤收尾块：整屏的出场、主线 = 头目底实色，进出 = 细横纹显隐（原来整屏淡入）；新皮肤第 4 块：头目底 #2E1D34 不透明（和进化同一套暗色），原来墨线 92% */ } // 新皮肤第 3 块：说明卡、演示板后面盖纸底色六成（规矩表第五节第 2 条）；整屏的段（出场、主线）照旧墨色，转暗归第 4 块 // 12-01 画面验收第 5 条：宠物园的演示板后面也压暗（园里走动的宠物、喂丹气泡不再从板子上下冒出来抢眼）
     D.rec('layer', Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, { name: 'show', id: c.id }); // 画图记录：从这里起是演示（底下那页不算）
-    ctx.save(); const cx = Fr.card.x + Fr.card.w / 2, cy = Fr.card.y + Fr.card.h / 2, sc = 0.85 + 0.15 * k; ctx.globalAlpha *= k; ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
+    ctx.save(); const cx = Fr.card.x + Fr.card.w / 2, cy = Fr.card.y + Fr.card.h / 2, sc = full ? 1 : Math.max(0.001, A.REEL && A.REEL.backOut ? A.REEL.backOut(k) : k); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy); // 新皮肤收尾块：说明卡、演示板进出 = 从中心弹出 / 缩没（原来 85% → 100% 边放大边淡入）；整屏的段不缩放，跟着底色细横纹显隐
     if (c.layout !== 'full') D.slab(ctx, Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, 18, { kind: 'float', lw: D.LW.float }); // 新皮肤第 3 块：说明卡 / 演示板 = 浮起来的卡（面板色、圆角 18、描边 3.5、墨线硬影 8，不倾斜）
-    c.r.draw(ctx);
+    if (full && k < 0.999) strp(ctx, k, () => c.r.draw(ctx)); else c.r.draw(ctx);
     if (c.layout === 'pair') D.rec('demo', Fr.card.x, Fr.card.y, Fr.card.w, Fr.card.h, { kind: clipGain(c.id), id: c.id });
     // ▶：演的时候灰的（不进按钮表），演完变黄铜、亮边一明一暗；不锁的段不画 ▶（点哪儿都关）
     const ok = Fr.ok, lit = okLit(), sh = c.t - c.shakeAt < TM().greyShake ? Math.sin(((c.t - c.shakeAt) / TM().greyShake) * Math.PI * 6) * 5 : 0;

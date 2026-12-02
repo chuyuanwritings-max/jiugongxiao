@@ -32,6 +32,7 @@ const TESTS = [
   ['skin_ui', 'pw'], // 第 3 块：按钮三种 + 面板卡片 + 计数器、能量环 + 字色
   ['skin_fx', 'pw'], // 第 4 块：消除特效 + 结算页 + 头目关 / 进化转暗 + 第 3 块交下来的零碎
   ['skin_home', 'pw'], // 第 5 块：临时主页（撤旧主页大图）+ 第 4 块收尾
+  ['skin_clean', 'pw'], // 收尾块：放映画面、消除特效动到一半、冲锋关鼓点、广告页 每一帧色板以外 ≤ 2%（第 289 条）
   ['wx-play', 'pw'], ['newplayer', 'pw'], ['revive', 'pw'], ['chapter_pick', 'pw'], ['gnaw_cancel', 'pw'], ['rush_sound', 'pw'], ['rush_speed', 'pw'], ['logpages_real', 'pw'], ['logimg', 'node'], ['wx-smoke', 'pw'], ['wx-copy', 'node'], ['wx-full', 'node'], ['softlock', 'node'],
   // 试玩数据自动上传（上传线 11-29，设计稿 2.11）
   ['uplink', 'node'], ['uplink_wx', 'node'],

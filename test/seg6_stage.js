@@ -41,11 +41,11 @@ const PG = require('../js/petgame.js'), PLV = require('../js/petlevels.js'), cor
   // T656 开局先演 7 段
   const r56 = [];
   for (const i of [3, 7, 9, 11, 12, 16, 19]) {
-    const r = await page.evaluate(async (i) => { const G = window.__game; localStorage.removeItem('luoshu_run_v1'); G.newPetLevel(i); G.skipCuts(); G.g._fastOpen = false; G.mode = 'play'; const off = G.clock; let early = null, ready = null; for (let w = 0; w < 60; w++) { await new Promise((r) => setTimeout(r, 100)); const g = G.g; if (early === null && g._openTried && g._dragAt && G.clock < g._dragAt) early = true; if (g._openTried && (!g._dragAt || G.clock >= g._dragAt)) { ready = G.clock - off; break; } } return { i, act: G.g._openTried, early, ready }; }, i);
+    const r = await page.evaluate(async (i) => { const G = window.__game; localStorage.removeItem('luoshu_run_v1'); G.newPetLevel(i); G.skipCuts(); G.g._fastOpen = false; G.mode = 'play'; const off = G.clock; let locked = false, hid = false, fired = null; for (let w = 0; w < 40; w++) { await new Promise((r) => setTimeout(r, 100)); const g = G.g; if (g._dragAt && G.clock < g._dragAt) locked = true; if (g._handHide && G.clock < g._handHide) hid = true; if (fired === null && g._openTried) fired = G.clock - off; if (fired !== null && G.clock - off > fired + 1.8) break; } return { i, act: G.g._openTried && G.g._opened, locked, hid, fired }; }, i);
     r56.push(r);
   }
   const again = await page.evaluate(async () => { const G = window.__game; G.newPetLevel(3); G.skipCuts(); G.mode = 'play'; await new Promise((r) => setTimeout(r, 2600)); return G.T._all().filter((e) => e[1] === 'A').length; });
-  ok(r56.every((x) => x.act && x.early && x.ready !== null && x.ready <= 0.9 + 2.4 + 0.25) && again >= 2, 'T656 第 4、8、10、12、13、17、20 关进关：演完之前拖不了块；从盘面进场完到能拖 ≤ 2400 毫秒（' + r56.map((x) => (x.i + 1) + '关 ' + (x.ready === null ? '?' : Math.round((x.ready - 0.9) * 1000))).join('、') + '）；重进一次照演');
+  ok(r56.every((x) => x.act && !x.locked && !x.hid && x.fired !== null && x.fired <= 0.9 + 0.4 + 0.25) && again >= 2, 'T656 第 4、8、10、12、13、17、20 关进关：开局先演照样演（盘面进场完停 400 就演）；段 7 C（全量设计第 292 条）起演的时候手上的块一直在、一直能拖（' + r56.map((x) => (x.i + 1) + '关 ' + (x.fired === null ? '没演' : Math.round((x.fired - 0.9) * 1000)) + (x.locked || x.hid ? ' 锁了' : '')).join('、') + '）；重进一次照演');
   // T657 冲锋关修好一声叮
   await S6.setState(page, ['', S6.SAVE(), '(G) => { G.clearSoundLog(); G.newPetLevel(6); G.skipCuts(); G.mode = "play"; }'], 2600);
   const r57 = await page.evaluate(() => { const G = window.__game, l = G.soundLog(); return { fix: l.filter((x) => x === 'fixDing').length, ding: l.filter((x) => x === 'ding').length, name: G.SOUND_OF.fixDing !== G.SOUND_OF.praise }; });

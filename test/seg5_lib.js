@@ -48,8 +48,8 @@ const STATES = [
   ['技能壁画_K03', SAVE(), showAt('G.newPetLevel(11); G.skipCuts(); G.mode = "play"; G.save.seen.K03 = 1; G.showClip("K03", { pet: "baozhu", lv: 3 });', 3600)],
   ['宠物园_演示板G环', SAVE({ pets: { tongque: { lv: 2, exp: 0 } }, petOrder: ['tongque'] }), showAt('G.openCamp(); G.openGainDemo("tongque", 2);', 2900)],
   ['宠物园_演示板G啄', SAVE({ pets: { tongque: { lv: 3, exp: 0 } }, petOrder: ['tongque'] }), showAt('G.openCamp(); G.openGainDemo("tongque", 3);', 2000)],
-  ['出场_黑影定住', SAVE(), showAt('G.openCamp(); G.save.seen = {}; G.playEntrance("huli");', 2000)],
-  ['出场_现身', SAVE(), showAt('G.openCamp(); G.save.seen = {}; G.playEntrance("huli");', 4000)],
+  ['出场_黑影定住', SAVE(), showAt('G.openCamp(); G.save.seen = {}; G.playEntrance("huli");', 1200)], // 段 7 C：出场压到 2800，剪影定住在 1000–1500
+  ['出场_现身', SAVE(), showAt('G.openCamp(); G.save.seen = {}; G.playEntrance("huli");', 2100)], // 段 7 C：现身在 1700–2300
   ['主线_S02', SAVE(), showAt('G.mode = "map"; G.showClip("S02", { chapter: 1 });', 2000)],
   ['主线_章末壁画第三格', SAVE(), showAt('G.mode = "map"; G.showClip("S03", { chapter: 0, owned: ["tongque", "huli"] });', 4000)],
   ['章页_轮上亮1瓣', SAVE({ petStage: 10, slots: slots(10), pets: { tongque: { lv: 4, exp: 0 }, huli: { lv: 3, exp: 0 } }, petOrder: ['tongque', 'huli'] }), '(G) => { G.mode = "map"; }'],

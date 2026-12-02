@@ -12,7 +12,8 @@ function init(o) { A = o; }
 const clipGain = (id) => { const c = A.clip(id); return c && c.gain === 'ring' ? 'ring' : c && c.gain ? 'n' : ''; };
 const TM = () => (A && A.T) || { okReady: 150, showIn: 180, showOut: 180, greyShake: 240, showAutoClose: 800, lockMax: 6000 };
 function seenN(id) { const s = A.save(); return (s.seen && s.seen[id]) || 0; }
-// 开一段。opts：{ then 关掉以后, lock 不写 = 这段的 lock 且没看过, layout, frame, params, autoClose 不锁时演完多久自己收（毫秒）, key 记「看过」用的名字（默认 = 编号）}
+// 开一段。opts：{ then 关掉以后, lock 不写 = 这段的 lock 且没看过, layout, frame, params, autoClose 不锁时演完多久自己收（毫秒）, key 记「看过」用的名字（默认 = 编号）,
+//   chain 锁着的这段演完直接接下一段（不出 ▶、不淡出）, from 从第几毫秒起演 }（chain、from 段 7 C 加；放映室的实景段里两样都不管）
 function show(id, params, opts) {
   opts = opts || {};
   const clip = A.clip(id);
@@ -21,6 +22,7 @@ function show(id, params, opts) {
   let lock = lockW; if (AUTO !== null) { lock = false; opts = Object.assign({}, opts, { autoClose: AUTO }); } // 放映室的实景段：不锁，演完 AUTO 毫秒自己收
   const layout = opts.layout || (clip.sides ? 'pair' : clip.panes ? 'mural' : 'full');
   let r = null; try { r = A.REEL.open(clip, { params, frame: { x: 0, y: 0, w: 10, h: 10 }, layout }); } catch (err) { const s = A.save(); if (!s.seen) s.seen = {}; s.seen[key] = Math.max(1, s.seen[key] || 0); A.persist(); A.rec('b', 'showErr_' + id); if (A.onError) A.onError('show ' + id, err); if (opts.then) opts.then(); return false; }
+  if (opts.from > 0 && AUTO === null) r.seek(opts.from - 0.5); // 段 7 C：从这一段的第几毫秒起演（新宠物出场接技能壁画：只演第三格，前两格停在演完的样子）
   cur = { id, key, r, lock, layout, okId: opts.okId || null, then: opts.then || null, t: 0, done: false, doneAt: -1, closeAt: -1, shakeAt: -9, opts, params };
   A.rec('b', 'showStart_' + id); A.sound('showOpen', 0.4);
   return true;
@@ -41,6 +43,7 @@ function update(dt) {
     const c = cur; c.t += dt;
     if (c.closeAt >= 0) { if (c.t - c.closeAt >= TM().showOut) finish(); return; }
     c.r.update(dt);
+    if (c.r.done && !c.done && c.lock && c.opts.chain && AUTO === null) { close('chain'); finish(); return; } // 段 7 C（全量设计第 292 条）：连着的一段（新宠物出场）演完不等 ▶、不淡出，直接接排着的下一段——两段合成一段
     if (c.r.done && !c.done) { c.done = true; c.doneAt = c.t; if (c.lock) A.sound('okReady', 0.5); }
     if (c.done && !c.lock) { if (c.opts.autoClose !== undefined) { if (c.t - c.doneAt >= c.opts.autoClose) close('auto'); } else if (c.t - c.doneAt >= 1200) { c.r.restart(); c.done = false; } }
   } catch (err) { fail(err); }
@@ -89,7 +92,7 @@ function touch(type, x, y) {
 function close(how) {
   const c = cur; if (!c || c.closeAt >= 0) return;
   const s = A.save(); if (!s.seen) s.seen = {}; s.seen[c.key] = (s.seen[c.key] || 0) + 1; if (c.key !== c.id) s.seen[c.id] = (s.seen[c.id] || 0) + 1; A.persist();
-  A.rec('b', how === 'ok' ? c.okId || 'introOk' : how === 'auto' ? 'showAuto' : 'showTap'); A.rec('b', 'showEnd_' + c.id); A.sound('tap', 0.4); A.haptic('light');
+  if (how !== 'chain') { A.rec('b', how === 'ok' ? c.okId || 'introOk' : how === 'auto' ? 'showAuto' : 'showTap'); A.sound('tap', 0.4); A.haptic('light'); } A.rec('b', 'showEnd_' + c.id);
   c.closeAt = c.t;
 }
 function finish() { const c = cur; cur = null; if (c && c.then) { try { c.then(); } catch (err) { if (A.onError) A.onError('showThen', err); } } if (!cur) next(); } // 排着队的下一段接着演（演完这一段的 then 没接着开新的）

@@ -17,7 +17,7 @@ function cat() {
   if (G.cutPlaying) return '开场动画';
   const g = G.g;
   if (G.mode === 'play' && g && !g.over && (g._mural || (g._dragAt && G.clock < g._dragAt))) return '开局等待';
-  if (G.lvScene && G.clock - G.lvScene.t0 < 0.9) return '升级小场面';
+  if (G.lvScene && G.lvScene.holdAt === undefined && G.clock - G.lvScene.t0 < 0.9) return '升级小场面'; // 段 7 C：上面在演别的、它停着等的时候不算（那时锁不锁归上面那段）
   return null;
 }
 let lastTr = '';
@@ -82,7 +82,7 @@ while (guard++ < 200000) {
       } else { const b = G.PG.bestMove(g, 1); if (b) m = { from: G.slotCenter(b.i), to: G.fingerFor(g.hand[b.i], b.r, b.c) }; }
     }
     if (!m) { tick(); continue; }
-    if (g.stage.firstAct && !g._openTried && !g.moves && !g._fastOpen) { tick(); continue; } // 像真人：开局先演还没演就先不拖（机器人关掉壁画后 0.1 秒内就拖，会把开局先演挤掉，见报告）
+    // 段 7 C：原来这里让机器人等开局先演演完再拖（壁画关掉后 0.1 秒内拖会把开局先演挤掉，R-216）；修好以后不等，壁画一关就拖，正好每次都撞那个窗口
     if (cat()) { tick(); continue; } // 锁着的时候不拖（拖了也拖不动），等它放开
     drag(m.from, m.to, m.via); continue;
   }

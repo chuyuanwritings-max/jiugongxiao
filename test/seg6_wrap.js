@@ -1,5 +1,5 @@
 // 段 6 第 12 步：收尾（细设计第四节第 12 步、第六节 T671–T680）
-// T671 新声音各用各的 / T672 名字规矩 / T675 整体够快 / T676 新加 12 个画面状态三尺寸都画得出 / T677 清单逐项打钩 / T678 包没变胖 / T679 被锁着看的时间（黄线，只打印）
+// T671 新声音各用各的 / T672 名字规矩 / T675 整体够快 / T676 新加 12 个画面状态三尺寸都画得出 / T677 清单逐项打钩 / T678 包没变胖 / T679 被锁着的时间（段 7 C 起真跑一遍掐表）
 // T673 老测试全绿、T674 留底指纹 = check-all 里的老测试和「留底」两行；T680 不卡死 = test/softlock.js 里段 6 那三项
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const S6 = require('./seg6_lib.js');
@@ -51,15 +51,24 @@ const SEG5_END = '87c3f5a'; // 段 5 收尾那一次提交（T678 拿它比）
     const grow = Math.round((js1 - js0) / 1024);
     console.log((grow <= 40 ? '  ✓' : '  ⚠ 黄线') + ' T678 js/ 比段 5 做完时多 ' + grow + ' KB（设计估的线 ≤ 40 KB；播放器 reel.js、分镜表 reels.js、闸门 teach.js 三个新文件就有 130 KB 左右，删掉的三个旧文件只有 51 KB）');
   }
-  // ---- T679 被锁着看的时间（黄线，只打印）----
+  // ---- T679 被锁着的时间（段 7 C 起改成真跑一遍掐表，台账 R-214，全量设计第 292 条）----
+  // 原来只把分镜表里锁着的段的长度加起来（少算了 ▶ 亮之前、淡出、开局等待、进化、升级小场面，还把冲锋关壁画 M10 在第 7、16 关各算了一遍）。
+  // 现在照 test/p7_measure/locked_time.js：假微信里新存档从第 1 关打到第 20 关，每 16 毫秒看一眼玩家能不能动，锁着的全算（M10 第 16 关已经看过，不锁也就不算）。跑种子 3 和 11 两遍
   {
-    const { REELS } = S6.nodeReels(), PLV = require('../js/petlevels.js');
-    const IM = { catch: 'M02', pet: 'M11', crawl: 'M03', rush: 'M10', metal: 'M08', boss: 'M06', dirt: 'M09', moss: 'M04', sticky: 'M05', boss2: 'M07', slots: 'M12' };
-    const len = (id) => (REELS.byId(id) && REELS.byId(id).lock ? REELS.byId(id).len : 0);
-    const GIFT = { 2: 'K01', 5: 'K02', 10: 'K03', 13: 'K04', 17: 'K05' };
-    const per = PLV.map((st, i) => { const lv = i + 1; let ms = len(IM[st.intro]); if (lv === 1) ms += len('S01'); if (lv === 11) ms += len('S02'); if (lv === 10) ms += len('S03'); if (lv === 20) ms += len('S04'); if (GIFT[lv]) ms += len('E') + len(GIFT[lv]); if (lv === 2) ms += REELS.byId('G_ring').len; return ms; });
-    const total = per.reduce((a, b) => a + b, 0), worst = Math.max(...per), wl = per.indexOf(worst) + 1, over = per.map((x, i) => [i + 1, x]).filter((x) => x[1] > 12000);
-    console.log((total <= 120000 && !over.length ? '  ✓' : '  ⚠ 黄线') + ' T679 新存档打到第 20 关，被锁着看演示一共 ' + (total / 1000).toFixed(1) + ' 秒（线 ≤ 120）；最多的一关是第 ' + wl + ' 关 ' + (worst / 1000).toFixed(1) + ' 秒（线 ≤ 12）' + (over.length ? '；超过 12 秒的：' + over.map((x) => '第 ' + x[0] + ' 关 ' + (x[1] / 1000).toFixed(1)).join('、') + '（都是几段连着、中间各等一下 ▶，单段都不超过 6 秒）' : '') + '。算法：进关壁画 + 开场 / 章末 + 出场 + 技能壁画 + 第一次升级演示，每段的长度照分镜表');
+    const runs = [3, 11].map((seed) => { const out = execFileSync('node', [path.join(root, 'test/p7_measure/locked_time.js'), '20', '--json'], { cwd: root, env: Object.assign({}, process.env, { SEED: String(seed) }), timeout: 300000 }).toString(); return Object.assign(JSON.parse(out.trim().split('\n').pop()), { seed }); });
+    // 玩家自己点「升级 / 进化」引出来的（升级小场面、升级演示、进化动画、进化后的新本事 K06–K15）落在哪一关看他什么时候喂丹，单列；每关 ≤ 12 秒比的是关卡流程自己锁的（壁画、出场、主线、开局等待、淡出）
+    const own = (k) => k === '升级小场面' || k === '进化动画' || /^演示:G_/.test(k) || /^演示:K(0[6-9]|1[0-5])$/.test(k);
+    runs.forEach((r) => {
+      const flow = r.rows.map((x) => ({ lv: x.lv, ms: Object.entries(x.o).filter(([k]) => !own(k)).reduce((a, [, v]) => a + v, 0), all: x.tot })), over = flow.filter((x) => x.ms > 12000), overAll = flow.filter((x) => x.all > 12000);
+      const chain = Math.max(0, ...Object.values(r.chains).map((cs) => Math.max(0, ...cs.map((c) => c.ms))));
+      ok(r.stage >= 20 && !r.stuck, 'T679（种子 ' + r.seed + '）新存档真跑到第 20 关没卡住（petStage=' + r.stage + '）');
+      ok(r.total <= 120000, 'T679（种子 ' + r.seed + '）被锁着的合计 ' + (r.total / 1000).toFixed(1) + ' 秒（线 ≤ 120，锁着的全算）');
+      ok(!over.length, 'T679（种子 ' + r.seed + '）每关流程锁着的都 ≤ 12 秒，最多的第 ' + flow.reduce((a, x) => (x.ms > a.ms ? x : a)).lv + ' 关 ' + (Math.max(...flow.map((x) => x.ms)) / 1000).toFixed(1) + ' 秒' + (over.length ? '；超的：' + over.map((x) => '第 ' + x.lv + ' 关 ' + (x.ms / 1000).toFixed(1)).join('、') : ''));
+      const g2 = Object.keys((r.rows[1] || {}).o || {}), g3 = Object.keys((r.rows[2] || {}).o || {});
+      ok(!g2.includes('演示:G_ring') && g3.includes('演示:M11') && g3.includes('演示:G_ring'), 'T679（种子 ' + r.seed + '）第 2 关园子里第一次「铜环涨了」挪到了第 3 关、接在能量环壁画 M11 后面（第 2 关：' + g2.join('、') + '；第 3 关：' + g3.join('、') + '）');
+      ok(chain <= 12000, 'T679（种子 ' + r.seed + '）连着锁的最长一段 ' + (chain / 1000).toFixed(1) + ' 秒（≤ 12；进化 + 新本事那段也算在里面）');
+      console.log((overAll.length ? '  ⚠ 黄线' : '  ✓') + ' T679（种子 ' + r.seed + '）连玩家自己点升级、进化引出来的一起算，每关：' + flow.map((x) => x.lv + '=' + (x.all / 1000).toFixed(1)).join(' ') + (overAll.length ? '；超 12 秒的：' + overAll.map((x) => '第 ' + x.lv + ' 关').join('、') + '（升级 / 进化正好落在有壁画、新宠物的那关）' : ''));
+    });
   }
   // ---- 开画面的：T675、T676 ----
   const browser = await S6.launch();

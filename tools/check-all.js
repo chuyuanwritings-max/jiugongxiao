@@ -38,6 +38,8 @@ const TESTS = [
   ['uplink', 'node'], ['uplink_wx', 'node'],
   // 段 7 提审前（台账 R-201、R-202、R-203）：提审版收起剪贴板 / 发记录按钮；代码里不许有隐私接口；上传字段表冻结
   ['release_buttons', 'node'], ['privacy_api', 'node'], ['fields_freeze', 'node'],
+  // 段 7 块 C（台账 R-215、R-216）：出场不被升级演示顶掉；开局先演那 0.1 秒放块不卡
+  ['p7_lock', 'node'],
 ];
 const only = process.argv.filter((a) => !a.startsWith('--')).slice(2);
 const res = [];

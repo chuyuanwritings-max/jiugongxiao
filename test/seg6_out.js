@@ -7,28 +7,29 @@ const { boot } = require('./wx-env.js');
   const { REELS } = S6.nodeReels();
   const E0 = REELS.byId('E'), at = (d, k) => (E0.beats.find((b) => b.do === d && (!k || k(b))) || {}).at;
   const steps = [at('prop.tint', (b) => b.id === 'glow'), at('prop.move', (b) => b.id === 'sil' && b.y !== undefined), at('prop.add', (b) => b.id === 'halo'), at('flash'), at('prop.move', (b) => b.reveal === 1), at('prop.move', (b) => b.pk === 1)];
-  ok(E0.lock && E0.len === 4600 && steps.join() === '0,600,1500,2400,2900,4000', 'T658 出场五步的起止时刻和第五节戊的表一致：黑处 0、剪影出来 600、剪影定住 1500、一闪 2400、现身 2900、亮相 4000，共 4600 毫秒、第一次锁着（' + steps.join('、') + '）');
+  ok(E0.lock && E0.len === 2800 && steps.join() === '0,300,1000,1500,1700,2300', 'T658 出场六步照旧、按段 7 C（全量设计第 292 条）压短：黑处 0、剪影出来 300、剪影定住 1000、一闪 1500、现身 1700、亮相 2300，共 2800 毫秒、第一次锁着（' + steps.join('、') + '）');
   const browser = await S6.launch();
   const page = await S6.open(browser, 390, 844), tag = '390×844';
   const off = await page.evaluate(() => { const r = document.getElementById('game').getBoundingClientRect(); return { x: r.left, y: r.top }; });
   const act = () => page.evaluate(() => { const G = window.__game, a = G.TEACH.active; return { mode: G.mode, id: a && a.id, lock: a && a.lock, t: a ? a.r.t : -1, ok: G.buttons().some((b) => b.id === 'introOk'), pet: a && a.params && a.params.pet }; });
-  // T658：五只各一遍，4600 毫秒内点 20 下不动；点 ▶ 以后弹它的技能壁画，也是锁着的
+  // T658：五只各一遍。段 7 C 起出场和技能壁画合成一段：出场演完不出 ▶、直接接它技能壁画的第三格（锁着），合起来约 5 秒，期间点 20 下不动；演完才出 ▶
   const r58 = [];
   for (const [pet, K] of [['tongque', 'K01'], ['huli', 'K02'], ['baozhu', 'K03'], ['modou', 'K04'], ['lvgui', 'K05']]) {
     await S6.setState(page, ['', S6.SAVE({ pets: { [pet]: { lv: 1, exp: 0 } }, petOrder: [pet], activePet: pet }), '(G) => { G.openCamp(); G.save.seen = {}; G.playEntrance("' + pet + '"); }'], 200);
-    let still = true; for (let i = 0; i < 20; i++) { await page.mouse.click(off.x + 30 + (i % 5) * 80, off.y + 150 + Math.floor(i / 5) * 150); await page.waitForTimeout(190); const a = await act(); if (a.id !== 'E') still = false; }
-    for (let w = 0; w < 30 && !(await act()).ok; w++) await page.waitForTimeout(100);
-    await S6.click(page, 'introOk'); await page.waitForTimeout(300); const k = await act();
-    r58.push({ pet, still, k: k.id, lock: k.lock }); await page.evaluate(() => window.__game.skipShow());
+    const t0 = Date.now(); let still = true, okE = false, k = null; const seenIds = [];
+    for (let i = 0; i < 20; i++) { await page.mouse.click(off.x + 30 + (i % 5) * 80, off.y + 150 + Math.floor(i / 5) * 150); await page.waitForTimeout(190); const a = await act(); if (seenIds[seenIds.length - 1] !== a.id) seenIds.push(a.id); if (a.id === 'E' && a.ok) okE = true; if (a.id !== 'E' && a.id !== K) still = false; if (a.id === K && !k) k = a; }
+    for (let w = 0; w < 40 && !(await act()).ok; w++) await page.waitForTimeout(100);
+    const kEnd = await act(), ms = Date.now() - t0, kFrom = (await page.evaluate((K) => window.__game.REELS.byId(K).panes[2][0], K));
+    r58.push({ pet, still, okE, seq: seenIds.join('>'), k: (k || {}).id, lock: (k || {}).lock, kt: k ? k.t : -1, kFrom, end: kEnd.id === K && kEnd.ok, ms }); await page.evaluate(() => window.__game.skipShow());
   }
-  ok(r58.every((x) => x.still && x.k === ({ tongque: 'K01', huli: 'K02', baozhu: 'K03', modou: 'K04', lvgui: 'K05' })[x.pet] && x.lock), 'T658 五只各一遍：4600 毫秒内点 20 下不动；点 ▶ 以后弹它的技能壁画，也是锁着的（' + r58.map((x) => x.pet + '→' + x.k).join('、') + '）');
+  ok(r58.every((x) => x.still && !x.okE && x.seq === 'E>' + x.k && x.k === ({ tongque: 'K01', huli: 'K02', baozhu: 'K03', modou: 'K04', lvgui: 'K05' })[x.pet] && x.lock && x.kt >= x.kFrom - 1 && x.end && x.ms <= 7500), 'T658 五只各一遍：出场演完不出 ▶、直接接技能壁画第三格（锁着），合起来点 20 下不动；演完才出 ▶（' + r58.map((x) => x.pet + ' ' + x.seq + ' ' + (x.ms / 1000).toFixed(1) + ' 秒').join('、') + '）');
   // T659 第 5、10、13、17 关第一次过：结算 →（第 10 关多一幅章末壁画）→ 出场 → 技能壁画 → 宠物园；下一关关牌上手指先指新的那只
   const r59 = [];
   for (const [i, gift] of [[4, 'huli'], [9, 'baozhu'], [12, 'modou'], [16, 'lvgui']]) {
     const own = { 4: ['tongque'], 9: ['tongque', 'huli'], 12: ['tongque', 'huli', 'baozhu'], 16: ['tongque', 'huli', 'baozhu', 'modou'] }[i], pets = {}; own.forEach((p) => { pets[p] = { lv: 3, exp: 0 }; });
     await S6.setState(page, ['', S6.SAVE({ petStage: i, pets, petOrder: own.slice(), activePet: 'tongque', slots: S6.slots(i), seen: {} }), '(G) => { G.save.seen = { M04: 1, M05: 1, M06: 1, M08: 1, M09: 1 }; G.demoWin(' + i + '); }'], 2800);
     const seq = ['over']; await S6.click(page, 'tocamp');
-    for (let w = 0; w < 200; w++) { await page.waitForTimeout(150); const s = await page.evaluate(() => { const G = window.__game, a = G.TEACH.active; return G.mode === 'cut' ? 'cut' : G.mode === 'show' ? (a ? a.id : 'show') : G.mode; }); if (s !== seq[seq.length - 1]) seq.push(s); if (s === 'cut') await page.evaluate(() => window.__game.skipCuts()); if (/^(E|K|S)/.test(s) && (await S6.snap(page)).buttons.some((b) => b.id === 'introOk')) await S6.click(page, 'introOk'); if (s === 'camp' && seq.length > 3) break; }
+    for (let w = 0; w < 200; w++) { await page.waitForTimeout(150); const s = await page.evaluate(() => { const G = window.__game, a = G.TEACH.active; return G.mode === 'cut' ? 'cut' : G.mode === 'show' ? (a ? a.id : 'show') : G.mode; }); if (s !== seq[seq.length - 1]) seq.push(s); if (s === 'cut') await page.evaluate(() => window.__game.skipCuts()); if (/^(E|K|S)/.test(s) && (await S6.snap(page)).buttons.some((b) => b.id === 'introOk')) await S6.click(page, 'introOk'); else if (/^S0[1-3]/.test(s) && (await S6.snap(page)).buttons.some((b) => b.id === 'showTap')) await S6.click(page, 'showTap'); /* 段 7 C：S01–S03 不锁，点一下就关 */ if (s === 'camp' && seq.length > 3) break; }
     const card = await page.evaluate(async () => { const G = window.__game; G.mode = 'map'; G.openCard(Math.min(G.save.petStage, 19), null, 'map'); G.cardSettle(); await new Promise((r) => setTimeout(r, 300)); G.setDrawLog(true); G.redraw(); const d = G.drawLog.filter((e) => e.what === 'hand'); G.setDrawLog(false); const tch = G.save.switchTeach; const b = tch && G.buttons().find((x) => x.id === 'cardPet_' + tch.id); return { tch: tch && tch.id, near: !!(b && d.some((h) => h.x + 12 >= b.x && h.x <= b.x + b.w)) }; });
     r59.push({ i: i + 1, seq: seq.join('→'), card });
   }

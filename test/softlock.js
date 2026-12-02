@@ -26,6 +26,7 @@ function enter(E, i, helpLv, helpId) {
   if (G.mural) G.skipCuts(); // 段 6：盘面进场以后才弹的壁画也先当看过
   run(40);
   for (let n = 0; n < 200 && G.g && G.g._dragAt && G.clock < G.g._dragAt; n++) run(5); // 段 6：开局先演的几关演完手上的块才滑上来
+  for (let n = 0; n < 200 && G.g && G.g.pets && !G.g._openTried && !G.g.over; n++) run(5); // 段 7 C：开局先演不再锁块，改成等它演过（不然测试摆好盘面后第一次按块会先演一次、把摆好的盘面和手牌改掉）
   return G.g;
 }
 // 把盘面清空、只留指定的东西；rows：{ 行号: '9 个字符' }（# 块 m 小墨怪 K 头目 Z 金属 . 空）

@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.__BUILD = 'ed961c143e79';</script>
+<script>window.__BUILD = '789a22d3aefa';</script>
 <script>
 // 段 5：界面编辑器的机型表由游戏给（和 js/platform.js 那张安全区表同三种尺寸；编辑器没读到就用它自己的）
 window.__EDITOR_DEVICES = { small: { name: '小屏', w: 375, h: 667, top: 20, bottom: 0 }, normal: { name: '常见', w: 390, h: 844, top: 47, bottom: 34 }, large: { name: '安卓大屏', w: 412, h: 915, top: 32, bottom: 0 } };
@@ -1984,12 +1984,14 @@ function catchUpEntrance() {
   if (!id) return;
   playEntrance(id);
 }
-// 段 6 第 10 步（R-097，第五节戊）：新宠物出场 4.6 秒（第一次点不掉）→ ▶ → 它的技能壁画（第一次锁着）→ ▶ → 回到宠物园。两段都看完才擦「还没看过出场」（中途关掉游戏，下次进章页补演）
+// 段 6 第 10 步（R-097，第五节戊）：新宠物出场（第一次点不掉）→ 它的技能壁画（第一次锁着）→ ▶ → 回到宠物园（段 7 C 起两段合成一段，中间不点 ▶）。两段都看完才擦「还没看过出场」（中途关掉游戏，下次进章页补演）
 let entranceQ = [];
 function playEntrance(id) {
   const b = baseOf(id), lv = save.pets[id] ? save.pets[id].lv : 1, K = KFORM[id] || KFORM[b];
   if (mode !== 'show') showPrev = mode; mode = 'show'; teachShow('O03');
-  TEACH.queue([{ id: 'E', params: { pet: b }, opts: { key: 'E_' + b } }, { id: K, params: { pet: b, lv }, opts: {} }], () => { save.petSeen[id] = true; persist(); lessonOk('O03'); if (mode === 'show' && !TEACH.active) mode = showPrev; });
+  // 段 7 C（全量设计第 292 条，Cc 定 B）：出场和技能壁画合成一段约 5 秒——出场（2.8 秒）演完不等 ▶ 直接接技能壁画的第三格（它当场放一次本事，前两格停在演完的样子），演完才出 ▶。完整的技能壁画留在放映室、点宠物随时重看
+  const KC = clipOf(K), kFrom = KC && KC.panes ? KC.panes[2][0] : 0;
+  TEACH.queue([{ id: 'E', params: { pet: b }, opts: { key: 'E_' + b, chain: true } }, { id: K, params: { pet: b, lv }, opts: { from: kFrom } }], () => { save.petSeen[id] = true; persist(); lessonOk('O03'); if (mode === 'show' && !TEACH.active && !TEACH.queued) mode = showPrev; }); // 段 7 C（R-215）：后面还排着升级演示的，不回原页
 }
 let result = null; // 结算信息
 let drag = null; // { slot, x, y, id }
@@ -2432,6 +2434,7 @@ function onTouchBody(type, id, x, y, live) {
       const k = Math.floor((y - L.by) / L.cell) * 9 + Math.floor((x - L.bx) / L.cell);
       const mid = boardMural(k); if (mid) { tapShow(mid); return; } // 段 6：点盘上的墨怪、头目、金属、土堆 → 弹它的壁画
     }
+    if (mode === 'play' && g.pets && !g.over && !g._mural && !g._openTried && !g.moves && g.stage.firstAct && y > L.trayY - 20) openNow(); // 段 7 C（R-216）：开局先演还在等那 400 毫秒，手指先按到手上的块：先演，再拿块（原来这一下会把开局先演挤掉、块 9 秒拖不了）
     if (mode === 'play' && !g.over && !g._mural && !(g._dragAt && clock < g._dragAt) && y > L.trayY - 20) { // 段 6：壁画还没弹出来之前不让拖（顺序：盘面进场 → 壁画 → 开局先演 → 你动手）
       const i = crumbAt(x, y) ? 4 : slotAt(x);
       if (i === 4 ? g.crumb : g.hand[i]) {
@@ -2688,9 +2691,9 @@ function update(dt) {
     else if (left <= 5 && Math.ceil(left) !== g._tickSec) { g._tickSec = Math.ceil(left); P.sound(SOUND_OF.tick, 0.5); haptic('light'); }
   }
   // 段 3 规则 4：说明卡关掉、盘面进场以后（第一次到关里），新东西先把本事放一次；画面先借现成的爬、留墨、吐泥、头目跳（正式的演法段 4、6）
-  if (mode === 'play' && g && g.pets && g._mural && !g.over && !g.moves && clock > Math.max(enterAt + 0.9, (g._playAt || 0) + 0.4)) { const id = g._mural; g._mural = null; g._taughtMural = id; if (OLD_INTRO[id]) save.introSeen[OLD_INTRO[id]] = true; showClip(id, muralParams(id)); } // 段 6：壁画（只第一次，锁着），演完你点 ▶ 才开局先演
-  if (mode === 'play' && g && g.pets && !g._openTried && !g._mural && !g.over && !g.moves && g.stage.firstAct && !g._opened && !g._openAt && !g._fastOpen) { g._openAt = Math.max(clock, enterAt + 0.9, (g._playAt || 0) + 0.4) + TIMING.reel.openWait / 1000; const spit = g.stage.firstAct.kind === 'spit'; g._handHide = spit ? 0 : g._openAt + 9; g._dragAt = g._openAt + 9; } // 段 6 第 9 步：开局先演的几关，盘面进场完停 400 再演，手上的块演完才滑上来
-  if (mode === 'play' && g && g.pets && !g._openTried && !g._mural && !g.over && !g.moves && (!g._openAt || clock >= g._openAt)) { g._openTried = true; const oev = g.openingAct(); if (oev) { T.rec('A', oev.opening); for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juiceOpening(oev); } }
+  if (mode === 'play' && g && g.pets && g._mural && !g.over && !g.moves && clock > Math.max(enterAt + 0.9, (g._playAt || 0) + 0.4)) { const id = g._mural; g._mural = null; g._taughtMural = id; if (OLD_INTRO[id]) save.introSeen[OLD_INTRO[id]] = true; showClip(id, muralParams(id), { then: () => { if (id === 'M11') gainLaterGo(); } }); } // 段 6：壁画（只第一次，锁着），演完你点 ▶ 才开局先演；段 7 C：M11 后面接挪过来的「铜环涨了」
+  if (mode === 'play' && g && g.pets && !g._openTried && !g._mural && !g.over && !g.moves && g.stage.firstAct && !g._opened && !g._openAt && !g._fastOpen) { g._openAt = Math.max(clock, enterAt + 0.9, (g._playAt || 0) + 0.4) + TIMING.reel.openWait / 1000; } // 段 6 第 9 步：开局先演的几关，盘面进场完停 400 再演；段 7 C（全量设计第 292 条）：手上的块不再藏到演完，一直在、一直能拖（原来 _handHide / _dragAt 锁到演完）
+  if (mode === 'play' && g && g.pets && !g._openTried && !g._mural && !g.over && !g.moves && (!g._openAt || clock >= g._openAt)) openNow();
   if (mode === 'play' && g && g.pets && !g._upReady && !g.over && !g._mural && !(g._dragAt && clock < g._dragAt) && !evoAnim && !live) { g._upReady = true; UP.ready(); } // 段 7（R-203 备用位）：这一关第一次能拖（条件和下面拖块那句一样），上传模块记「上一关结算到这一刻隔了几秒」
   if (mode === 'play' && g && g.rush && g.rushFixStart && !g._fixStarted) { g._fixStarted = true; playRushFix(g.rushFixStart, Math.max(clock, enterAt + 0.6) + 0.3); }
   if (mode === 'play' && g && g.rush && !g.over && !drag && g.rushStuck && g.rushStuck()) { g.rushRepair(); for (let k = 0; k < 81; k++) if (g.board[k] && !cellIn[k]) cellIn[k] = clock + ((k % 9) + Math.floor(k / 9)) * 0.01; T.rec('b', 'rushRepair'); } // 0.9.21 冲锋关万一卡住：整盘重铺（保险）
@@ -4633,6 +4636,8 @@ function drawBossHints() {
   }
 }
 // 段 3 规则 4「开局先演」的画面（占位：借平时的爬、留墨、吐泥、头目跳；正式演法、演多久归段 4、6）。晚 0.5 秒开演，让盘面先进场
+// 开局先演：放一次本事（只第 0 手、只一次）。段 7 C（R-216）：停的那 400 毫秒里手指先按到手上的块，就马上演（先演再拿块），不会被你那一手挤掉
+function openNow() { g._openTried = true; const oev = g.openingAct(); if (oev) { T.rec('A', oev.opening); for (let k = 0; k < 81; k++) if (g.board[k] === CELL.BLOCK) colorAt[k] = g.color[k]; juiceOpening(oev); } }
 function juiceOpening(ev) {
   const t0 = g._openAt ? clock : clock + 0.5; // 段 6：已经停够 400 了
   (ev.crawl || []).forEach((e) => { monSlide[e.to] = { from: e.from, t: t0 }; timeline.push({ t: t0, fn: () => P.sound('skitter', 0.5) }); });
@@ -4640,7 +4645,7 @@ function juiceOpening(ev) {
   (ev.mudSpit || []).forEach((e, j) => spitMud(e, t0 + j * 0.1));
   if (ev.bossJump) bossJumpFx(ev.bossJump, t0, colorAt.slice());
   timeline.push({ t: t0 + 0.4, fn: () => syncCounters(counterSources(ev)) });
-  { const kind = ev.opening, len = { crawl: 1400, moss: 1560, blocked: 1400, jump: 1600, spit: 1600 }[kind] || 1400, done = clock + len / 1000; if (g._openAt) { g._dragAt = done + (kind === 'spit' ? 0 : TIMING.reel.openAfter / 1000); if (kind !== 'spit') g._handHide = done + TIMING.reel.openAfter / 1000; timeline.push({ t: g._dragAt, fn: () => { handSeen = [null, null, null, null]; } }); } } // 演多久（附录己）；演完停 300 手上三块滑上来
+  { const kind = ev.opening, len = { crawl: 1400, moss: 1560, blocked: 1400, jump: 1600, spit: 1600 }[kind] || 1400, done = clock + len / 1000; g._openDone = done; } // 演多久（附录己）。段 7 C（全量设计第 292 条）：原来演完停 300 手上三块才滑上来、之前拖不动；现在块一直在、一直能拖，只记下演到几时
   if (ev.blockedFull && ev.blockedFull.length && g.team[0]) { const can = OPENS[baseOf(g.team[0].id)], at0 = ev.blockedFull[0].at, v = g.board[at0], fits = (v === CELL.METAL && can === 'metal') || (v === CELL.DIRT && can === 'dirt'); timeline.push({ t: t0 + 1.1, fn: () => petPose(fits ? 'nod' : 'look', dirTo(at0)) }); } // 满了不炸：带对的点头，带别的看一眼
   if (ev.blockedFull && ev.blockedFull.length) timeline.push({ t: t0, fn: () => { P.sound('deny', 0.5); haptic('light'); petFx.blockedAt = { cells: [].concat(...ev.blockedFull.map((b) => b.at)), t: clock }; } }); // 摆满被堵：障碍那格闪一下（闪法段 4）
 }
@@ -5331,7 +5336,7 @@ function drawCampStrip(u) {
   const c = { x: r.x + r.w - 46 * u, y: r.y, w: 46 * u, h: r.h }; // 黄铜 ▶ 小角
   ctx.fillStyle = PAL.brass.base; rr(c.x + 4, c.y + 6, c.w - 10, c.h - 12, 10); ctx.fill(); ctx.strokeStyle = PAL.A.ink; ctx.lineWidth = D.LW.icon; ctx.stroke(); drawIcon('play', c.x + c.w / 2 - 1, c.y + c.h / 2, c.h * 0.42, TH.onBrass);
   ctx.restore();
-  buttons.push({ id: 'campPlay', x: r.x, y: r.y, w: r.w, h: r.h, fn: () => { if (guideBlocks('campPlay') || lvScene) return; if (guide && guide.step === 'strip') { save.gardenTaught = true; persist(); T.rec('b', 'gardenTaught'); guide = null; lessonOk('O01'); } gardenSel = null; if (save.petStage >= PLV.length) { chapView = null; chapSel = null; mode = 'map'; return; } openCard(cur, LY.peek('camp.strip'), 'camp'); } });
+  buttons.push({ id: 'campPlay', x: r.x, y: r.y, w: r.w, h: r.h, fn: () => { if (guideBlocks('campPlay') || lvScene || danOrbs.length) return; /* 段 7 C（R-215）：丹还在往宠物嘴里飞的时候也先不走（和升级小场面一样）——原来这时候进关，升级小场面和升级演示拖到下一关打完才演，把那时的新宠物出场 / 章末壁画顶掉 */ if (guide && guide.step === 'strip') { save.gardenTaught = true; persist(); T.rec('b', 'gardenTaught'); guide = null; lessonOk('O01'); } gardenSel = null; if (save.petStage >= PLV.length) { chapView = null; chapSel = null; mode = 'map'; return; } openCard(cur, LY.peek('camp.strip'), 'camp'); } });
 }
 // 喂丹：丹袋被掏一下，丹一颗颗从丹袋飞向宠物（各隔 90 毫秒，一声比一声高），丹袋的数每飞走一颗少 1
 function drawFeedOrbs(sz) {
@@ -5349,7 +5354,8 @@ function drawFeedOrbs(sz) {
 // ---------- 段 5 第 8 步：升级小场面（细设计三-4 动画二，约 2.2 秒；0.9 秒以后点一下跳到最后，等级早就存好了）----------
 // 最后一颗丹落肚 → 宠物鼓一下；0–500 蹲下蓄力（压扁到 85%）、金光往它身上收、别的宠物暗下去三成；500–900 跳起来（约一个身子高）、喷漆描一圈、升级的声音 + 中震；
 // 900–1500 一颗新的等级小珠从头顶落到脚下那一串的末尾、撞一下；1500–2200 身旁演一遍「这一级多了什么」（和气泡里那个小动画一样，大一号）。喂到 5、10 级长大：照旧接进化动画（那套 5 秒多的，不另演小场面）
-let lvScene = null; // { id, t0, len, lv0, lv1, beadIn, jumped }
+let lvScene = null; // { id, t0, len, lv0, lv1, beadIn, jumped, holdAt }
+let underShow = false; // 段 7 C：这一帧画的宠物园是不是垫在一段演示下面
 const lvPend = {}; // 刚升级、画面上还没演到的那一级：{ 宠物: 画面上还是几级 }
 const LV_LEN = () => (TIMING.lvCrouch + TIMING.lvJump + TIMING.lvBead) / 1000; // 段 6：第四拍（原来身旁演一遍这一级多了什么）换成演示板弹出来
 function lvSquash(sc) {
@@ -5372,12 +5378,27 @@ function openGainDemo(id, lv0) {
   const base = baseOf(id), kind = PG.petGain(base, lv0), clip = kind === 'ring' ? 'G_ring' : kind === 'n' ? REELS.GAIN_N[base] : null;
   const inGuide = guide && (guide.step === 'scene' || guide.step === 'demo');
   if (!clip || !clipOf(clip)) { if (inGuide) guideNext('strip'); return false; }
+  // 段 7 C（全量设计第 292 条，Cc 定 B）：第 2 关园子里第一次「铜环涨了」挪到第 3 关，接在能量环壁画 M11 后面（讲的是同一个环）。等级照旧马上存好，只是演示晚一关
+  if (kind === 'ring' && !save.seen.M11 && !save.gainLater && petIdx === 1 && save.petStage === 2 && !live) { save.gainLater = { id, lv0 }; persist(); if (inGuide) guideNext('strip'); return false; }
   if (inGuide) guideNext('demo');
-  const key = 'G_' + base + '_' + kind, lock = !save.seen[key];
-  return showClip(clip, { pet: base, lv0, lv1: lv0 + 1 }, { layout: 'pair', key, lock, autoClose: lock ? undefined : TIMING.reel.showAutoClose, okId: inGuide ? 'guideOk' : 'introOk', then: () => { if (guide && guide.step === 'demo') guideNext('strip'); } });
+  // 段 7 C：只有每种变化的第一次锁着（第一次铜环涨了、第一次打得多），别的宠物再来一遍照样弹出来演，但点哪里都关（第 156 条：每次升级照样弹演示）
+  const key = 'G_' + base + '_' + kind, kindSeen = Object.keys(save.seen || {}).some((k) => save.seen[k] && new RegExp('^G_[a-z]+_' + kind + '$').test(k)), lock = !save.seen[key] && !kindSeen;
+  const o = { layout: 'pair', key, lock, autoClose: lock ? undefined : TIMING.reel.showAutoClose, okId: inGuide ? 'guideOk' : 'introOk', then: () => { if (guide && guide.step === 'demo') guideNext('strip'); } };
+  if (mode === 'play') o.frame = LY.peek('camp.demo'); // 挪到第 3 关关里演的那一次：板子照园子里的大小摆在正中（只算不登记）
+  return showAfter(clip, { pet: base, lv0, lv1: lv0 + 1 }, o);
 }
+// 段 7 C（R-215）：正在演别的（新宠物出场、章末壁画）就排到它后面，不把它顶掉
+function showAfter(id, params, opts) {
+  if (!TEACH.active && !TEACH.queued) return showClip(id, params, opts);
+  const th = opts.then; TEACH.queue([{ id, params, opts: Object.assign({}, opts, { then: undefined }) }], () => { if (mode === 'show' && !TEACH.active && !TEACH.queued) mode = showPrev; if (th) th(); });
+  return true;
+}
+// 段 7 C：挪到第 3 关的那段「铜环涨了」，M11 演完接着演
+function gainLaterGo() { const q = save.gainLater; if (!q) return; save.gainLater = null; persist(); if (save.pets[q.id]) openGainDemo(q.id, q.lv0); }
 function drawLvScene(sz, u) {
   const sc = lvScene; if (!sc) return;
+  if (underShow && (TEACH.active || TEACH.queued)) { if (sc.holdAt === undefined) sc.holdAt = clock; return; } // 段 7 C（R-215）：上面在演出场 / 章末壁画的时候，升级小场面先停住，演完再接着演（它后面的升级演示也就排在出场后面）
+  if (sc.holdAt !== undefined) { sc.t0 += clock - sc.holdAt; sc.holdAt = undefined; }
   const p = garden[sc.id], t = clock - sc.t0, c = TIMING.lvCrouch / 1000, j = TIMING.lvJump / 1000, b = TIMING.lvBead / 1000;
   if (!p || !save.pets[sc.id]) { lvScene = null; return; }
   if (t < c) for (let n = 0; n < 8; n++) { const a = (n / 8) * Math.PI * 2 + t * 3, rr0 = sz * (1.1 - t / c * 0.8); ctx.fillStyle = PAL.a(PAL.brass.lit, 0.3 + 0.6 * (t / c)); ctx.beginPath(); ctx.arc(p.x + Math.cos(a) * rr0, p.y + Math.sin(a) * rr0, 3 * u, 0, Math.PI * 2); ctx.fill(); } // 金光往它身上收
@@ -5652,7 +5673,7 @@ function frameBody() {
   if (L.board) { LY.setFrame('board', { x: L.bx - 9, y: L.by - 9, w: L.board + 18, h: L.board + 18 }); LY.setFrame('tray', { x: 8, y: L.trayY - 6, w: W - 16, h: L.trayH + 6 }); } // 关里锁住的两块：盘面（连框）、托盘
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (mode === 'show') { TEACH.update(dt * 1000); if (!TEACH.active && !TEACH.queued && mode === 'show') mode = showPrev; } // 段 6：演示走自己的钟（底下那页停住）
-  const inShow = mode === 'show'; if (inShow) mode = showPrev; darkTick(); D.setDark(DK); // 新皮肤第 4 块：转暗的开关（画完底下那页、盖演示 / 进化之前关掉） // 画底下那一页时，页面代码照它自己那页的样子画（画完再换回来）
+  const inShow = mode === 'show'; underShow = inShow; if (inShow) mode = showPrev; darkTick(); D.setDark(DK); // 新皮肤第 4 块：转暗的开关（画完底下那页、盖演示 / 进化之前关掉） // 画底下那一页时，页面代码照它自己那页的样子画（画完再换回来）
   if (mode === 'home') {
     drawHome();
   } else if (mode === 'settings') {
@@ -8834,19 +8855,22 @@ const CLIPS = [
     beats: [b(0, 'skill.pop', {}, 200), b(600, 'skill.use', { kind: 'fire', who: [0, 1], flames: '$n-1' }, 500), b(900, 'counter.hit', { d: 1 }), b(1400, 'cell.set', { who: [1, 4], e: 2 }, 160), b(1600, 'counter.hit', { d: 1, min: 2, burn: [0, 1] }), b(2000, 'cell.set', { who: [0, 4], e: 3 }, 160), b(2200, 'counter.hit', { d: 1, min: 3, burn: [0, 1] })] },
   // ---------- 戊 新宠物出场（五只共用一段，换宠物）：黑处 → 剪影出来 → 剪影定住 → 一闪 → 现身 → 亮相 ----------
   // 12-01 画面验收第 1 条：黑影后面垫一圈慢慢转的放射光（rays，进化那段同一种画法），剪影出来时亮到六成、定住时全亮、现身后退到三成，黑影才看得见
-  { id: 'E', group: 'scene', lock: true, len: 4600, params: { pet: 'tongque' },
-    beats: [b(0, 'prop.add', { id: 'glow', kind: 'glow', x: 0.5, y: 0.66, s: 0.7, lit: 0 }, 50), b(0, 'prop.tint', { id: 'glow', lit: 1 }, 600), b(0, 'sound', { name: 'ent1' }),
-      b(0, 'prop.add', { id: 'rays', kind: 'rays', x: 0.5, y: 0.5, s: 0.9, lit: 0 }, 1), b(600, 'prop.tint', { id: 'rays', lit: 0.6 }, 900), b(1500, 'prop.tint', { id: 'rays', lit: 1 }, 900), b(2900, 'prop.tint', { id: 'rays', lit: 0.3 }, 1100),
-      b(600, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.78, s: 0.3, reveal: 0, pose: 'idle' }, 100), b(600, 'prop.move', { id: 'sil', y: 0.5, s: 0.55 }, 900), b(600, 'prop.add', { id: 'dots', kind: 'dots', x: 0.5, y: 0.5, s: 0.7, lit: 0 }, 100), b(700, 'prop.tint', { id: 'dots', lit: 1 }, 700),
-      b(1500, 'prop.add', { id: 'halo', kind: 'halo', x: 0.5, y: 0.5, s: 0.72, lit: 0.4, fast: 0 }, 100), b(1500, 'prop.move', { id: 'halo', fast: 1 }, 900), b(1500, 'sound', { name: 'ent2' }), b(1800, 'sound', { name: 'ent2' }), b(2100, 'sound', { name: 'ent2' }), b(1500, 'prop.tint', { id: 'dots', lit: 0 }, 900),
-      b(2400, 'flash', { snd: 'ent3', hap: 'heavy' }, 500),
-      b(2900, 'prop.add', { id: 'spray', kind: 'spray', x: 0.5, y: 0.5, s: 0.6, tone: '$tone', a: 0 }, 50), b(2900, 'prop.move', { id: 'spray', a: 1 }, 400), b(2900, 'prop.move', { id: 'sil', reveal: 1 }, 1100), b(2900, 'prop.move', { id: 'sil', sq: 0.08 }, 550), b(3450, 'prop.move', { id: 'sil', sq: 0 }, 550), b(2900, 'sound', { name: 'ent4', hap: 'medium' }), b(3100, 'sound', { name: 'chirp' }),
-      b(4000, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.5, s: 0.55, reveal: 1, pose: 'hop2', pk: 0 }, 1), b(4000, 'prop.move', { id: 'sil', pk: 1, lin: true }, 600)] },
+  // 段 7 C（全量设计第 292 条，Cc 定 B）：出场和它的技能壁画合成一段约 5 秒——这段压到 2800（六步照旧：黑处 300 → 剪影出来 700 → 定住 500 → 一闪 → 现身 800 → 亮相 500），
+  // 演完不等 ▶，直接接它技能壁画的第三格（放本事那一格，见 main.js playEntrance）。原来 4600
+  { id: 'E', group: 'scene', lock: true, len: 2800, params: { pet: 'tongque' },
+    beats: [b(0, 'prop.add', { id: 'glow', kind: 'glow', x: 0.5, y: 0.66, s: 0.7, lit: 0 }, 50), b(0, 'prop.tint', { id: 'glow', lit: 1 }, 300), b(0, 'sound', { name: 'ent1' }),
+      b(0, 'prop.add', { id: 'rays', kind: 'rays', x: 0.5, y: 0.5, s: 0.9, lit: 0 }, 1), b(300, 'prop.tint', { id: 'rays', lit: 0.6 }, 700), b(1000, 'prop.tint', { id: 'rays', lit: 1 }, 500), b(1700, 'prop.tint', { id: 'rays', lit: 0.3 }, 800),
+      b(300, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.78, s: 0.3, reveal: 0, pose: 'idle' }, 100), b(300, 'prop.move', { id: 'sil', y: 0.5, s: 0.55 }, 700), b(300, 'prop.add', { id: 'dots', kind: 'dots', x: 0.5, y: 0.5, s: 0.7, lit: 0 }, 100), b(350, 'prop.tint', { id: 'dots', lit: 1 }, 550),
+      b(1000, 'prop.add', { id: 'halo', kind: 'halo', x: 0.5, y: 0.5, s: 0.72, lit: 0.4, fast: 0 }, 100), b(1000, 'prop.move', { id: 'halo', fast: 1 }, 500), b(1000, 'sound', { name: 'ent2' }), b(1250, 'sound', { name: 'ent2' }), b(1000, 'prop.tint', { id: 'dots', lit: 0 }, 500),
+      b(1500, 'flash', { snd: 'ent3', hap: 'heavy' }, 400),
+      b(1700, 'prop.add', { id: 'spray', kind: 'spray', x: 0.5, y: 0.5, s: 0.6, tone: '$tone', a: 0 }, 50), b(1700, 'prop.move', { id: 'spray', a: 1 }, 300), b(1700, 'prop.move', { id: 'sil', reveal: 1 }, 600), b(1700, 'prop.move', { id: 'sil', sq: 0.08 }, 300), b(2000, 'prop.move', { id: 'sil', sq: 0 }, 300), b(1700, 'sound', { name: 'ent4', hap: 'medium' }), b(1850, 'sound', { name: 'chirp' }),
+      b(2300, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.5, s: 0.55, reveal: 1, pose: 'hop2', pk: 0 }, 1), b(2300, 'prop.move', { id: 'sil', pk: 1, lin: true }, 500)] },
   // ---------- 庚 无字主线（细设计第五节庚，方案 A：不出人，只出五行轮、墨、地方、宠物和墨怪；Cc 12-01 定）----------
   // 坐标：x、y 是一屏宽、一屏高的几分之几，s 是短边的几分之几；镜头 layer.pan id 'cam'（dx 横走、dy 竖走、z 推近），天那一层 par 0 不跟镜头走
   // S01 第一章开场（4400，第一次锁着）：远山顶上的五行轮慢慢转 → 咔，裂开一道缝、五瓣从金开始一瓣瓣暗掉 → 墨从裂缝淌下来顺着山流，镜头跟着往下走到山脚的工坊 →
   // 工坊暗下去、地上鼓起三个墨泡睁开眼变成小墨怪 → 镜头推近中间那只，它眨一下眼，周围的线条收成盘面的格子，它正好坐在一格里
-  { id: 'S01', group: 'story', lock: true, len: 4400,
+  // 段 7 C（全量设计第 292 条，Cc 定 B）：S01–S03 第一次也不锁——照样自己演，点一下就关（讲故事，不教新规矩）；S04 照旧锁着
+  { id: 'S01', group: 'story', lock: false, len: 4400,
     beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: 0, par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.5, h: 0.16, seed: 2.5 }, 1), b(0, 'layer.add', { id: 'mid', kind: 'hills', col: 'mid', e: 0, y: 1.25, h: 0.1, seed: 3 }, 1), b(0, 'layer.add', { id: 'gnd', kind: 'ground', col: 'near', y: 1.7 }, 1),
       b(0, 'prop.add', { id: 'shop', kind: 'workshop', x: 0.5, y: 1.66, s: 0.5, lit: 1 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.26, s: 0.34, petals: [1, 1, 1, 1, 1] }, 1), b(0, 'prop.move', { id: 'wh', rot: 1.2566, lin: true }, 800),
       b(800, 'prop.tint', { id: 'wh', crack: 1, snd: 'wheelCrack', hap: 'medium' }, 160)].concat([0, 1, 2, 3, 4].map((i) => b(880 + i * 110, 'prop.tint', { id: 'wh', petal: i, off: true }, 140)),
@@ -8858,7 +8882,7 @@ const CLIPS = [
   // 12-01 画面验收第 13 条：推近的时候工坊和那道墨淡掉，推到盘面上最上面不再剩半个工坊、半截墨
   // S02 第二章开场（5400，R-099）：工坊（颜色回来了，远处轮上金那一瓣亮着），镜头沿地上一道墨迹往右走 → 正午的梯田，墨泥从最上面一层往下一层层糊过去 →
   // 田埂边小洞里小穿山甲探头看一眼缩回去 → 最上面那层鼓起一个大泥包，睁眼（泥沼怪），朝镜头吐一团泥 → 泥糊住画面，被一下擦开，露出第 11 关的盘面
-  { id: 'S02', group: 'story', lock: true, len: 5400,
+  { id: 'S02', group: 'story', lock: false, len: 5400,
     beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: 0, par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.52, h: 0.14, seed: 0.7, par: 0.3 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.24, y: 0.3, s: 0.14, upTo: 1, par: 0.3 }, 1),
       b(0, 'layer.add', { id: 'gnd', kind: 'ground', col: 'near', y: 0.74 }, 1), b(0, 'prop.add', { id: 'shop', kind: 'workshop', x: 0.42, y: 0.7, s: 0.46, lit: 1 }, 1), b(0, 'ink.flow', { id: 'trail', path: [[0.62, 0.8], [0.9, 0.82], [1.2, 0.79], [1.5, 0.83], [1.9, 0.8]], w: 0.02 }, 1), b(0, 'layer.pan', { id: 'cam', dx: 1 }, 1200),
       b(1100, 'layer.add', { id: 'sky2', kind: 'sky', col: 'sky', e: 1, par: 0 }, 300), b(1100, 'layer.add', { id: 'ter', kind: 'terrace', y: 0.3, mud: 0, par: 0 }, 300), b(1300, 'prop.tint', { id: 'ter', mud: 0.62, snd: 'inkFlow' }, 1300),
@@ -8869,27 +8893,47 @@ const CLIPS = [
       b(4500, 'prop.move', { id: 'bd', a: 1 }, 1), b(4700, 'prop.move', { id: 'blob', a: 0 }, 1), b(4700, 'wipe', {}, 600)] },
   // S03 第一章章末壁画（5600）：一面铜板墙，三格一格格亮起来（每格亮起 300、看 1100）：轮裂了墨流进工坊 / 你现在有的宠物站在一排方块上对着大墨怪 / 大墨怪碎成墨点、工坊的颜色回来；
   // 最后三格上方的五行轮，金那一瓣亮起来，一点光从这一瓣飞出画面。第二格画的是存档里真的有的那几只（params.owned）
-  { id: 'S03', group: 'story', lock: true, len: 5600,
+  { id: 'S03', group: 'story', lock: false, len: 5600,
     beats: [b(0, 'layer.add', { id: 'wall', kind: 'wall', col: 'wall', par: 0 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.12, s: 0.2, upTo: 0 }, 1)].concat(
       ...['crack', 'face', 'win'].map((sc, i) => [b(0, 'prop.add', { id: 'p' + i, kind: 'plate', x: 0.5, y: 0.33 + i * 0.22, s: 0.6, lit: 0, scene: sc }, 1), b(i * 1400, 'prop.tint', { id: 'p' + i, lit: 1, snd: 'pane' + (i + 1) }, 300)]),
       [b(4300, 'prop.tint', { id: 'wh', petal: 0, snd: 'wheelLit' }, 300), b(4700, 'prop.add', { id: 'sp', kind: 'spark', x: 0.53, y: 0.1, s: 0.12, tone: 'jin' }, 100), b(4800, 'prop.move', { id: 'sp', x: 0.6, y: -0.1 }, 600)]) },
   // S04 第二章章末壁画（6000）：同 S03 的排法——墨泥糊住梯田 / 你现在有的宠物（最多五只）对着泥沼怪 / 泥散开、梯田变回一层层的土黄和绿；土那一瓣亮起来，一点光飞出去。
   // R-207（全量设计第 270 条，Cc 12-01 定 A）：光飞出画面以后多 1.2 秒——光落到一片树林的黑剪影上，林子里亮起一双眼睛，然后暗掉（第三章是木）。
   // 会锁的段不许超过 6 秒，所以三格各压到 1250（亮起 300、看 950），轮亮一瓣 + 光飞走 1050，树林 1200，正好 6000
-  { id: 'S04', group: 'story', lock: true, len: 6000,
+  // 段 7 C（全量设计第 292 条）：S04 照旧锁着、不许点掉（第 270 条的眼睛要保证看到）；前两格各压 100（1150），后面整体提前 200，总长 5800。最后树林 + 眼睛那 1200 一点没动
+  { id: 'S04', group: 'story', lock: true, len: 5800,
     beats: [b(0, 'layer.add', { id: 'wall', kind: 'wall', col: 'wall', par: 0 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.12, s: 0.2, upTo: 1 }, 1)].concat(
-      ...['mud', 'faceMud', 'terrace'].map((sc, i) => [b(0, 'prop.add', { id: 'p' + i, kind: 'plate', x: 0.5, y: 0.33 + i * 0.22, s: 0.6, lit: 0, scene: sc }, 1), b(i * 1250, 'prop.tint', { id: 'p' + i, lit: 1, snd: 'pane' + (i + 1) }, 300)]),
-      [b(3850, 'prop.tint', { id: 'wh', petal: 1, snd: 'wheelLit' }, 300), b(4150, 'prop.add', { id: 'sp', kind: 'spark', x: 0.55, y: 0.13, s: 0.12, tone: 'tu' }, 100), b(4200, 'prop.move', { id: 'sp', x: 0.62, y: -0.1 }, 600),
-        b(4800, 'prop.add', { id: 'nt', kind: 'veil' }, 200), b(4800, 'prop.add', { id: 'fo', kind: 'forest', x: 0.5, y: 0.64, s: 1.1, lit: 0 }, 200),
-        b(4850, 'prop.add', { id: 'sp2', kind: 'spark', x: 0.5, y: -0.05, s: 0.12, tone: 'tu' }, 1), b(4850, 'prop.move', { id: 'sp2', y: 0.5 }, 400), b(5250, 'prop.move', { id: 'sp2', s: 0.3, a: 0 }, 250), b(5250, 'prop.tint', { id: 'fo', lit: 0.6 }, 250),
-        b(5350, 'prop.add', { id: 'ey', kind: 'eyes', x: 0.56, y: 0.69, s: 0.2, open: 0 }, 1), b(5350, 'prop.move', { id: 'ey', open: 1 }, 150), b(5600, 'prop.move', { id: 'ey', open: 0.1 }, 80), b(5680, 'prop.move', { id: 'ey', open: 1 }, 80),
-        b(5750, 'prop.tint', { id: 'fo', lit: 0 }, 250), b(5800, 'prop.move', { id: 'ey', a: 0 }, 150)]) },
+      ...['mud', 'faceMud', 'terrace'].map((sc, i) => [b(0, 'prop.add', { id: 'p' + i, kind: 'plate', x: 0.5, y: 0.33 + i * 0.22, s: 0.6, lit: 0, scene: sc }, 1), b(i * 1150, 'prop.tint', { id: 'p' + i, lit: 1, snd: 'pane' + (i + 1) }, 300)]),
+      [b(3650, 'prop.tint', { id: 'wh', petal: 1, snd: 'wheelLit' }, 300), b(3950, 'prop.add', { id: 'sp', kind: 'spark', x: 0.55, y: 0.13, s: 0.12, tone: 'tu' }, 100), b(4000, 'prop.move', { id: 'sp', x: 0.62, y: -0.1 }, 600),
+        b(4600, 'prop.add', { id: 'nt', kind: 'veil' }, 200), b(4600, 'prop.add', { id: 'fo', kind: 'forest', x: 0.5, y: 0.64, s: 1.1, lit: 0 }, 200),
+        b(4650, 'prop.add', { id: 'sp2', kind: 'spark', x: 0.5, y: -0.05, s: 0.12, tone: 'tu' }, 1), b(4650, 'prop.move', { id: 'sp2', y: 0.5 }, 400), b(5050, 'prop.move', { id: 'sp2', s: 0.3, a: 0 }, 250), b(5050, 'prop.tint', { id: 'fo', lit: 0.6 }, 250),
+        b(5150, 'prop.add', { id: 'ey', kind: 'eyes', x: 0.56, y: 0.69, s: 0.2, open: 0 }, 1), b(5150, 'prop.move', { id: 'ey', open: 1 }, 150), b(5400, 'prop.move', { id: 'ey', open: 0.1 }, 80), b(5480, 'prop.move', { id: 'ey', open: 1 }, 80),
+        b(5550, 'prop.tint', { id: 'fo', lit: 0 }, 250), b(5600, 'prop.move', { id: 'ey', a: 0 }, 150)]) },
   // 五行轮亮一瓣（940，放映室用；章页上真的那一下画在章页的轮上，同一组数 TIMING.reel.wheelFly / wheelHit / wheelOn）：光从上边飞进来 420 → 撞上轮子，轮子缩一下再弹回 220 → 那一瓣从灰变成它的五行亮色 300
   { id: 'W', group: 'story', len: 940, params: { chapter: 0, tone: 'jin' },
     beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: '$chapter', par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.62, h: 0.1, seed: 2.5 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.45, s: 0.4, upTo: '$chapter' }, 1),
       b(0, 'prop.add', { id: 'sp', kind: 'spark', x: 0.5, y: 0.06, s: 0.14, tone: '$tone' }, 80), b(0, 'prop.move', { id: 'sp', y: 0.4, lin: true }, 420), b(420, 'prop.move', { id: 'sp', a: 0 }, 60),
       b(420, 'prop.move', { id: 'wh', s: 0.36 }, 110), b(530, 'prop.move', { id: 'wh', s: 0.4 }, 110), b(420, 'prop.tint', { id: 'wh', petal: '$chapter', snd: 'wheelLit' }, 300)] },
 ];
+// 段 7 C（全量设计第 292 条，Cc 定 B）：说明壁画每段压到 4.5 秒以内（第 2 关的 M02 压到 4.2 秒，那关贴着 12 秒的线）。
+// 整段按比例压：拍子的起点、写明的拍长、三格起止、重放点一起乘同一个数；没写拍长的拍照词表默认长度（体检会查有没有演到下一格去）
+const SQUEEZE = { M01: 4500, M02: 4200, M03: 4500, M04: 4500, M05: 4500, M06: 4500, M07: 4500, M08: 4500, M09: 4500, M10: 4500, M11: 4500, M12: 4500, M13: 4500, M14: 4500, M15: 4500 };
+function squeeze(c, len) {
+  if (!c || !(c.len > len)) return;
+  const f = len / c.len, q = (v) => Math.round(v * f);
+  c.beats.forEach((x) => { x.at = q(x.at); if (x.dur !== undefined) x.dur = Math.max(1, q(x.dur)); });
+  if (c.panes) c.panes = c.panes.map((p) => [q(p[0]), q(p[1])]);
+  if (c.reset) Object.keys(c.reset).forEach((k) => { c.reset[k] = q(c.reset[k]); });
+  c.len = len;
+  if (c.panes) c.beats.forEach((x) => { // 压完以后还演到下一格去的拍：碎的那一下整拍往前挪到正好演完；别的拍把拍长截到这一格结束
+    const p = c.panes.find((pp) => x.at >= pp[0] && x.at < pp[1]) || c.panes[c.panes.length - 1], d = x.dur !== undefined ? x.dur : x.do === 'unit.clear' ? clearMs(x) : DUR0[x.do] || 0;
+    if (x.at + d <= p[1]) return;
+    if (x.do === 'unit.clear') x.at = Math.max(p[0], p[1] - d); else x.dur = Math.max(1, p[1] - x.at);
+  });
+}
+const DUR0 = require('./reel.js').DUR;
+const clearMs = (x) => { const f = x.from || (x.cells && x.cells[0]) || [0, 0]; return 45 * Math.max(0, ...(x.cells || []).map((rc) => Math.max(Math.abs(rc[0] - f[0]), Math.abs(rc[1] - f[1])))) + 260; }; // 和 reel.js 体检里碎一排要多久同一个算法
+CLIPS.forEach((c) => { if (SQUEEZE[c.id]) squeeze(c, SQUEEZE[c.id]); });
 module.exports = { CLIPS, b, place, skillDrag, skillToTray, charge, row };
 module.exports.byId = (id) => CLIPS.find((c) => c.id === id) || null;
 module.exports.GAIN_N = { tongque: 'G_peck', baozhu: 'G_gnaw', modou: 'G_fill', huli: 'G_burn' };
@@ -9151,7 +9195,8 @@ function init(o) { A = o; }
 const clipGain = (id) => { const c = A.clip(id); return c && c.gain === 'ring' ? 'ring' : c && c.gain ? 'n' : ''; };
 const TM = () => (A && A.T) || { okReady: 150, showIn: 180, showOut: 180, greyShake: 240, showAutoClose: 800, lockMax: 6000 };
 function seenN(id) { const s = A.save(); return (s.seen && s.seen[id]) || 0; }
-// 开一段。opts：{ then 关掉以后, lock 不写 = 这段的 lock 且没看过, layout, frame, params, autoClose 不锁时演完多久自己收（毫秒）, key 记「看过」用的名字（默认 = 编号）}
+// 开一段。opts：{ then 关掉以后, lock 不写 = 这段的 lock 且没看过, layout, frame, params, autoClose 不锁时演完多久自己收（毫秒）, key 记「看过」用的名字（默认 = 编号）,
+//   chain 锁着的这段演完直接接下一段（不出 ▶、不淡出）, from 从第几毫秒起演 }（chain、from 段 7 C 加；放映室的实景段里两样都不管）
 function show(id, params, opts) {
   opts = opts || {};
   const clip = A.clip(id);
@@ -9160,6 +9205,7 @@ function show(id, params, opts) {
   let lock = lockW; if (AUTO !== null) { lock = false; opts = Object.assign({}, opts, { autoClose: AUTO }); } // 放映室的实景段：不锁，演完 AUTO 毫秒自己收
   const layout = opts.layout || (clip.sides ? 'pair' : clip.panes ? 'mural' : 'full');
   let r = null; try { r = A.REEL.open(clip, { params, frame: { x: 0, y: 0, w: 10, h: 10 }, layout }); } catch (err) { const s = A.save(); if (!s.seen) s.seen = {}; s.seen[key] = Math.max(1, s.seen[key] || 0); A.persist(); A.rec('b', 'showErr_' + id); if (A.onError) A.onError('show ' + id, err); if (opts.then) opts.then(); return false; }
+  if (opts.from > 0 && AUTO === null) r.seek(opts.from - 0.5); // 段 7 C：从这一段的第几毫秒起演（新宠物出场接技能壁画：只演第三格，前两格停在演完的样子）
   cur = { id, key, r, lock, layout, okId: opts.okId || null, then: opts.then || null, t: 0, done: false, doneAt: -1, closeAt: -1, shakeAt: -9, opts, params };
   A.rec('b', 'showStart_' + id); A.sound('showOpen', 0.4);
   return true;
@@ -9180,6 +9226,7 @@ function update(dt) {
     const c = cur; c.t += dt;
     if (c.closeAt >= 0) { if (c.t - c.closeAt >= TM().showOut) finish(); return; }
     c.r.update(dt);
+    if (c.r.done && !c.done && c.lock && c.opts.chain && AUTO === null) { close('chain'); finish(); return; } // 段 7 C（全量设计第 292 条）：连着的一段（新宠物出场）演完不等 ▶、不淡出，直接接排着的下一段——两段合成一段
     if (c.r.done && !c.done) { c.done = true; c.doneAt = c.t; if (c.lock) A.sound('okReady', 0.5); }
     if (c.done && !c.lock) { if (c.opts.autoClose !== undefined) { if (c.t - c.doneAt >= c.opts.autoClose) close('auto'); } else if (c.t - c.doneAt >= 1200) { c.r.restart(); c.done = false; } }
   } catch (err) { fail(err); }
@@ -9228,7 +9275,7 @@ function touch(type, x, y) {
 function close(how) {
   const c = cur; if (!c || c.closeAt >= 0) return;
   const s = A.save(); if (!s.seen) s.seen = {}; s.seen[c.key] = (s.seen[c.key] || 0) + 1; if (c.key !== c.id) s.seen[c.id] = (s.seen[c.id] || 0) + 1; A.persist();
-  A.rec('b', how === 'ok' ? c.okId || 'introOk' : how === 'auto' ? 'showAuto' : 'showTap'); A.rec('b', 'showEnd_' + c.id); A.sound('tap', 0.4); A.haptic('light');
+  if (how !== 'chain') { A.rec('b', how === 'ok' ? c.okId || 'introOk' : how === 'auto' ? 'showAuto' : 'showTap'); A.sound('tap', 0.4); A.haptic('light'); } A.rec('b', 'showEnd_' + c.id);
   c.closeAt = c.t;
 }
 function finish() { const c = cur; cur = null; if (c && c.then) { try { c.then(); } catch (err) { if (A.onError) A.onError('showThen', err); } } if (!cur) next(); } // 排着队的下一段接着演（演完这一段的 then 没接着开新的）

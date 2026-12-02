@@ -173,19 +173,22 @@ const CLIPS = [
     beats: [b(0, 'skill.pop', {}, 200), b(600, 'skill.use', { kind: 'fire', who: [0, 1], flames: '$n-1' }, 500), b(900, 'counter.hit', { d: 1 }), b(1400, 'cell.set', { who: [1, 4], e: 2 }, 160), b(1600, 'counter.hit', { d: 1, min: 2, burn: [0, 1] }), b(2000, 'cell.set', { who: [0, 4], e: 3 }, 160), b(2200, 'counter.hit', { d: 1, min: 3, burn: [0, 1] })] },
   // ---------- 戊 新宠物出场（五只共用一段，换宠物）：黑处 → 剪影出来 → 剪影定住 → 一闪 → 现身 → 亮相 ----------
   // 12-01 画面验收第 1 条：黑影后面垫一圈慢慢转的放射光（rays，进化那段同一种画法），剪影出来时亮到六成、定住时全亮、现身后退到三成，黑影才看得见
-  { id: 'E', group: 'scene', lock: true, len: 4600, params: { pet: 'tongque' },
-    beats: [b(0, 'prop.add', { id: 'glow', kind: 'glow', x: 0.5, y: 0.66, s: 0.7, lit: 0 }, 50), b(0, 'prop.tint', { id: 'glow', lit: 1 }, 600), b(0, 'sound', { name: 'ent1' }),
-      b(0, 'prop.add', { id: 'rays', kind: 'rays', x: 0.5, y: 0.5, s: 0.9, lit: 0 }, 1), b(600, 'prop.tint', { id: 'rays', lit: 0.6 }, 900), b(1500, 'prop.tint', { id: 'rays', lit: 1 }, 900), b(2900, 'prop.tint', { id: 'rays', lit: 0.3 }, 1100),
-      b(600, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.78, s: 0.3, reveal: 0, pose: 'idle' }, 100), b(600, 'prop.move', { id: 'sil', y: 0.5, s: 0.55 }, 900), b(600, 'prop.add', { id: 'dots', kind: 'dots', x: 0.5, y: 0.5, s: 0.7, lit: 0 }, 100), b(700, 'prop.tint', { id: 'dots', lit: 1 }, 700),
-      b(1500, 'prop.add', { id: 'halo', kind: 'halo', x: 0.5, y: 0.5, s: 0.72, lit: 0.4, fast: 0 }, 100), b(1500, 'prop.move', { id: 'halo', fast: 1 }, 900), b(1500, 'sound', { name: 'ent2' }), b(1800, 'sound', { name: 'ent2' }), b(2100, 'sound', { name: 'ent2' }), b(1500, 'prop.tint', { id: 'dots', lit: 0 }, 900),
-      b(2400, 'flash', { snd: 'ent3', hap: 'heavy' }, 500),
-      b(2900, 'prop.add', { id: 'spray', kind: 'spray', x: 0.5, y: 0.5, s: 0.6, tone: '$tone', a: 0 }, 50), b(2900, 'prop.move', { id: 'spray', a: 1 }, 400), b(2900, 'prop.move', { id: 'sil', reveal: 1 }, 1100), b(2900, 'prop.move', { id: 'sil', sq: 0.08 }, 550), b(3450, 'prop.move', { id: 'sil', sq: 0 }, 550), b(2900, 'sound', { name: 'ent4', hap: 'medium' }), b(3100, 'sound', { name: 'chirp' }),
-      b(4000, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.5, s: 0.55, reveal: 1, pose: 'hop2', pk: 0 }, 1), b(4000, 'prop.move', { id: 'sil', pk: 1, lin: true }, 600)] },
+  // 段 7 C（全量设计第 292 条，Cc 定 B）：出场和它的技能壁画合成一段约 5 秒——这段压到 2800（六步照旧：黑处 300 → 剪影出来 700 → 定住 500 → 一闪 → 现身 800 → 亮相 500），
+  // 演完不等 ▶，直接接它技能壁画的第三格（放本事那一格，见 main.js playEntrance）。原来 4600
+  { id: 'E', group: 'scene', lock: true, len: 2800, params: { pet: 'tongque' },
+    beats: [b(0, 'prop.add', { id: 'glow', kind: 'glow', x: 0.5, y: 0.66, s: 0.7, lit: 0 }, 50), b(0, 'prop.tint', { id: 'glow', lit: 1 }, 300), b(0, 'sound', { name: 'ent1' }),
+      b(0, 'prop.add', { id: 'rays', kind: 'rays', x: 0.5, y: 0.5, s: 0.9, lit: 0 }, 1), b(300, 'prop.tint', { id: 'rays', lit: 0.6 }, 700), b(1000, 'prop.tint', { id: 'rays', lit: 1 }, 500), b(1700, 'prop.tint', { id: 'rays', lit: 0.3 }, 800),
+      b(300, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.78, s: 0.3, reveal: 0, pose: 'idle' }, 100), b(300, 'prop.move', { id: 'sil', y: 0.5, s: 0.55 }, 700), b(300, 'prop.add', { id: 'dots', kind: 'dots', x: 0.5, y: 0.5, s: 0.7, lit: 0 }, 100), b(350, 'prop.tint', { id: 'dots', lit: 1 }, 550),
+      b(1000, 'prop.add', { id: 'halo', kind: 'halo', x: 0.5, y: 0.5, s: 0.72, lit: 0.4, fast: 0 }, 100), b(1000, 'prop.move', { id: 'halo', fast: 1 }, 500), b(1000, 'sound', { name: 'ent2' }), b(1250, 'sound', { name: 'ent2' }), b(1000, 'prop.tint', { id: 'dots', lit: 0 }, 500),
+      b(1500, 'flash', { snd: 'ent3', hap: 'heavy' }, 400),
+      b(1700, 'prop.add', { id: 'spray', kind: 'spray', x: 0.5, y: 0.5, s: 0.6, tone: '$tone', a: 0 }, 50), b(1700, 'prop.move', { id: 'spray', a: 1 }, 300), b(1700, 'prop.move', { id: 'sil', reveal: 1 }, 600), b(1700, 'prop.move', { id: 'sil', sq: 0.08 }, 300), b(2000, 'prop.move', { id: 'sil', sq: 0 }, 300), b(1700, 'sound', { name: 'ent4', hap: 'medium' }), b(1850, 'sound', { name: 'chirp' }),
+      b(2300, 'prop.add', { id: 'sil', kind: 'sil', pet: '$pet', x: 0.5, y: 0.5, s: 0.55, reveal: 1, pose: 'hop2', pk: 0 }, 1), b(2300, 'prop.move', { id: 'sil', pk: 1, lin: true }, 500)] },
   // ---------- 庚 无字主线（细设计第五节庚，方案 A：不出人，只出五行轮、墨、地方、宠物和墨怪；Cc 12-01 定）----------
   // 坐标：x、y 是一屏宽、一屏高的几分之几，s 是短边的几分之几；镜头 layer.pan id 'cam'（dx 横走、dy 竖走、z 推近），天那一层 par 0 不跟镜头走
   // S01 第一章开场（4400，第一次锁着）：远山顶上的五行轮慢慢转 → 咔，裂开一道缝、五瓣从金开始一瓣瓣暗掉 → 墨从裂缝淌下来顺着山流，镜头跟着往下走到山脚的工坊 →
   // 工坊暗下去、地上鼓起三个墨泡睁开眼变成小墨怪 → 镜头推近中间那只，它眨一下眼，周围的线条收成盘面的格子，它正好坐在一格里
-  { id: 'S01', group: 'story', lock: true, len: 4400,
+  // 段 7 C（全量设计第 292 条，Cc 定 B）：S01–S03 第一次也不锁——照样自己演，点一下就关（讲故事，不教新规矩）；S04 照旧锁着
+  { id: 'S01', group: 'story', lock: false, len: 4400,
     beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: 0, par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.5, h: 0.16, seed: 2.5 }, 1), b(0, 'layer.add', { id: 'mid', kind: 'hills', col: 'mid', e: 0, y: 1.25, h: 0.1, seed: 3 }, 1), b(0, 'layer.add', { id: 'gnd', kind: 'ground', col: 'near', y: 1.7 }, 1),
       b(0, 'prop.add', { id: 'shop', kind: 'workshop', x: 0.5, y: 1.66, s: 0.5, lit: 1 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.26, s: 0.34, petals: [1, 1, 1, 1, 1] }, 1), b(0, 'prop.move', { id: 'wh', rot: 1.2566, lin: true }, 800),
       b(800, 'prop.tint', { id: 'wh', crack: 1, snd: 'wheelCrack', hap: 'medium' }, 160)].concat([0, 1, 2, 3, 4].map((i) => b(880 + i * 110, 'prop.tint', { id: 'wh', petal: i, off: true }, 140)),
@@ -197,7 +200,7 @@ const CLIPS = [
   // 12-01 画面验收第 13 条：推近的时候工坊和那道墨淡掉，推到盘面上最上面不再剩半个工坊、半截墨
   // S02 第二章开场（5400，R-099）：工坊（颜色回来了，远处轮上金那一瓣亮着），镜头沿地上一道墨迹往右走 → 正午的梯田，墨泥从最上面一层往下一层层糊过去 →
   // 田埂边小洞里小穿山甲探头看一眼缩回去 → 最上面那层鼓起一个大泥包，睁眼（泥沼怪），朝镜头吐一团泥 → 泥糊住画面，被一下擦开，露出第 11 关的盘面
-  { id: 'S02', group: 'story', lock: true, len: 5400,
+  { id: 'S02', group: 'story', lock: false, len: 5400,
     beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: 0, par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.52, h: 0.14, seed: 0.7, par: 0.3 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.24, y: 0.3, s: 0.14, upTo: 1, par: 0.3 }, 1),
       b(0, 'layer.add', { id: 'gnd', kind: 'ground', col: 'near', y: 0.74 }, 1), b(0, 'prop.add', { id: 'shop', kind: 'workshop', x: 0.42, y: 0.7, s: 0.46, lit: 1 }, 1), b(0, 'ink.flow', { id: 'trail', path: [[0.62, 0.8], [0.9, 0.82], [1.2, 0.79], [1.5, 0.83], [1.9, 0.8]], w: 0.02 }, 1), b(0, 'layer.pan', { id: 'cam', dx: 1 }, 1200),
       b(1100, 'layer.add', { id: 'sky2', kind: 'sky', col: 'sky', e: 1, par: 0 }, 300), b(1100, 'layer.add', { id: 'ter', kind: 'terrace', y: 0.3, mud: 0, par: 0 }, 300), b(1300, 'prop.tint', { id: 'ter', mud: 0.62, snd: 'inkFlow' }, 1300),
@@ -208,27 +211,47 @@ const CLIPS = [
       b(4500, 'prop.move', { id: 'bd', a: 1 }, 1), b(4700, 'prop.move', { id: 'blob', a: 0 }, 1), b(4700, 'wipe', {}, 600)] },
   // S03 第一章章末壁画（5600）：一面铜板墙，三格一格格亮起来（每格亮起 300、看 1100）：轮裂了墨流进工坊 / 你现在有的宠物站在一排方块上对着大墨怪 / 大墨怪碎成墨点、工坊的颜色回来；
   // 最后三格上方的五行轮，金那一瓣亮起来，一点光从这一瓣飞出画面。第二格画的是存档里真的有的那几只（params.owned）
-  { id: 'S03', group: 'story', lock: true, len: 5600,
+  { id: 'S03', group: 'story', lock: false, len: 5600,
     beats: [b(0, 'layer.add', { id: 'wall', kind: 'wall', col: 'wall', par: 0 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.12, s: 0.2, upTo: 0 }, 1)].concat(
       ...['crack', 'face', 'win'].map((sc, i) => [b(0, 'prop.add', { id: 'p' + i, kind: 'plate', x: 0.5, y: 0.33 + i * 0.22, s: 0.6, lit: 0, scene: sc }, 1), b(i * 1400, 'prop.tint', { id: 'p' + i, lit: 1, snd: 'pane' + (i + 1) }, 300)]),
       [b(4300, 'prop.tint', { id: 'wh', petal: 0, snd: 'wheelLit' }, 300), b(4700, 'prop.add', { id: 'sp', kind: 'spark', x: 0.53, y: 0.1, s: 0.12, tone: 'jin' }, 100), b(4800, 'prop.move', { id: 'sp', x: 0.6, y: -0.1 }, 600)]) },
   // S04 第二章章末壁画（6000）：同 S03 的排法——墨泥糊住梯田 / 你现在有的宠物（最多五只）对着泥沼怪 / 泥散开、梯田变回一层层的土黄和绿；土那一瓣亮起来，一点光飞出去。
   // R-207（全量设计第 270 条，Cc 12-01 定 A）：光飞出画面以后多 1.2 秒——光落到一片树林的黑剪影上，林子里亮起一双眼睛，然后暗掉（第三章是木）。
   // 会锁的段不许超过 6 秒，所以三格各压到 1250（亮起 300、看 950），轮亮一瓣 + 光飞走 1050，树林 1200，正好 6000
-  { id: 'S04', group: 'story', lock: true, len: 6000,
+  // 段 7 C（全量设计第 292 条）：S04 照旧锁着、不许点掉（第 270 条的眼睛要保证看到）；前两格各压 100（1150），后面整体提前 200，总长 5800。最后树林 + 眼睛那 1200 一点没动
+  { id: 'S04', group: 'story', lock: true, len: 5800,
     beats: [b(0, 'layer.add', { id: 'wall', kind: 'wall', col: 'wall', par: 0 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.12, s: 0.2, upTo: 1 }, 1)].concat(
-      ...['mud', 'faceMud', 'terrace'].map((sc, i) => [b(0, 'prop.add', { id: 'p' + i, kind: 'plate', x: 0.5, y: 0.33 + i * 0.22, s: 0.6, lit: 0, scene: sc }, 1), b(i * 1250, 'prop.tint', { id: 'p' + i, lit: 1, snd: 'pane' + (i + 1) }, 300)]),
-      [b(3850, 'prop.tint', { id: 'wh', petal: 1, snd: 'wheelLit' }, 300), b(4150, 'prop.add', { id: 'sp', kind: 'spark', x: 0.55, y: 0.13, s: 0.12, tone: 'tu' }, 100), b(4200, 'prop.move', { id: 'sp', x: 0.62, y: -0.1 }, 600),
-        b(4800, 'prop.add', { id: 'nt', kind: 'veil' }, 200), b(4800, 'prop.add', { id: 'fo', kind: 'forest', x: 0.5, y: 0.64, s: 1.1, lit: 0 }, 200),
-        b(4850, 'prop.add', { id: 'sp2', kind: 'spark', x: 0.5, y: -0.05, s: 0.12, tone: 'tu' }, 1), b(4850, 'prop.move', { id: 'sp2', y: 0.5 }, 400), b(5250, 'prop.move', { id: 'sp2', s: 0.3, a: 0 }, 250), b(5250, 'prop.tint', { id: 'fo', lit: 0.6 }, 250),
-        b(5350, 'prop.add', { id: 'ey', kind: 'eyes', x: 0.56, y: 0.69, s: 0.2, open: 0 }, 1), b(5350, 'prop.move', { id: 'ey', open: 1 }, 150), b(5600, 'prop.move', { id: 'ey', open: 0.1 }, 80), b(5680, 'prop.move', { id: 'ey', open: 1 }, 80),
-        b(5750, 'prop.tint', { id: 'fo', lit: 0 }, 250), b(5800, 'prop.move', { id: 'ey', a: 0 }, 150)]) },
+      ...['mud', 'faceMud', 'terrace'].map((sc, i) => [b(0, 'prop.add', { id: 'p' + i, kind: 'plate', x: 0.5, y: 0.33 + i * 0.22, s: 0.6, lit: 0, scene: sc }, 1), b(i * 1150, 'prop.tint', { id: 'p' + i, lit: 1, snd: 'pane' + (i + 1) }, 300)]),
+      [b(3650, 'prop.tint', { id: 'wh', petal: 1, snd: 'wheelLit' }, 300), b(3950, 'prop.add', { id: 'sp', kind: 'spark', x: 0.55, y: 0.13, s: 0.12, tone: 'tu' }, 100), b(4000, 'prop.move', { id: 'sp', x: 0.62, y: -0.1 }, 600),
+        b(4600, 'prop.add', { id: 'nt', kind: 'veil' }, 200), b(4600, 'prop.add', { id: 'fo', kind: 'forest', x: 0.5, y: 0.64, s: 1.1, lit: 0 }, 200),
+        b(4650, 'prop.add', { id: 'sp2', kind: 'spark', x: 0.5, y: -0.05, s: 0.12, tone: 'tu' }, 1), b(4650, 'prop.move', { id: 'sp2', y: 0.5 }, 400), b(5050, 'prop.move', { id: 'sp2', s: 0.3, a: 0 }, 250), b(5050, 'prop.tint', { id: 'fo', lit: 0.6 }, 250),
+        b(5150, 'prop.add', { id: 'ey', kind: 'eyes', x: 0.56, y: 0.69, s: 0.2, open: 0 }, 1), b(5150, 'prop.move', { id: 'ey', open: 1 }, 150), b(5400, 'prop.move', { id: 'ey', open: 0.1 }, 80), b(5480, 'prop.move', { id: 'ey', open: 1 }, 80),
+        b(5550, 'prop.tint', { id: 'fo', lit: 0 }, 250), b(5600, 'prop.move', { id: 'ey', a: 0 }, 150)]) },
   // 五行轮亮一瓣（940，放映室用；章页上真的那一下画在章页的轮上，同一组数 TIMING.reel.wheelFly / wheelHit / wheelOn）：光从上边飞进来 420 → 撞上轮子，轮子缩一下再弹回 220 → 那一瓣从灰变成它的五行亮色 300
   { id: 'W', group: 'story', len: 940, params: { chapter: 0, tone: 'jin' },
     beats: [b(0, 'layer.add', { id: 'sky', kind: 'sky', col: 'sky', e: '$chapter', par: 0 }, 1), b(0, 'layer.add', { id: 'far', kind: 'hills', col: 'far', y: 0.62, h: 0.1, seed: 2.5 }, 1), b(0, 'prop.add', { id: 'wh', kind: 'wheel', x: 0.5, y: 0.45, s: 0.4, upTo: '$chapter' }, 1),
       b(0, 'prop.add', { id: 'sp', kind: 'spark', x: 0.5, y: 0.06, s: 0.14, tone: '$tone' }, 80), b(0, 'prop.move', { id: 'sp', y: 0.4, lin: true }, 420), b(420, 'prop.move', { id: 'sp', a: 0 }, 60),
       b(420, 'prop.move', { id: 'wh', s: 0.36 }, 110), b(530, 'prop.move', { id: 'wh', s: 0.4 }, 110), b(420, 'prop.tint', { id: 'wh', petal: '$chapter', snd: 'wheelLit' }, 300)] },
 ];
+// 段 7 C（全量设计第 292 条，Cc 定 B）：说明壁画每段压到 4.5 秒以内（第 2 关的 M02 压到 4.2 秒，那关贴着 12 秒的线）。
+// 整段按比例压：拍子的起点、写明的拍长、三格起止、重放点一起乘同一个数；没写拍长的拍照词表默认长度（体检会查有没有演到下一格去）
+const SQUEEZE = { M01: 4500, M02: 4200, M03: 4500, M04: 4500, M05: 4500, M06: 4500, M07: 4500, M08: 4500, M09: 4500, M10: 4500, M11: 4500, M12: 4500, M13: 4500, M14: 4500, M15: 4500 };
+function squeeze(c, len) {
+  if (!c || !(c.len > len)) return;
+  const f = len / c.len, q = (v) => Math.round(v * f);
+  c.beats.forEach((x) => { x.at = q(x.at); if (x.dur !== undefined) x.dur = Math.max(1, q(x.dur)); });
+  if (c.panes) c.panes = c.panes.map((p) => [q(p[0]), q(p[1])]);
+  if (c.reset) Object.keys(c.reset).forEach((k) => { c.reset[k] = q(c.reset[k]); });
+  c.len = len;
+  if (c.panes) c.beats.forEach((x) => { // 压完以后还演到下一格去的拍：碎的那一下整拍往前挪到正好演完；别的拍把拍长截到这一格结束
+    const p = c.panes.find((pp) => x.at >= pp[0] && x.at < pp[1]) || c.panes[c.panes.length - 1], d = x.dur !== undefined ? x.dur : x.do === 'unit.clear' ? clearMs(x) : DUR0[x.do] || 0;
+    if (x.at + d <= p[1]) return;
+    if (x.do === 'unit.clear') x.at = Math.max(p[0], p[1] - d); else x.dur = Math.max(1, p[1] - x.at);
+  });
+}
+const DUR0 = require('./reel.js').DUR;
+const clearMs = (x) => { const f = x.from || (x.cells && x.cells[0]) || [0, 0]; return 45 * Math.max(0, ...(x.cells || []).map((rc) => Math.max(Math.abs(rc[0] - f[0]), Math.abs(rc[1] - f[1])))) + 260; }; // 和 reel.js 体检里碎一排要多久同一个算法
+CLIPS.forEach((c) => { if (SQUEEZE[c.id]) squeeze(c, SQUEEZE[c.id]); });
 module.exports = { CLIPS, b, place, skillDrag, skillToTray, charge, row };
 module.exports.byId = (id) => CLIPS.find((c) => c.id === id) || null;
 module.exports.GAIN_N = { tongque: 'G_peck', baozhu: 'G_gnaw', modou: 'G_fill', huli: 'G_burn' };

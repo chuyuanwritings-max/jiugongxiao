@@ -16,6 +16,20 @@ const DIR = 'audio/bgm/';
 const VOL = 0.30, FADE = 1.0; // 下城风格鼓多、很满：起始音量比代码曲子（0.45）低；换曲 1 秒淡出、1 秒淡入
 let ctx = null, out = null, read = null, muted = false;
 const buf = {}, loading = {}, failed = {};
+// 解码后的缓存封顶（检验法 A11，台账 R-219）：8 首全解开约 45 MB，低端机会被关掉。只留最近用过的 2 首，
+// 再多就丢掉最久没用的那首（只删这里的引用，正在淡出的那一路自己还拿着，放完断开后由垃圾回收收走）；正在放的、想放的那首不丢。
+// 丢掉的那首再要放：照第一次那样重新读、解（老曲子照旧 1 秒淡出，新曲子解好就 1 秒淡入，和第一次放一样）
+const MAX_BUF = 2;
+const lru = []; // 解好的键，最近用过的在最后
+let evicted = 0; // 一共丢过几次（测试用）
+function used(key) { const i = lru.indexOf(key); if (i >= 0) lru.splice(i, 1); if (buf[key]) lru.push(key); }
+function trim() {
+  for (let i = 0; lru.length > MAX_BUF && i < lru.length;) {
+    const k = lru[i];
+    if ((cur && cur.key === k) || want === k) { i++; continue; }
+    lru.splice(i, 1); delete buf[k]; evicted++;
+  }
+}
 let cur = null; // { key, src, gain, t0 }
 let want = null; // 想放哪一首（测试用 wanted()）
 const log = []; // 最近 40 条 { key, src: 'file' | 'synth' | 'wait' }
@@ -30,7 +44,7 @@ function init(audioCtx, bus, readFile) {
 const has = (ch, tier) => !!MANIFEST[ch + '_' + tier];
 // 先读好（进第一章前先读第一首）；cb(true / false)
 function load(key, cb) {
-  if (buf[key]) { if (cb) cb(true); return; }
+  if (buf[key]) { used(key); if (cb) cb(true); return; }
   if (failed[key] || !ctx || !read) { if (cb) cb(false); return; }
   if (loading[key]) { if (cb) loading[key].push(cb); return; }
   loading[key] = cb ? [cb] : [];
@@ -39,7 +53,7 @@ function load(key, cb) {
     read(DIR + MANIFEST[key].file, (ab) => {
       if (!ab) { done(false); return; }
       try {
-        const p = ctx.decodeAudioData(ab, (b) => { buf[key] = b; done(true); }, () => done(false));
+        const p = ctx.decodeAudioData(ab, (b) => { buf[key] = b; used(key); trim(); done(true); }, () => done(false));
         if (p && p.catch) p.catch(() => done(false));
       } catch (e) { done(false); }
     });
@@ -65,13 +79,14 @@ function start(key) {
   src.buffer = buf[key]; src.loop = true; src.loopStart = m.loopStart; src.loopEnd = m.loopEnd;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1, t + FADE);
   src.connect(g); g.connect(out); src.start(0, m.loopStart);
-  cur = { key, src, gain: g, t0: t, paused: false };
+  cur = { key, src, gain: g, t0: t, paused: false }; used(key); trim();
 }
 function stop(fadeMs, keepWant) { // keepWant：换成代码曲子时只停文件这一路，「想放哪一首」还记着
   if (!keepWant) want = null;
   if (!cur) return;
   const c = cur; cur = null;
   try { const t = ctx.currentTime, f = (fadeMs === undefined ? FADE * 1000 : fadeMs) / 1000; c.gain.gain.cancelScheduledValues(t); c.gain.gain.setValueAtTime(c.gain.gain.value, t); c.gain.gain.linearRampToValueAtTime(0.0001, t + Math.max(0.01, f)); c.src.stop(t + Math.max(0.02, f + 0.05)); } catch (e) { /* */ }
+  try { c.src.onended = () => { try { c.src.disconnect(); c.gain.disconnect(); } catch (e) { /* */ } }; } catch (e) { /* */ } // 淡出放完断开（A11：节点播完要断开，解码缓存才收得走）
 }
 // 切后台停、回来接着放（整个 context 也会停，这里只管音量）
 function pause() { if (cur && out) try { out.gain.setValueAtTime(0, ctx.currentTime); } catch (e) { /* */ } }
@@ -86,4 +101,6 @@ function beat() {
 }
 const playing = () => (cur ? cur.key : null);
 const wanted = () => want;
-module.exports = { MANIFEST, DIR, VOL, init, has, load, preload, play, stop, pause, resume, setMuted, beat, playing, wanted, log };
+const held = () => Object.keys(buf); // 现在缓存里解好的是哪几首（测试用）
+const cacheInfo = () => ({ max: MAX_BUF, held: held(), lru: lru.slice(), evicted });
+module.exports = { MANIFEST, DIR, VOL, init, has, load, preload, play, stop, pause, resume, setMuted, beat, playing, wanted, log, held, cacheInfo, MAX_BUF };

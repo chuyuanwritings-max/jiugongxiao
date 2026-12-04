@@ -1001,6 +1001,7 @@ function darkTick() {
   if (!darkFx && !g.over && !g._darkDone) { g._darkDone = true; const p = bossXY(); darkFx = { dir: 1, t0: Math.max(enterAt + 0.35, clock - 2), x: p.x, y: p.y }; }
   if (g.over && darkFx && darkFx.dir === 1) darkBack(null);
   const a = darkFx ? (clock - darkFx.t0) * 1000 : -1;
+  if (darkFx && darkFx.dir === 1 && !darkFx.snd && a >= DARK_MS.dots) { darkFx.snd = true; if (a < DARK_MS.dots + DARK_MS.spread) { P.sound(SOUND_OF.inkFlow, 0.5); darkFx.sndAt = clock; } } // 台账 R-220：墨从头目脚下漫开的那一帧放墨流声（和放映里漫墨同一声、同音量 0.5，不配震动）
   DK = !!darkFx && (darkFx.dir === 1 ? a >= DARK_MS.dots + DARK_MS.spread : a < DARK_MS.back / 2);
   if (darkFx && darkFx.dir === -1 && a >= DARK_MS.back) darkFx = null;
 }

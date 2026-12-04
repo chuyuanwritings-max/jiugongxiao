@@ -268,10 +268,12 @@ VIEWS.forEach((R, vi) => {
   check('点按钮', evs.filter((x) => x.code === 'b' && !/^(teach|show|stuckHint)/.test(String(x.data[0]))), [-20, 20], /^tap$/, [-20, 60], /light/);
   const hints = evs.filter((x) => x.code === 'b' && /^stuckHint/.test(String(x.data[0])));
   console.log('  卡住时宠物自己提示（stuckHint，不是手点）：' + hints.length + ' 次，有声音 ' + hints.filter((x) => sIn(x, -20, 40, /^chirp$/).length).length + '、有震动 ' + hints.filter((x) => vIn(x, -20, 60, null).length).length + '（代码里只配了 chirp，没配震动）');
-  // 头目关转暗：新皮肤第 4 块加的画面效果，代码里本来就没配声音（看有没有）
+  // 头目关转暗（台账 R-220）：墨从头目脚下漫开那一下放墨流声 inkFlow；每次进头目关到这关打完（下一条 E）之间要有一声。帧级时刻在 test/p7_audio.js 查
   const bossIn = evs.filter((x) => x.code === 'L' && PLV[x.data[0] - 1] && PLV[x.data[0] - 1].goal && PLV[x.data[0] - 1].goal.boss);
+  const endOf = (x) => { const e = evs.find((y) => y.view === x.view && y.t >= x.t && y.code === 'E'); return e ? e.t - x.t + 50 : 600000; };
+  const darkInk = bossIn.filter((x) => sIn(x, 0, endOf(x), /^inkFlow$/).length);
   const dark = bossIn.map((x) => sIn(x, 0, 2500, null).map((s) => s.n).join(',')).slice(0, 3);
-  console.log('  头目关进关后 2.5 秒内的声音（转暗本身没配声音，只报）：' + dark.join(' ／ '));
+  ok(bossIn.length > 0 && darkInk.length === bossIn.length, '头目关转暗有墨流声：进头目关 ' + bossIn.length + ' 次，有 inkFlow ' + darkInk.length + ' 次（进关后 2.5 秒内的声音：' + dark.join(' ／ ') + '）');
   report.feedback = { rows, bossDark: dark };
 }
 

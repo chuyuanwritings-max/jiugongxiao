@@ -42,6 +42,8 @@ const TESTS = [
   ['p7_lock', 'node'],
   // 段 7 块 D 总验收（台账 R-101、R-102）：三种屏新存档打 1–20 关 + 每件事有没有声音震动 + 试玩记录一整局 + 转发 + 提审版临时拷贝
   ['p7_accept', 'node'],
+  // 段 7 块 E（台账 R-219、R-220；检验法 A11）：背景乐解码缓存只留最近 2 首；头目关转暗那一帧放墨流声
+  ['p7_audio', 'node'],
 ];
 const only = process.argv.filter((a) => !a.startsWith('--')).slice(2);
 const res = [];

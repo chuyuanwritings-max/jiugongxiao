@@ -13,7 +13,7 @@ const LVI = require('./levelinfo.js'); // 段 5：一关的简报（关牌第一
 const T = require('./telemetry.js'); // 全流程试玩记录（0.9.12）
 { const rec0 = T.rec; T.rec = (...a) => { let quiet = false; try { quiet = mode === 'reels' || !!live; } catch (e) { quiet = false; } if (quiet && !(a[0] === 'b' && /^reelRoom/.test(a[1])) && a[0] !== 'X' && a[0] !== 'S') return; return rec0.apply(T, a); }; } // 段 6：放映室里只记「进过放映室」（T613），出错和「记一下」照记
 const UP = require('./uplink.js'); // 试玩数据自动上传（上传线 11-29）
-const VERSION = '0.9.25'; // 0.9.1 游戏修改器的布局表：能拖的元素在哪
+const VERSION = '0.9.27'; // 0.9.27 提审前试玩版：段 7 新皮肤 + 教学动画 + 背景乐缓存封顶
 
 const PAL = require('./palette.js'); // 段 4：全游戏的颜色只从色表取（《双城之战》色板 B）
 const D = require('./draw.js'); // 段 4：画零件（方块、障碍、符号、计数器、能量环、涂鸦特效）

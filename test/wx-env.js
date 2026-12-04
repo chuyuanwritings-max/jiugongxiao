@@ -1,14 +1,16 @@
 // 模拟微信小游戏环境（没有 window / document，只有 wx）的公用底座（0.9.14 debug）。
 // 每叫一次 boot() 就重新装一遍游戏（清掉 require 缓存），可以换屏幕大小、塞老存档、拿掉 ctx.ellipse、给胶囊按钮的位置。
-// 用它的测试：test/wx-full.js（1–30 关全流程）、test/softlock.js（卡死专项）。
+// 用它的测试：test/wx-full.js（1–30 关全流程）、test/softlock.js（卡死专项）、test/p7_accept.js（段 7 总验收）。
+// 段 7 块 D 加两个开关（不传就和原来一样）：root = 装哪一份游戏（提审版临时拷贝）；timers = setTimeout 跟着假时钟走（不然延后的声音、震动全堆到测试最后才响）
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const realNow = Date.now.bind(Date), realRandom = Math.random;
+const realNow = Date.now.bind(Date), realRandom = Math.random, realST = global.setTimeout, realCT = global.clearTimeout;
 
 function boot(opts) {
   const o = Object.assign({ w: 390, h: 844, store: {}, seed: 1, ellipse: true, capsule: undefined }, opts || {});
+  const R0 = o.root || ROOT;
   // 清掉上一次装的游戏
-  for (const k of Object.keys(require.cache)) if (k.startsWith(ROOT + path.sep + 'js' + path.sep) || k === path.join(ROOT, 'game.js')) delete require.cache[k];
+  for (const k of Object.keys(require.cache)) if (k.startsWith(R0 + path.sep + 'js' + path.sep) || k === path.join(R0, 'game.js')) delete require.cache[k];
   const drawn = []; // 画到屏幕上的字和它的位置（查重叠、出屏用）：{ s, x, y }
   let tf = [1, 0, 0, 1, 0, 0]; const stack = [];
   const base = {
@@ -17,7 +19,7 @@ function boot(opts) {
     translate(x, y) { tf[4] += tf[0] * x + tf[2] * y; tf[5] += tf[1] * x + tf[3] * y; },
     scale(x, y) { tf[0] *= x; tf[1] *= x; tf[2] *= y; tf[3] *= y; },
     rotate() {},
-    fillText(s, x, y) { drawn.push({ s: String(s), x: (tf[0] * x + tf[2] * y + tf[4]) / env.dpr, y: (tf[1] * x + tf[3] * y + tf[5]) / env.dpr }); },
+    fillText(s, x, y) { drawn.push({ s: String(s), x: (tf[0] * x + tf[2] * y + tf[4]) / env.dpr, y: (tf[1] * x + tf[3] * y + tf[5]) / env.dpr, f: base.font, al: base.textAlign, k: tf[0] / env.dpr }); },
   };
   const ctx = new Proxy(base, {
     get(t, k) {
@@ -49,8 +51,12 @@ function boot(opts) {
   for (const k of ['CompressionStream', 'DecompressionStream', 'Blob', 'btoa', 'atob', 'TextEncoder', 'TextDecoder', 'navigator', 'performance']) { try { Object.defineProperty(globalThis, k, { value: undefined, configurable: true, writable: true }); } catch (e) { /* 拿不掉就算了 */ } }
   if (typeof global.window !== 'undefined' || typeof global.document !== 'undefined') throw new Error('环境不干净');
   let now = 1e12 + o.seed * 7919; Date.now = () => now;
+  const timers = []; let timerId = 0;
+  if (o.timers) { global.setTimeout = (f, ms) => { const id = ++timerId; timers.push({ id, at: now + (+ms || 0), f }); return id; }; global.clearTimeout = (id) => { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); }; }
+  else { global.setTimeout = realST; global.clearTimeout = realCT; }
+  const fireTimers = () => { for (let n = 0; n < 200; n++) { let i = -1; timers.forEach((t, j) => { if (t.at <= now && (i < 0 || t.at < timers[i].at)) i = j; }); if (i < 0) return; const t = timers.splice(i, 1)[0]; t.f(); } };
   let rs = (o.seed * 2654435761) >>> 0 || 1; Math.random = () => { rs ^= rs << 13; rs >>>= 0; rs ^= rs >> 17; rs ^= rs << 5; rs >>>= 0; return rs / 4294967296; };
-  const step = () => { now += 16; const f = frames.shift(); if (f) f(); };
+  const step = () => { now += 16; if (o.timers) fireTimers(); const f = frames.shift(); if (f) f(); };
   const run = (n) => { for (let i = 0; i < n; i++) step(); };
   const live = new Map(); // 现在按在屏幕上的手指（微信的 e.touches）
   const touch = (type, x, y, id) => {
@@ -59,7 +65,7 @@ function boot(opts) {
     handlers[type === 'cancel' ? 'cancel' : type]({ changedTouches: [{ identifier: id, clientX: x, clientY: y }], touches: [...live.values()] });
   };
   const lose = (id) => live.delete(id === undefined ? 1 : id); // 手指抬起来了，但微信没告诉游戏（切后台、系统手势）
-  require(path.join(ROOT, 'game.js'));
+  require(path.join(R0, 'game.js'));
   run(5);
   const G = globalThis.__game;
   const btn = (id) => G.buttons().find((b) => b.id === id);
@@ -67,7 +73,7 @@ function boot(opts) {
   const events = () => { if (G.T) G.T.flush(); try { return JSON.parse(store['jgx_ev1'] || '[]'); } catch (e) { return []; } };
   const errs = () => { if (G.T) G.T.flush(); return events().filter((e) => e[1] === 'X'); };
   const frameDrawn = () => { drawn.length = 0; run(1); return drawn.slice(); };
-  return { G, run, step, touch, tap, btn, store, env, errs, events, frameDrawn, lose, W: o.w, H: o.h, advance: (ms) => { now += ms; }, restore: () => { Date.now = realNow; Math.random = realRandom; } };
+  return { G, run, step, touch, tap, btn, store, env, errs, events, frameDrawn, lose, W: o.w, H: o.h, advance: (ms) => { now += ms; }, restore: () => { Date.now = realNow; Math.random = realRandom; global.setTimeout = realST; global.clearTimeout = realCT; } };
 }
 
 // 像人一样打一步（mode = play）：有正经事就用技能块，不然照机器人挑的那一手真拖。skill < 1 = 手生，常挑次好的
